@@ -1,0 +1,379 @@
+package ca.weeklydeals.app.ui.dashboard
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ca.weeklydeals.app.ui.theme.DealsGreen
+import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
+
+private enum class DashboardIcon {
+    Contacts, Location, Messages, Assistant, Documents, Notes, Resources, Support,
+    Home, Updates, Settings, Exit,
+}
+
+private data class DashboardFeature(val label: String, val icon: DashboardIcon)
+
+private val dashboardFeatures = listOf(
+    DashboardFeature("Trusted contacts", DashboardIcon.Contacts),
+    DashboardFeature("Share location", DashboardIcon.Location),
+    DashboardFeature("Messages", DashboardIcon.Messages),
+    DashboardFeature("AI assistant", DashboardIcon.Assistant),
+    DashboardFeature("Documents", DashboardIcon.Documents),
+    DashboardFeature("Notes & incidents", DashboardIcon.Notes),
+    DashboardFeature("Resources", DashboardIcon.Resources),
+    DashboardFeature("Support", DashboardIcon.Support),
+)
+
+@Composable
+fun DashboardScreen(
+    onQuickExit: () -> Unit,
+    onFeatureSelected: (String) -> Unit,
+) {
+    Scaffold(
+        containerColor = Color.White,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Your space",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = DealsGreen,
+                    )
+                    OutlinedButton(
+                        onClick = onQuickExit,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, DealsGreen),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        FeatureIcon(DashboardIcon.Exit, Modifier.size(20.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Quick Exit", fontSize = 12.sp, color = DealsGreen)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "What would you like to do?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DealsText,
+                )
+            }
+        },
+        bottomBar = {
+            DashboardNavigation(onFeatureSelected)
+        },
+    ) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            // Short screens scroll; on taller screens the rows use the available space.
+            val tileHeight = ((maxHeight - 24.dp) / 4)
+                .coerceAtLeast(112.dp)
+                .coerceAtMost(160.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                items(dashboardFeatures.chunked(2)) { features ->
+                    Row(Modifier.fillMaxWidth()) {
+                        features.forEach { feature ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = tileHeight)
+                                    .clickable(role = Role.Button) {
+                                        onFeatureSelected(feature.label)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                FeatureIcon(feature.icon, Modifier.size(44.dp))
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = feature.label,
+                                    color = DealsText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardNavigation(onFeatureSelected: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 6.dp),
+    ) {
+        listOf(
+            DashboardFeature("Home", DashboardIcon.Home),
+            DashboardFeature("Updates", DashboardIcon.Updates),
+            DashboardFeature("Settings", DashboardIcon.Settings),
+        ).forEach { feature ->
+            val isSelected = feature.icon == DashboardIcon.Home
+            val tint = if (isSelected) DealsGreen else DealsMuted
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { selected = isSelected }
+                    .clickable(role = Role.Tab) {
+                        if (!isSelected) onFeatureSelected(feature.label)
+                    }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FeatureIcon(feature.icon, Modifier.size(24.dp), tint)
+                Spacer(Modifier.height(4.dp))
+                Text(feature.label, color = tint, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+/** Small original line icons matching the document, with no external image assets. */
+@Composable
+private fun FeatureIcon(
+    icon: DashboardIcon,
+    modifier: Modifier,
+    color: Color = DealsGreen,
+) {
+    Canvas(modifier) {
+        withTransform({ scale(size.width / 48f, size.height / 48f, Offset.Zero) }) {
+            drawDashboardIcon(icon, color)
+        }
+    }
+}
+
+private fun DrawScope.drawDashboardIcon(icon: DashboardIcon, color: Color) {
+    val stroke = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun path(build: Path.() -> Unit) = drawPath(Path().apply(build), color, style = stroke)
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(
+        color, Offset(x1, y1), Offset(x2, y2), strokeWidth = 2.5f, cap = StrokeCap.Round,
+    )
+    fun circle(x: Float, y: Float, radius: Float) =
+        drawCircle(color, radius, Offset(x, y), style = stroke)
+    fun rectangle(x: Float, y: Float, width: Float, height: Float, radius: Float = 3f) =
+        drawRoundRect(color, Offset(x, y), Size(width, height), CornerRadius(radius), style = stroke)
+    fun sparkle(x: Float, y: Float, radius: Float) = path {
+        moveTo(x, y - radius)
+        lineTo(x + radius * .3f, y - radius * .3f)
+        lineTo(x + radius, y)
+        lineTo(x + radius * .3f, y + radius * .3f)
+        lineTo(x, y + radius)
+        lineTo(x - radius * .3f, y + radius * .3f)
+        lineTo(x - radius, y)
+        lineTo(x - radius * .3f, y - radius * .3f)
+        close()
+    }
+    when (icon) {
+        DashboardIcon.Contacts -> {
+            circle(24f, 12f, 6f)
+            circle(9f, 17f, 4f)
+            circle(39f, 17f, 4f)
+            path {
+                moveTo(13f, 40f); lineTo(13f, 33f)
+                cubicTo(13f, 19f, 35f, 19f, 35f, 33f)
+                lineTo(35f, 40f); close()
+            }
+            path {
+                moveTo(12f, 26f); cubicTo(5f, 24f, 3f, 29f, 3f, 34f)
+                lineTo(3f, 37f); lineTo(9f, 37f)
+            }
+            path {
+                moveTo(36f, 26f); cubicTo(43f, 24f, 45f, 29f, 45f, 34f)
+                lineTo(45f, 37f); lineTo(39f, 37f)
+            }
+        }
+        DashboardIcon.Location -> {
+            path {
+                moveTo(24f, 44f)
+                cubicTo(20f, 36f, 10f, 25f, 10f, 18f)
+                cubicTo(10f, 1f, 38f, 1f, 38f, 18f)
+                cubicTo(38f, 25f, 28f, 36f, 24f, 44f)
+                close()
+            }
+            circle(24f, 18f, 5f)
+        }
+        DashboardIcon.Messages -> {
+            path {
+                moveTo(10f, 34f); cubicTo(2f, 26f, 4f, 8f, 19f, 5f)
+                cubicTo(43f, 0f, 51f, 31f, 31f, 38f)
+                cubicTo(24f, 41f, 19f, 38f, 17f, 37f)
+                lineTo(5f, 43f); close()
+            }
+            listOf(16f, 24f, 32f).forEach { drawCircle(color, 1.8f, Offset(it, 22f)) }
+        }
+        DashboardIcon.Assistant -> {
+            sparkle(18f, 19f, 12f)
+            sparkle(35f, 32f, 7f)
+            sparkle(23f, 41f, 3f)
+        }
+        DashboardIcon.Documents -> {
+            path {
+                moveTo(11f, 3f); lineTo(29f, 3f); lineTo(39f, 13f)
+                lineTo(39f, 42f); lineTo(11f, 42f); close()
+            }
+            path { moveTo(29f, 3f); lineTo(29f, 13f); lineTo(39f, 13f) }
+            line(17f, 21f, 31f, 21f)
+            line(17f, 28f, 31f, 28f)
+            line(17f, 35f, 26f, 35f)
+        }
+        DashboardIcon.Notes -> {
+            path {
+                moveTo(35f, 17f); lineTo(35f, 4f); lineTo(8f, 4f)
+                lineTo(8f, 42f); lineTo(35f, 42f); lineTo(35f, 35f)
+            }
+            line(15f, 13f, 27f, 13f)
+            line(15f, 21f, 23f, 21f)
+            line(15f, 29f, 19f, 29f)
+            path {
+                moveTo(22f, 35f); lineTo(25f, 27f); lineTo(39f, 12f)
+                cubicTo(43f, 9f, 48f, 14f, 44f, 18f)
+                lineTo(30f, 33f); close()
+            }
+            line(37f, 15f, 41f, 19f)
+        }
+        DashboardIcon.Resources -> {
+            path {
+                moveTo(24f, 11f)
+                cubicTo(18f, 6f, 10f, 6f, 4f, 9f)
+                lineTo(4f, 40f); cubicTo(10f, 37f, 18f, 37f, 24f, 42f)
+                cubicTo(30f, 37f, 38f, 37f, 44f, 40f)
+                lineTo(44f, 9f); cubicTo(38f, 6f, 30f, 6f, 24f, 11f)
+                close()
+            }
+            line(24f, 11f, 24f, 42f)
+        }
+        DashboardIcon.Support -> {
+            path {
+                moveTo(8f, 24f); lineTo(8f, 19f)
+                cubicTo(8f, -1f, 40f, -1f, 40f, 19f)
+                lineTo(40f, 24f)
+            }
+            rectangle(4f, 22f, 8f, 15f)
+            rectangle(36f, 22f, 8f, 15f)
+            path { moveTo(40f, 38f); cubicTo(40f, 45f, 29f, 43f, 25f, 43f) }
+            rectangle(21f, 41f, 8f, 4f, 2f)
+        }
+        DashboardIcon.Home -> {
+            drawPath(
+                Path().apply {
+                    moveTo(7f, 23f); lineTo(24f, 7f); lineTo(41f, 23f)
+                    lineTo(38f, 23f); lineTo(38f, 42f); lineTo(28f, 42f)
+                    lineTo(28f, 29f); lineTo(20f, 29f); lineTo(20f, 42f)
+                    lineTo(10f, 42f); lineTo(10f, 23f); close()
+                },
+                color,
+            )
+        }
+        DashboardIcon.Updates -> {
+            path {
+                moveTo(7f, 36f); lineTo(12f, 28f); lineTo(12f, 19f)
+                cubicTo(12f, 4f, 36f, 4f, 36f, 19f)
+                lineTo(36f, 28f); lineTo(41f, 36f); close()
+            }
+            path { moveTo(19f, 41f); cubicTo(21f, 45f, 27f, 45f, 29f, 41f) }
+            line(24f, 4f, 24f, 7f)
+        }
+        DashboardIcon.Settings -> {
+            path {
+                moveTo(20f, 5f); lineTo(28f, 5f); lineTo(30f, 11f)
+                lineTo(35f, 14f); lineTo(41f, 13f); lineTo(45f, 21f)
+                lineTo(40f, 25f); lineTo(40f, 30f); lineTo(42f, 36f)
+                lineTo(35f, 41f); lineTo(30f, 37f); lineTo(25f, 38f)
+                lineTo(21f, 43f); lineTo(13f, 39f); lineTo(14f, 33f)
+                lineTo(11f, 28f); lineTo(5f, 26f); lineTo(5f, 18f)
+                lineTo(11f, 16f); lineTo(16f, 11f); close()
+            }
+            circle(25f, 24f, 7f)
+        }
+        DashboardIcon.Exit -> {
+            path {
+                moveTo(22f, 5f); lineTo(39f, 5f); lineTo(39f, 43f)
+                lineTo(22f, 43f); lineTo(22f, 35f)
+            }
+            line(22f, 5f, 22f, 13f)
+            line(5f, 24f, 29f, 24f)
+            line(23f, 18f, 29f, 24f)
+            line(23f, 30f, 29f, 24f)
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun DashboardPreview() {
+    WeeklyDealsTheme {
+        DashboardScreen(onQuickExit = {}, onFeatureSelected = {})
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 480)
+@Composable
+private fun ShortDashboardPreview() {
+    WeeklyDealsTheme {
+        DashboardScreen(onQuickExit = {}, onFeatureSelected = {})
+    }
+}

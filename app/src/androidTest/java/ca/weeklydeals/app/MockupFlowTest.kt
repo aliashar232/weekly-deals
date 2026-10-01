@@ -61,16 +61,18 @@ class MockupFlowTest {
         ui.onNodeWithText("Your space").assertIsDisplayed()
     }
 
-    @Test fun savedDealsAndShoppingListRespondToChanges() {
+    @Test fun savedDealsAndSettingsNavigationRespondToChanges() {
+        ui.onNodeWithText("Cart").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Add Strawberries to shopping list").assertDoesNotExist()
         ui.onNodeWithContentDescription("Save Strawberries").performClick()
         ui.onNodeWithText("Saved").performClick()
         ui.onNodeWithText("Strawberries").assertIsDisplayed()
         ui.onNodeWithText("Whole Milk").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Add Strawberries to shopping list").performClick()
-        ui.onNodeWithText("Cart").performClick()
-        ui.onNodeWithText("Shopping list").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Remove one Strawberries from shopping list").performClick()
-        ui.onNodeWithText("Your shopping list is empty.").assertIsDisplayed()
+        ui.onNodeWithTag("coverTabSettings").performClick()
+        ui.onNodeWithText("Version 0.1").assertIsDisplayed()
+        ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
+        ui.onNodeWithTag("coverTabHome").performClick()
+        ui.onNodeWithText("Whole Milk").assertIsDisplayed()
     }
 
     private fun search(value: String) {

@@ -35,7 +35,7 @@ import ca.weeklydeals.app.ui.theme.*
 
 enum class CoverTab(val label: String, val symbol: DealsSymbol) {
     Home("Home", DealsSymbol.Home), Deals("Deals", DealsSymbol.Deals),
-    Saved("Saved", DealsSymbol.Heart), Cart("Cart", DealsSymbol.Cart)
+    Saved("Saved", DealsSymbol.Heart), Settings("Settings", DealsSymbol.Settings)
 }
 
 data class GroceryProduct(
@@ -60,10 +60,7 @@ fun CoverScreen(
     tab: CoverTab,
     onTabChange: (CoverTab) -> Unit,
     savedIds: Set<String>,
-    cart: Map<String, Int>,
     onToggleSaved: (String) -> Unit,
-    onAddToCart: (String) -> Unit,
-    onRemoveFromCart: (String) -> Unit,
     onOpenAccount: () -> Unit,
 ) {
     var category by remember { mutableStateOf("All") }
@@ -71,7 +68,6 @@ fun CoverScreen(
     val filtered = demoProducts.filter { product ->
         val inTab = when (tab) {
             CoverTab.Saved -> product.id in savedIds
-            CoverTab.Cart -> (cart[product.id] ?: 0) > 0
             else -> true
         }
         inTab && (category == "All" || category == product.category) &&
@@ -88,14 +84,9 @@ fun CoverScreen(
                         NavigationBarItem(
                             selected = tab == item,
                             onClick = { category = "All"; onTabChange(item) },
+                            modifier = Modifier.testTag("coverTab${item.name}"),
                             icon = {
-                                BadgedBox(badge = {
-                                    if (item == CoverTab.Cart && cart.values.sum() > 0) {
-                                        Badge(containerColor = DealsGreen) { Text(cart.values.sum().toString()) }
-                                    }
-                                }) {
-                                    DealsIcon(item.symbol, if (tab == item) DealsGreen else DealsMuted, Modifier.size(22.dp))
-                                }
+                                DealsIcon(item.symbol, if (tab == item) DealsGreen else DealsMuted, Modifier.size(22.dp))
                             },
                             label = { Text(item.label, fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
@@ -125,88 +116,83 @@ fun CoverScreen(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = DealsGreen),
                 ) { Text("Login / Sign up", fontSize = 11.sp) }
             }
-            Row(
-                Modifier.fillMaxWidth().border(1.dp, DealsBorder, RoundedCornerShape(8.dp))
-                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DealsIcon(DealsSymbol.Search, DealsMuted, Modifier.size(18.dp))
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp).testTag("grocerySearch")
-                        .semantics { contentDescription = "Search groceries" },
-                    singleLine = true,
-                    textStyle = TextStyle(color = DealsText, fontSize = 14.sp),
-                    cursorBrush = SolidColor(DealsGreen),
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
-                    decorationBox = { input ->
-                        Box { if (query.isEmpty()) Text("Search groceries...", color = DealsMuted, fontSize = 14.sp); input() }
-                    },
-                )
-                IconButton(onClick = { keyboard?.hide(); onSearch() },
-                    modifier = Modifier.size(48.dp).testTag("submitSearch")
-                        .semantics { contentDescription = "Search" }) {
-                    Box(Modifier.size(36.dp).background(DealsGreen, CircleShape), contentAlignment = Alignment.Center) {
-                        DealsIcon(DealsSymbol.Arrow, Color.White, Modifier.size(18.dp))
-                    }
-                }
-            }
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(listOf("All", "Produce", "Dairy", "Bakery")) { label ->
-                    val symbol = when (label) {
-                        "Produce" -> DealsSymbol.Produce; "Dairy" -> DealsSymbol.Dairy
-                        "Bakery" -> DealsSymbol.Bakery; else -> DealsSymbol.Cart
-                    }
-                    FilterChip(
-                        selected = category == label,
-                        onClick = { category = label },
-                        label = { Text(label, fontSize = 12.sp) },
-                        leadingIcon = { DealsIcon(symbol, if (category == label) Color.White else DealsGreen, Modifier.size(16.dp)) },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color.White, selectedContainerColor = DealsGreen,
-                            selectedLabelColor = Color.White, labelColor = DealsText,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true, selected = category == label,
-                            borderColor = DealsBorder, selectedBorderColor = DealsGreen,
-                        ),
-                    )
-                }
-            }
-            if (tab != CoverTab.Home) {
-                Text(when (tab) { CoverTab.Cart -> "Shopping list"; CoverTab.Saved -> "Saved deals"; else -> "Exclusive deals" },
-                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
-            }
-            if (filtered.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(when {
-                        submittedQuery.isNotBlank() -> "No deals found"
-                        tab == CoverTab.Saved -> "Your saved deals will appear here."
-                        tab == CoverTab.Cart -> "Your shopping list is empty."
-                        else -> "No deals found"
-                    }, color = DealsMuted)
+            if (tab == CoverTab.Settings) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    CoverSettingsContent(onOpenAccount = onOpenAccount)
                 }
             } else {
-                LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-                    items(filtered, key = { it.id }) { product ->
-                        ProductRow(product, product.id in savedIds, cart[product.id] ?: 0, tab == CoverTab.Cart,
-                            onToggleSaved = { onToggleSaved(product.id) },
-                            onAdd = { onAddToCart(product.id) }, onRemove = { onRemoveFromCart(product.id) })
-                        HorizontalDivider(color = DealsBorder.copy(alpha = .65f))
+                Row(
+                    Modifier.fillMaxWidth().border(1.dp, DealsBorder, RoundedCornerShape(8.dp))
+                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DealsIcon(DealsSymbol.Search, DealsMuted, Modifier.size(18.dp))
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp).testTag("grocerySearch")
+                            .semantics { contentDescription = "Search groceries" },
+                        singleLine = true,
+                        textStyle = TextStyle(color = DealsText, fontSize = 14.sp),
+                        cursorBrush = SolidColor(DealsGreen),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
+                        decorationBox = { input ->
+                            Box { if (query.isEmpty()) Text("Search groceries...", color = DealsMuted, fontSize = 14.sp); input() }
+                        },
+                    )
+                    IconButton(onClick = { keyboard?.hide(); onSearch() },
+                        modifier = Modifier.size(48.dp).testTag("submitSearch")
+                            .semantics { contentDescription = "Search" }) {
+                        Box(Modifier.size(36.dp).background(DealsGreen, CircleShape), contentAlignment = Alignment.Center) {
+                            DealsIcon(DealsSymbol.Arrow, Color.White, Modifier.size(18.dp))
+                        }
                     }
-                    if (tab == CoverTab.Cart) {
-                        item {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Estimated total", fontWeight = FontWeight.Medium)
-                                Text(money(demoProducts.sumOf { it.priceCents * (cart[it.id] ?: 0) }),
-                                    color = DealsGreen, fontWeight = FontWeight.Bold)
-                            }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(listOf("All", "Produce", "Dairy", "Bakery")) { label ->
+                        val symbol = when (label) {
+                            "Produce" -> DealsSymbol.Produce; "Dairy" -> DealsSymbol.Dairy
+                            "Bakery" -> DealsSymbol.Bakery; else -> DealsSymbol.All
+                        }
+                        FilterChip(
+                            selected = category == label,
+                            onClick = { category = label },
+                            label = { Text(label, fontSize = 12.sp) },
+                            leadingIcon = { DealsIcon(symbol, if (category == label) Color.White else DealsGreen, Modifier.size(16.dp)) },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = Color.White, selectedContainerColor = DealsGreen,
+                                selectedLabelColor = Color.White, labelColor = DealsText,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true, selected = category == label,
+                                borderColor = DealsBorder, selectedBorderColor = DealsGreen,
+                            ),
+                        )
+                    }
+                }
+                if (tab != CoverTab.Home) {
+                    Text(if (tab == CoverTab.Saved) "Saved deals" else "Exclusive deals",
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                if (filtered.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(when {
+                            submittedQuery.isNotBlank() -> "No deals found"
+                            tab == CoverTab.Saved -> "Your saved deals will appear here."
+                            else -> "No deals found"
+                        }, color = DealsMuted)
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+                        items(filtered, key = { it.id }) { product ->
+                            ProductRow(product, product.id in savedIds,
+                                onToggleSaved = { onToggleSaved(product.id) })
+                            HorizontalDivider(color = DealsBorder.copy(alpha = .65f))
                         }
                     }
                 }
@@ -217,8 +203,7 @@ fun CoverScreen(
 
 @Composable
 private fun ProductRow(
-    product: GroceryProduct, saved: Boolean, quantity: Int, showQuantity: Boolean,
-    onToggleSaved: () -> Unit, onAdd: () -> Unit, onRemove: () -> Unit,
+    product: GroceryProduct, saved: Boolean, onToggleSaved: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         ProductArtwork(product.id, Modifier.size(100.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF3F4F1)))
@@ -242,20 +227,6 @@ private fun ProductRow(
                     Text(money(product.priceCents), color = DealsGreen, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     Text(money(product.originalPriceCents), color = DealsMuted, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
                 }
-                if (showQuantity) {
-                    OutlinedButton(onClick = onRemove, modifier = Modifier.size(48.dp)
-                        .semantics { contentDescription = "Remove one ${product.name} from shopping list" },
-                        contentPadding = PaddingValues(0.dp)) {
-                        Text("−", fontSize = 20.sp)
-                    }
-                    Text(quantity.toString(), Modifier.padding(horizontal = 6.dp), fontSize = 14.sp)
-                }
-                IconButton(onClick = onAdd, modifier = Modifier.size(48.dp)
-                    .semantics { contentDescription = "Add ${product.name} to shopping list" }) {
-                    Box(Modifier.size(32.dp).background(DealsSoftGreen, CircleShape), contentAlignment = Alignment.Center) {
-                        DealsIcon(DealsSymbol.Plus, DealsGreen, Modifier.size(18.dp))
-                    }
-                }
             }
         }
     }
@@ -265,6 +236,6 @@ private fun ProductRow(
 @Composable
 private fun CoverPreview() {
     WeeklyDealsTheme {
-        CoverScreen("", "", {}, {}, CoverTab.Home, {}, emptySet(), emptyMap(), {}, {}, {}, {})
+        CoverScreen("", "", {}, {}, CoverTab.Home, {}, emptySet(), {}, {})
     }
 }

@@ -62,7 +62,6 @@ fun WeeklyDealsApp(
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
-    var cart by remember { mutableStateOf(emptyMap<String, Int>()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var featureNotice by remember { mutableStateOf<Job?>(null) }
@@ -111,13 +110,7 @@ fun WeeklyDealsApp(
                     tab = tab,
                     onTabChange = { tab = it; query = ""; submittedQuery = "" },
                     savedIds = saved,
-                    cart = cart,
                     onToggleSaved = { id -> saved = if (id in saved) saved - id else saved + id },
-                    onAddToCart = { id -> cart = cart + (id to ((cart[id] ?: 0) + 1)) },
-                    onRemoveFromCart = { id ->
-                        val count = cart[id] ?: 0
-                        cart = if (count <= 1) cart - id else cart + (id to count - 1)
-                    },
                     onOpenAccount = { screen = Screen.CreateAccount },
                 )
                 Screen.Login, Screen.CreateAccount -> AuthScreen(

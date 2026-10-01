@@ -11,8 +11,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-enum class DealsSymbol { Search, Arrow, Home, Deals, Heart, Cart, Plus, Produce, Dairy, Bakery }
+enum class DealsSymbol { Search, Arrow, Home, Deals, Heart, Settings, All, Produce, Dairy, Bakery }
 
 /** Small, code-native icons keep the prototype independent of an external icon pack. */
 @Composable
@@ -28,7 +31,6 @@ fun DealsIcon(symbol: DealsSymbol, tint: Color, modifier: Modifier = Modifier) {
                     line(15f, 15f, 21f, 21f)
                 }
                 DealsSymbol.Arrow -> { line(5f, 12f, 19f, 12f); line(13f, 6f, 19f, 12f); line(13f, 18f, 19f, 12f) }
-                DealsSymbol.Plus -> { line(5f, 12f, 19f, 12f); line(12f, 5f, 12f, 19f) }
                 DealsSymbol.Home -> {
                     val path = Path().apply {
                         moveTo(3f, 10f); lineTo(12f, 3f); lineTo(21f, 10f)
@@ -55,11 +57,29 @@ fun DealsIcon(symbol: DealsSymbol, tint: Color, modifier: Modifier = Modifier) {
                     }
                     drawPath(path, tint, style = outline)
                 }
-                DealsSymbol.Cart -> {
-                    line(2f, 3f, 5f, 3f); line(5f, 3f, 8f, 16f); line(8f, 16f, 19f, 16f)
-                    val path = Path().apply { moveTo(6f, 6f); lineTo(22f, 6f); lineTo(19f, 13f); lineTo(8f, 13f) }
+                DealsSymbol.Settings -> {
+                    val path = Path().apply {
+                        repeat(32) { point ->
+                            val angle = point * PI / 16 - PI / 32
+                            val radius = if (point % 4 < 2) 10f else 8f
+                            val x = 12f + radius * cos(angle).toFloat()
+                            val y = 12f + radius * sin(angle).toFloat()
+                            if (point == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                        close()
+                    }
                     drawPath(path, tint, style = outline)
-                    drawCircle(tint, 1.8f, Offset(9f, 20f)); drawCircle(tint, 1.8f, Offset(18f, 20f))
+                    drawCircle(tint, 3.5f, Offset(12f, 12f), style = outline)
+                }
+                DealsSymbol.All -> {
+                    listOf(3f, 14f).forEach { x ->
+                        listOf(3f, 14f).forEach { y ->
+                            drawRoundRect(
+                                tint, Offset(x, y), Size(7f, 7f), CornerRadius(1.5f),
+                                style = outline,
+                            )
+                        }
+                    }
                 }
                 DealsSymbol.Produce -> {
                     drawRoundRect(tint, Offset(5f, 7f), Size(14f, 15f), CornerRadius(6f), style = outline)

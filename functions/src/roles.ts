@@ -1,0 +1,133 @@
+import { getAuth, UserRecord } from "firebase-admin/auth";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
+import * as logger from "firebase-functions/logger";
+
+/**
+ * Account roles (design doc 3.2.4). Every account has exactly one, stored as the
+ * custom claim `role` and mirrored in users/{uid}. Only survivor and trusted are
+ * self-service; admin is granted by an existing admin or by scripts/bootstrapAdmin.ts.
+ */
+export const SELF_SERVICE_ROLES = ["survivor", "trusted"] as const;
+export type SelfServiceRole = (typeof SELF_SERVICE_ROLES)[number];
+export type Role = SelfServiceRole | "admin";
+
+export const USERS = "users";
+export const AUDIT_LOG = "auditLog";
+
+// Firebase Auth uids are at most 128 characters.
+const MAX_UID_LENGTH = 128;
+// gRPC status returned by Firestore create() when the document exists.
+const GRPC_ALREADY_EXISTS = 6;
+
+function requireSignedIn(request: CallableRequest): string {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError("unauthenticated", "Sign-in required.");
+  }
+  return uid;
+}
+
+// Every admin-only callable goes through here, so the admin TOTP check
+// (design doc 3.2.4) can be added in one place with the admin sign-in story.
+function requireAdmin(request: CallableRequest): string {
+  const uid = requireSignedIn(request);
+  if (request.auth?.token.role !== "admin") {
+    throw new HttpsError("permission-denied", "Not allowed.");
+  }
+  return uid;
+}
+
+function field(data: unknown, name: string): unknown {
+  return typeof data === "object" && data !== null ? (data as Record<string, unknown>)[name] : undefined;
+}
+
+function isSelfServiceRole(value: unknown): value is SelfServiceRole {
+  return SELF_SERVICE_ROLES.includes(value as SelfServiceRole);
+}
+
+/**
+ * Gives a newly signed-up account its role. Identity comes only from the verified
+ * token (design doc 3.3.6); the users doc holds no email or other personal data.
+ */
+export const completeSignUp = onCall(async (request): Promise<{ role: SelfServiceRole }> => {
+  const uid = requireSignedIn(request);
+  const role = field(request.data, "role");
+  if (!isSelfServiceRole(role)) {
+    throw new HttpsError("invalid-argument", "Role must be survivor or trusted.");
+  }
+  // The token can be stale, so check the stored claims too.
+  if (request.auth?.token.role !== undefined) {
+    throw new HttpsError("already-exists", "Account already has a role.");
+  }
+  const auth = getAuth();
+  const user = await auth.getUser(uid);
+  if (user.customClaims?.role !== undefined) {
+    throw new HttpsError("already-exists", "Account already has a role.");
+  }
+
+  // create() fails if the doc exists, so concurrent calls cannot both succeed.
+  const userRef = getFirestore().collection(USERS).doc(uid);
+  try {
+    await userRef.create({ role, createdAt: FieldValue.serverTimestamp() });
+  } catch (error) {
+    if ((error as { code?: unknown }).code === GRPC_ALREADY_EXISTS) {
+      throw new HttpsError("already-exists", "Account already has a role.");
+    }
+    throw error;
+  }
+
+  try {
+    await auth.setCustomUserClaims(uid, { ...user.customClaims, role });
+  } catch (error) {
+    // Roll back so the user can retry sign-up.
+    await userRef.delete().catch(() => undefined);
+    logger.error("completeSignUp: setting the role claim failed", { code: (error as { code?: unknown }).code });
+    throw new HttpsError("internal", "Could not complete sign-up.");
+  }
+  return { role };
+});
+
+/**
+ * Grants the admin role to an existing account. Admin callers only; every grant
+ * is written to the audit log (design doc 3.3.6).
+ */
+export const setAdminRole = onCall(async (request): Promise<{ uid: string; role: "admin" }> => {
+  const actorUid = requireAdmin(request);
+  const targetUid = field(request.data, "uid");
+  if (typeof targetUid !== "string" || targetUid.length === 0 || targetUid.length > MAX_UID_LENGTH) {
+    throw new HttpsError("invalid-argument", "A valid uid is required.");
+  }
+
+  const auth = getAuth();
+  let target: UserRecord;
+  try {
+    target = await auth.getUser(targetUid);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "auth/user-not-found") {
+      throw new HttpsError("not-found", "No such account.");
+    }
+    throw error;
+  }
+
+  // Record the grant before applying it, so no grant goes unaudited.
+  // Retrying after a failure is safe: the result is the same.
+  const db = getFirestore();
+  const userRef = db.collection(USERS).doc(targetUid);
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(userRef);
+    if (snapshot.exists) {
+      tx.update(userRef, { role: "admin" });
+    } else {
+      tx.create(userRef, { role: "admin", createdAt: FieldValue.serverTimestamp() });
+    }
+    tx.create(db.collection(AUDIT_LOG).doc(), {
+      action: "setAdminRole",
+      actorUid,
+      targetUid,
+      at: FieldValue.serverTimestamp(),
+    });
+  });
+  await auth.setCustomUserClaims(targetUid, { ...target.customClaims, role: "admin" });
+  return { uid: targetUid, role: "admin" };
+});

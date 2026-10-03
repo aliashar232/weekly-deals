@@ -18,7 +18,11 @@ Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen
 
 ## Frontend handoff
 
-The four screens receive UI state and action callbacks. `MainActivity.kt` currently supplies in-memory sample data and navigation. The backend developer can connect authentication and repositories through those callbacks without redesigning the screens. There are no Firebase projects, network clients, credentials, or databases configured in this branch.
+The four screens receive UI state and action callbacks. `MainActivity.kt` currently supplies in-memory sample data and navigation. The backend developer can connect authentication and repositories through those callbacks without redesigning the screens. The Android app isn't connected to Firebase yet.
+
+## Backend
+
+Cloud Functions, Security Rules and their emulator tests are in `functions/` and `firebase/`. See [functions/README.md](functions/README.md).
 
 ## Prototype scope
 

@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Every change to this file needs a matching test in functions/test/rules (design doc 4.1).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.role == 'admin';
+    }
+
+    // Written only by Cloud Functions (completeSignUp, setAdminRole).
+    // Holds only role and createdAt. Design doc 3.3.3.d says admins see status only:
+    // rules cannot hide single fields, so private fields added later (display name,
+    // push tokens) must go in a separate owner-only document, not here.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Written only by Cloud Functions; readable by admins (design doc 3.3.3.d).
+    match /auditLog/{entryId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Default deny for everything not defined above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -16,3 +16,10 @@ captures/
 # Local system files
 .DS_Store
 Thumbs.db
+
+# Firebase emulators and service-account credentials (never commit keys)
+*-debug.log
+.firebase/
+*service-account*.json
+*serviceAccount*.json
+*-adminsdk-*.json

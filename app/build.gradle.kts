@@ -3,6 +3,8 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 // Firebase settings stay out of the repository (design doc 1.6): they come from the
@@ -67,7 +69,14 @@ android {
     testOptions {
         // android.util.Log returns defaults in JVM unit tests instead of throwing.
         unitTests.isReturnDefaultValues = true
+        // Robolectric tests (Room, Keystore fakes) need merged Android resources.
+        unitTests.isIncludeAndroidResources = true
     }
+}
+
+// Exported Room schemas are committed so every database change is reviewable (design doc 3.3.3.c).
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
@@ -83,12 +92,25 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.functions)
     implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.storage)
+    implementation(libs.firebase.messaging)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.tink.android)
+    implementation(libs.androidx.work.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.androidx.work.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)

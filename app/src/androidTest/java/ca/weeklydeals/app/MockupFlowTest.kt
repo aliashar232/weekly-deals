@@ -3,8 +3,10 @@ package ca.weeklydeals.app
 import android.graphics.Bitmap
 import android.view.WindowManager
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Rule
@@ -29,7 +31,9 @@ class MockupFlowTest {
         screenshot("04-dashboard")
         ui.onNodeWithText("Quick Exit").performClick()
         ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
-        ui.onNodeWithTag("grocerySearch").assertTextEquals("")
+        // Only the typed text: the field's Text also carries the "Search groceries..." placeholder.
+        ui.onNodeWithTag("grocerySearch")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         ui.onNodeWithText("Your space").assertDoesNotExist()
         ui.activityRule.scenario.onActivity { activity ->
             check(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0)
@@ -40,6 +44,8 @@ class MockupFlowTest {
     @Test fun accountFormsValidateBeforeSubmitting() {
         ui.onNodeWithText("Login / Sign up").performClick()
         screenshot("02-create-account")
+        // The cover app must not hint that a hidden space exists.
+        ui.onNodeWithText("search bar", substring = true, ignoreCase = true).assertDoesNotExist()
         ui.onNodeWithText("Sign in").performScrollTo().performClick()
         ui.onNodeWithText("Welcome back").assertIsDisplayed()
         screenshot("03-login")

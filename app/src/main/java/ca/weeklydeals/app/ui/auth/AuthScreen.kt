@@ -202,12 +202,6 @@ fun AuthScreen(
                     imeAction = ImeAction.Done,
                     onDone = submit,
                 )
-                Text(
-                    "Enter # followed by your PIN in the search bar to open your private space.",
-                    color = DealsMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
                 Spacer(Modifier.height(18.dp))
             } else {
                 TextButton(

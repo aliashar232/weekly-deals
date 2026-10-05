@@ -20,7 +20,8 @@ Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `.
 | `npm test` | Builds, starts the Auth, Firestore and Functions emulators, and runs every Jest test (callables and rules). CI runs this. |
 | `npm run test:rules` | Security Rules tests only (Firestore emulator only). |
 | `npm run typecheck` | Type-checks source, tests and scripts. |
-| `npm run serve` | Starts the emulators for manual testing from the Android app. |
+| `npm run serve` | Starts the emulators for manual testing, and forwards their ports to a running Android emulator or device. |
+| `npm run android` | Forwards the ports again, after the Android emulator or adb restarts. |
 
 ## Account roles (design doc 3.2.4)
 

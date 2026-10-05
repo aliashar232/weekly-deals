@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.dev.json --noEmit",
-    "serve": "npm run build && firebase emulators:start --only auth,firestore,functions --project demo-deals",
+    "serve": "npm run build && npm run android && firebase emulators:start --only auth,firestore,functions --project demo-deals",
+    "android": "tsx scripts/connectAndroid.ts",
     "test": "npm run build && firebase emulators:exec --only auth,firestore,functions --project demo-deals \"jest --runInBand\"",
     "test:rules": "firebase emulators:exec --only firestore --project demo-deals \"jest --runInBand test/rules\"",
     "bootstrap-admin": "tsx scripts/bootstrapAdmin.ts"

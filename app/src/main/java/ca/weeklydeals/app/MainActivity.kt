@@ -73,14 +73,11 @@ fun WeeklyDealsApp(
     var pendingDemoPin by remember { mutableStateOf<String?>(null) }
     var authRequest by remember { mutableStateOf<Job?>(null) }
     var dealsRequest by remember { mutableStateOf<Job?>(null) }
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var featureNotice by remember { mutableStateOf<Job?>(null) }
 
     fun exitToCover() {
         authRequest?.cancel()
         dealsRequest?.cancel()
-        featureNotice?.cancel()
         pendingDemoPin = null
         authUiState = AuthUiState()
         coverUiState = CoverUiState()
@@ -89,7 +86,6 @@ fun WeeklyDealsApp(
         promoCodeMiss = false
         tab = CoverTab.Home
         screen = Screen.Cover
-        snackbar.currentSnackbarData?.dismiss()
     }
 
     fun loadDemoDeals() {
@@ -196,17 +192,7 @@ fun WeeklyDealsApp(
                         }
                     },
                 )
-                Screen.Dashboard -> DashboardScreen(
-                    onQuickExit = ::exitToCover,
-                    onFeatureSelected = { name ->
-                        featureNotice?.cancel()
-                        featureNotice = scope.launch { snackbar.showSnackbar("$name is not available in this prototype.") }
-                    },
-                )
-            }
-            if (screen == Screen.Dashboard) {
-                SnackbarHost(snackbar, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
-                    .padding(bottom = 76.dp))
+                Screen.Dashboard -> DashboardScreen(onQuickExit = ::exitToCover)
             }
         }
     }

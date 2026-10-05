@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Rule
@@ -104,6 +105,34 @@ class MockupFlowTest {
         ui.onNodeWithText("111111").assertDoesNotExist()
         ui.onNodeWithText("Clear search").performClick()
         ui.onNodeWithText("Whole Milk").assertIsDisplayed()
+    }
+
+    @Test fun everyDashboardDestinationKeepsQuickExitAvailable() {
+        search("#482913")
+        ui.onNodeWithTag("quickExitButton").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+
+        listOf(
+            "Trusted contacts",
+            "Share location",
+            "Messages",
+            "AI assistant",
+            "Documents",
+            "Notes & incidents",
+            "Resources",
+            "Support",
+        ).forEach { destination ->
+            ui.onNodeWithText(destination).performClick()
+            ui.onNodeWithText("Feature preview").assertIsDisplayed()
+            ui.onNodeWithTag("quickExitButton").assertHeightIsAtLeast(48.dp)
+            ui.onNodeWithTag("dashboardBackHome").performClick()
+        }
+
+        ui.onNodeWithTag("dashboardTabUpdates").performClick()
+        ui.onNodeWithText("Feature preview").assertIsDisplayed()
+        ui.onNodeWithTag("quickExitButton").assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithTag("dashboardTabSettings").performClick()
+        ui.onNodeWithTag("quickExitButton").performClick()
+        ui.onNodeWithTag("grocerySearch").assertIsDisplayed()
     }
 
     @Test fun loginErrorKeepsInputsAndSuccessWaitsForContinue() {

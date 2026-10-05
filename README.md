@@ -20,6 +20,8 @@ Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen
 
 The four screens receive UI state and action callbacks. `MainActivity.kt` currently supplies in-memory sample data and navigation. The backend developer can connect authentication and repositories through those callbacks without redesigning the screens. There are no Firebase projects, network clients, credentials, or databases configured in this branch.
 
+Loading, error, empty, and success variants have named Android Studio previews. The running prototype demonstrates a short account submission delay, a retryable connection error using the fictional address `offline@example.com`, and success that waits for **Continue to Weekly Deals**. See [UI state handoff](docs/UI_STATE_HANDOFF.md) for review steps and integration contracts.
+
 ## Prototype scope
 
 Account creation and login are local simulations. There is no authentication service, database, encryption, or backend. Saved-item choices are held only for the current session. The cover navigation is Home, Deals, Saved, and Settings; cart and add-to-cart controls are omitted for now. Settings provides account access and app information. The dashboard tiles are mockup demonstrations; the app does not send SOS alerts, share location, contact anyone, or provide operational emergency support. This prototype makes no safety guarantee and should use fictional information during review.

@@ -71,6 +71,29 @@ android {
         unitTests.isReturnDefaultValues = true
         // Robolectric tests (Room, Keystore fakes) need merged Android resources.
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric reaches into java.base internals to fake FileDescriptor behaviour.
+            // JDK 16+ closes those packages by default, so every other Robolectric project
+            // needs this too; without it every Robolectric test dies in beforeTest().
+            it.jvmArgs(
+                "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
+                "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "--add-opens=java.base/java.util=ALL-UNNAMED",
+                "--add-opens=java.base/java.io=ALL-UNNAMED",
+                "--add-opens=java.base/java.net=ALL-UNNAMED",
+                "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+                "--add-opens=java.base/java.text=ALL-UNNAMED",
+                "--add-opens=java.base/java.time=ALL-UNNAMED",
+            )
+            // Robolectric resolves its android-all jars as URLs and mangles any path that
+            // contains a space ("C:\Users\Jane Doe" becomes "C:\Users\Jane%20Doe"), so a
+            // workspace under such a home directory cannot load them. Point it at a
+            // space-free cache directory; Robolectric downloads the jars into it on the
+            // first run. Override with -ProbolectricCache=<dir> if C: is not writable.
+            val robolectricCache = (project.findProperty("robolectricCache") as String?)
+                ?: "C:\\robolectric-cache"
+            it.systemProperty("robolectric.dependency.dir", robolectricCache)
+        }
     }
 }
 

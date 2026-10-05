@@ -12,9 +12,19 @@ The project includes the Gradle wrapper. On Windows, `./gradlew.bat assembleDebu
 
 ## Review the mockups
 
-The app launches as **Weekly Deals**. Enter **`#482913`** in the grocery search field to open the prototype's private dashboard. Create Account and Login use real accounts on the local Firebase emulators (see Backend below). Quick Exit returns to the grocery cover.
+The app launches as **Weekly Deals**. A `#` followed by six digits typed into the grocery search field is tried as the Privacy PIN; anything else is an ordinary grocery search. The PIN is created by Create Account and wrapped by `data/crypto/KeyManager.kt`, so **there is no sample PIN any more** — until an account exists, every `#xxxxxx` behaves like a bad promo code. Create Account and Login use real accounts on the local Firebase emulators (see Backend below). Quick Exit returns to the grocery cover and closes the encrypted database.
 
-Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen.kt`, or `DashboardScreen.kt` and select **Split** or **Design**. After Create Account succeeds, the chosen PIN replaces the sample PIN for that running session; restarting restores the sample. The PIN is never saved or sent anywhere. Grocery product thumbnails are original vector illustrations rather than retailer photographs.
+Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen.kt`, or `DashboardScreen.kt` and select **Split** or **Design**. The Privacy PIN is never written in plaintext: it unwraps a random 32-byte SQLCipher key held in `noBackupFilesDir/gate.bin`. Grocery product thumbnails are original vector illustrations rather than retailer photographs.
+
+## Local data
+
+The survivor's private store is `data/local/`: nine Room entities with their DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. `app/schemas/` holds the exported schema so every schema change is reviewable. Six repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own table inside the same encrypted database and written to `filesDir/docs/`.
+
+`data/outbox/` is a second, separate SQLCipher database holding unsent SOS alerts and messages, drained by `OutboxWorker` on a `CONNECTED` constraint. Its sender is `NoopRetrySender`, which always retries: delivering an alert needs Cloud Functions that are not built yet.
+
+On JVM unit tests the key is wrapped by an injected software AES key (`WrapKeyProvider`) rather than the AndroidKeyStore. Reading the real encrypted bytes off disk needs the native SQLCipher library, so `SqlCipherFileTest` is an instrumented test: it needs a device or emulator and `./gradlew.bat connectedDebugAndroidTest`.
+
+Robolectric caches its `android-all` runtime jars in `C:\robolectric-cache`, because it resolves them as URLs and cannot read a cache path containing a space. Robolectric downloads them on the first run. Use `-ProbolectricCache=<dir>` to put them somewhere else, and note that the unit tests need JDK 17+ module flags that `app/build.gradle.kts` already passes.
 
 ## Frontend handoff
 
@@ -44,6 +54,6 @@ Android unit tests: `./gradlew.bat :app:testDebugUnitTest`.
 
 ## Prototype scope
 
-Accounts use Firebase Authentication and the role functions in `functions/`; there is no encrypted local storage yet. Saved-item choices are held only for the current session. The cover navigation is Home, Deals, Saved, and Settings; cart and add-to-cart controls are omitted for now. Settings provides account access and app information. The dashboard tiles are mockup demonstrations; the app does not send SOS alerts, share location, contact anyone, or provide operational emergency support. This prototype makes no safety guarantee and should use fictional information during review.
+Accounts use Firebase Authentication and the role functions in `functions/`. Local data is encrypted at rest with SQLCipher, but nothing is synced to the cloud yet: Firestore collections, Security Rules and their emulator tests exist (`firebase/firestore.rules`, `firebase/storage.rules`), and alert delivery, pairing and support need Cloud Functions that are not written. Saved-item choices are held only for the current session. The cover navigation is Home, Deals, Saved, and Settings; cart and add-to-cart controls are omitted for now. Settings provides account access and app information. The dashboard tiles are mockup demonstrations; the app does not send SOS alerts, share location, contact anyone, or provide operational emergency support. This prototype makes no safety guarantee and should use fictional information during review.
 
 Dependencies match the Android tooling already installed for this workspace: Android Gradle Plugin 9.4.0, Gradle 9.7.1, Compose compiler plugin 2.2.10, Compose BOM 2026.02.01, and Android SDK 37. The application ID is `ca.weeklydeals.app`.

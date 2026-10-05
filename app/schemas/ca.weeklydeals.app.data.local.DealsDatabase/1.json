@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7fed5e1aaa1b80dcd91dc5121981c15a",
+    "identityHash": "376a3ff59f39ff6aac18a853a7ac27ce",
     "entities": [
       {
         "tableName": "profile",
@@ -563,11 +563,35 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_unlock_attempts_at` ON `${TABLE_NAME}` (`at`)"
           }
         ]
+      },
+      {
+        "tableName": "document_keyset",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `keyset` BLOB NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keyset",
+            "columnName": "keyset",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7fed5e1aaa1b80dcd91dc5121981c15a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '376a3ff59f39ff6aac18a853a7ac27ce')"
     ]
   }
 }

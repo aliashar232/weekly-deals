@@ -9,6 +9,7 @@ import ca.weeklydeals.app.data.local.dao.ChatTurnDao
 import ca.weeklydeals.app.data.local.dao.ContactDao
 import ca.weeklydeals.app.data.local.dao.ConversationDao
 import ca.weeklydeals.app.data.local.dao.DocumentDao
+import ca.weeklydeals.app.data.local.dao.DocumentKeysetDao
 import ca.weeklydeals.app.data.local.dao.MessageDao
 import ca.weeklydeals.app.data.local.dao.NoteDao
 import ca.weeklydeals.app.data.local.dao.ProfileDao
@@ -18,6 +19,7 @@ import ca.weeklydeals.app.data.local.entity.ChatTurnEntity
 import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.local.entity.ConversationEntity
 import ca.weeklydeals.app.data.local.entity.DocumentEntity
+import ca.weeklydeals.app.data.local.entity.DocumentKeysetEntity
 import ca.weeklydeals.app.data.local.entity.MessageEntity
 import ca.weeklydeals.app.data.local.entity.NoteEntity
 import ca.weeklydeals.app.data.local.entity.ProfileEntity
@@ -43,6 +45,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ResourceEntity::class,
         ChatTurnEntity::class,
         UnlockAttemptEntity::class,
+        DocumentKeysetEntity::class,
     ],
     version = 1,
     exportSchema = true,
@@ -58,6 +61,7 @@ abstract class DealsDatabase : RoomDatabase() {
     abstract val resourceDao: ResourceDao
     abstract val chatTurnDao: ChatTurnDao
     abstract val unlockAttemptDao: UnlockAttemptDao
+    abstract val documentKeysetDao: DocumentKeysetDao
 
     companion object {
         const val FILE_NAME = "deals.db"

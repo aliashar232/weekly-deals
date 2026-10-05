@@ -11,11 +11,27 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
+import ca.weeklydeals.app.data.crypto.KeyManager
+import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.data.local.DealsDatabase
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Before
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MockupFlowTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    // setUpPin() never overwrites an existing PIN, so a rerun on a dirty install would keep the
+    // first run's database. Clearing here keeps each run hermetic without teaching production
+    // code to delete a survivor's data.
+    @Before fun clearPrivateStore() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(DealsDatabase.FILE_NAME)
+        File(context.noBackupFilesDir, KeyManager.GATE_FILE_NAME).delete()
+        File(context.noBackupFilesDir, PasscodeGate.STATE_FILE_NAME).delete()
+        File(context.filesDir, "docs").deleteRecursively()
+    }
 
     @Test fun searchRejectsWrongPinAndExitClearsPrivateNavigation() {
         screenshot("01-cover")
@@ -23,9 +39,17 @@ class MockupFlowTest {
         ui.onNodeWithText("Whole Milk").assertIsDisplayed()
         ui.onNodeWithText("Strawberries").assertDoesNotExist()
         search("#111111")
+        // The gate decides off the main thread, which Compose's idle check does not track.
+        ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("No deals found").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("No deals found").assertIsDisplayed()
         ui.onNodeWithText("Your space").assertDoesNotExist()
+        // There is no account in a device test, so the Privacy PIN is created here directly.
+        ui.activityRule.scenario.onActivity { activity ->
+            val container = (activity.application as WeeklyDealsApplication).container
+            container.setUpPin("482913")
+        }
         search("#482913")
+        ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Your space").assertIsDisplayed()
         ui.onNodeWithText("Support").assertIsDisplayed()
         screenshot("04-dashboard")
@@ -92,5 +116,10 @@ class MockupFlowTest {
         ui.activityRule.scenario.onActivity {
             if (name != "01-cover") it.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+    }
+
+    private companion object {
+        /** PBKDF2 with 600 000 rounds can take a few seconds on an emulator. */
+        const val GATE_TIMEOUT_MS = 15_000L
     }
 }

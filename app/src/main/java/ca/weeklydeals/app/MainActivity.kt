@@ -17,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
+import ca.weeklydeals.app.data.crypto.GateResult
+import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
@@ -25,16 +27,18 @@ import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var backgroundExit: (() -> Unit)? = null
+    private val container by lazy { (application as WeeklyDealsApplication).container }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as WeeklyDealsApplication).container
         setContent {
             val authViewModel: AuthViewModel = viewModel { AuthViewModel(container.authManager) }
             WeeklyDealsTheme {
@@ -45,32 +49,46 @@ class MainActivity : ComponentActivity() {
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     },
                     registerBackgroundExit = { backgroundExit = it },
+                    passcodeGate = container.passcodeGate,
+                    onSetUpPin = container::setUpPin,
+                    onUnlock = container::unlock,
+                    onLock = container::lock,
                 )
             }
         }
     }
 
+    /** Backgrounding returns to the cover and locks the database, as a quick exit does. */
     override fun onStop() {
         super.onStop()
         backgroundExit?.invoke()
+        // Also covers the cover screen, where the exit above is skipped; lock() is idempotent.
+        container.lock()
     }
 }
 
 private enum class Screen { Cover, Login, CreateAccount, Dashboard }
 
 /**
- * Accounts are real (through [authViewModel]); the gate PIN is still kept in memory for the
- * session only, until the passcode-gate story stores it as design doc 3.3.4 describes.
+ * Accounts are real (through [authViewModel]). The Privacy PIN chosen on Create Account is not
+ * kept anywhere: [onSetUpPin] has `KeyManager` wrap the database key under it (design doc 3.3.4),
+ * and [passcodeGate] unwraps that key when `#` and the PIN are typed into the cover search box.
+ *
+ * [passcodeGate], [onSetUpPin], [onUnlock] and [onLock] come from `AppContainer`; they default to
+ * null / no-ops so previews can run without a Context, in which case every code is rejected.
  */
 @Composable
 fun WeeklyDealsApp(
     authViewModel: AuthViewModel,
     onPrivacyChanged: (Boolean) -> Unit = {},
     registerBackgroundExit: ((() -> Unit)?) -> Unit = {},
+    passcodeGate: PasscodeGate? = null,
+    onSetUpPin: (String) -> Unit = {},
+    onUnlock: (ByteArray) -> Unit = {},
+    onLock: () -> Unit = {},
 ) {
-    // Private navigation and PIN deliberately are not saved or restored after process recreation.
+    // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
-    var demoPin by remember { mutableStateOf("482913") }
     var query by remember { mutableStateOf("") }
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
@@ -91,12 +109,39 @@ fun WeeklyDealsApp(
         screen = Screen.Cover
         snackbar.currentSnackbarData?.dismiss()
         authViewModel.clearMessage()
+        onLock()
+    }
+
+    /**
+     * Runs one cover search through [passcodeGate]. While a lockout delay is running, `submit` is
+     * suspended and the cover simply keeps showing its normal search UI: a visible delay or error
+     * message would reveal the hidden app, so a rejected code looks exactly like a search with no
+     * results.
+     */
+    fun onSearch() {
+        val input = query.trim()
+        if (PasscodeGate.CODE.matches(input)) query = ""
+        scope.launch {
+            val result = passcodeGate?.submit(input)
+                ?: if (PasscodeGate.CODE.matches(input)) GateResult.Rejected else GateResult.Search(input)
+            when (result) {
+                is GateResult.Search -> submittedQuery = result.text
+                // An unmatched code produces the same result as an ordinary empty search.
+                GateResult.Rejected -> submittedQuery = "\u0000"
+                is GateResult.Unlocked -> {
+                    onUnlock(result.key)
+                    submittedQuery = ""
+                    screen = Screen.Dashboard
+                }
+            }
+        }
     }
 
     LaunchedEffect(authUi.completed) {
         when (authUi.completed) {
             AuthCompletion.AccountCreated -> {
-                pendingPin?.let { demoPin = it }
+                // PBKDF2 with 600 000 rounds: keep it off the main thread.
+                pendingPin?.let { pin -> withContext(Dispatchers.Default) { onSetUpPin(pin) } }
                 pendingPin = null
                 exitToCover()
             }
@@ -125,19 +170,7 @@ fun WeeklyDealsApp(
                     query = query,
                     submittedQuery = submittedQuery,
                     onQueryChange = { query = it },
-                    onSearch = {
-                        val input = query.trim()
-                        if (Regex("^#[0-9]{6}$").matches(input)) {
-                            query = ""
-                            if (input == "#$demoPin") {
-                                submittedQuery = ""
-                                screen = Screen.Dashboard
-                            } else {
-                                // An unmatched query produces the same result as an ordinary empty search.
-                                submittedQuery = "\u0000"
-                            }
-                        } else submittedQuery = input
-                    },
+                    onSearch = ::onSearch,
                     tab = tab,
                     onTabChange = { tab = it; query = ""; submittedQuery = "" },
                     savedIds = saved,

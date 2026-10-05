@@ -13,10 +13,12 @@ let testEnv: RulesTestEnvironment;
 const ALICE = "alice-uid";
 const BOB = "bob-uid";
 const ADMIN = "admin-uid";
+const CAROL = "carol-uid";
 
 const asSurvivor = (uid: string) => testEnv.authenticatedContext(uid, { role: "survivor" }).firestore();
 const asAdmin = () => testEnv.authenticatedContext(ADMIN, { role: "admin" }).firestore();
 const asSignedOut = () => testEnv.unauthenticatedContext().firestore();
+const asTrusted = (uid: string) => testEnv.authenticatedContext(uid, { role: "trusted" }).firestore();
 
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
@@ -33,6 +35,11 @@ beforeEach(async () => {
     await db.doc(`users/${BOB}`).set({ role: "trusted", createdAt: new Date(0) });
     await db.doc(`users/${ADMIN}`).set({ role: "admin", createdAt: new Date(0) });
     await db.doc("auditLog/entry-1").set({ action: "setAdminRole", actorUid: ADMIN, targetUid: BOB, at: new Date(0) });
+    await db.doc("sharedDocs/doc-1").set({ ownerUid: ALICE, allowedUids: [BOB], category: "ID", createdAt: new Date(0) });
+    await db.doc("conversations/conv-1").set({ members: [ALICE, BOB], kind: "TRUSTED", archived: false });
+    await db.doc("conversations/conv-1/messages/msg-1").set({ senderUid: ALICE, body: "Y2lwaGVydGV4dA==", sentAt: new Date(0) });
+    await db.doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 53.5, lng: -113.5, at: new Date(0) });
+    await db.doc("alerts/alert-1").set({ survivorUid: ALICE, recipientUids: [BOB], at: new Date(0) });
   });
 });
 
@@ -117,6 +124,177 @@ describe("default deny", () => {
       await assertFails(db.doc("pairings/any").get());
       await assertFails(db.doc("pairings/any").set({ survivorUid: ALICE }));
       await assertFails(db.doc(`users/${ALICE}/private/profile`).get());
+    }
+  });
+});
+
+describe("sharedDocs", () => {
+  it("lets the owner and an allowed uid read a shared doc", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-1").get());
+    await assertSucceeds(asTrusted(BOB).doc("sharedDocs/doc-1").get());
+  });
+
+  it("stops a stranger or signed-out caller reading a shared doc", async () => {
+    await assertFails(asSignedOut().doc("sharedDocs/doc-1").get());
+    await assertFails(asSurvivor(CAROL).doc("sharedDocs/doc-1").get());
+  });
+
+  it("stops an allowed uid updating or deleting a shared doc", async () => {
+    await assertFails(asTrusted(BOB).doc("sharedDocs/doc-1").update({ allowedUids: [BOB, CAROL] }));
+    await assertFails(asTrusted(BOB).doc("sharedDocs/doc-1").delete());
+  });
+
+  it("lets the owner update and delete a shared doc", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-1").update({ allowedUids: [] }));
+    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-1").delete());
+  });
+
+  it("stops the owner handing a shared doc to someone else", async () => {
+    await assertFails(asSurvivor(ALICE).doc("sharedDocs/doc-1").update({ ownerUid: BOB }));
+  });
+
+  it("lets a survivor create a doc they own", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-2").set({ ownerUid: ALICE, allowedUids: [] }));
+  });
+
+  it("stops creating a doc owned by someone else or by a non-survivor", async () => {
+    await assertFails(asSurvivor(ALICE).doc("sharedDocs/doc-2").set({ ownerUid: BOB, allowedUids: [] }));
+    await assertFails(asTrusted(BOB).doc("sharedDocs/doc-2").set({ ownerUid: BOB, allowedUids: [] }));
+  });
+});
+
+describe("conversations", () => {
+  it("lets a member read the conversation and its messages", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc("conversations/conv-1").get());
+    await assertSucceeds(asTrusted(BOB).doc("conversations/conv-1/messages/msg-1").get());
+  });
+
+  it("stops a non-member reading the conversation or its messages", async () => {
+    await assertFails(asSurvivor(CAROL).doc("conversations/conv-1").get());
+    await assertFails(asSurvivor(CAROL).doc("conversations/conv-1/messages/msg-1").get());
+    await assertFails(asAdmin().doc("conversations/conv-1/messages/msg-1").get());
+    await assertFails(asSignedOut().doc("conversations/conv-1/messages/msg-1").get());
+  });
+
+  it("stops clients writing the conversation header", async () => {
+    await assertFails(asSurvivor(ALICE).doc("conversations/conv-1").update({ archived: true }));
+    await assertFails(asSurvivor(ALICE).doc("conversations/conv-2").set({ members: [ALICE] }));
+  });
+
+  it("lets a member send a message as themselves", async () => {
+    await assertSucceeds(
+      asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({ senderUid: BOB, body: "Yw==", sentAt: new Date() }),
+    );
+  });
+
+  it("stops a member sending as someone else and a non-member sending at all", async () => {
+    await assertFails(
+      asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({ senderUid: ALICE, body: "Yw==", sentAt: new Date() }),
+    );
+    await assertFails(
+      asSurvivor(CAROL).doc("conversations/conv-1/messages/msg-2").set({ senderUid: CAROL, body: "Yw==", sentAt: new Date() }),
+    );
+  });
+
+  it("stops a member updating or deleting a message", async () => {
+    await assertFails(asSurvivor(ALICE).doc("conversations/conv-1/messages/msg-1").update({ body: "ZWRpdA==" }));
+    await assertFails(asSurvivor(ALICE).doc("conversations/conv-1/messages/msg-1").delete());
+    await assertFails(asTrusted(BOB).doc("conversations/conv-1/messages/msg-1").delete());
+  });
+});
+
+describe("liveLocations", () => {
+  it("lets the owner write their own location", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 1, lng: 2, at: new Date() }));
+  });
+
+  it("stops anyone writing another user's location", async () => {
+    await assertFails(asTrusted(BOB).doc(`liveLocations/${ALICE}`).update({ lat: 0 }));
+    await assertFails(asAdmin().doc(`liveLocations/${ALICE}`).update({ lat: 0 }));
+  });
+
+  it("lets the owner, a viewer and an admin read the location", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc(`liveLocations/${ALICE}`).get());
+    await assertSucceeds(asTrusted(BOB).doc(`liveLocations/${ALICE}`).get());
+    await assertSucceeds(asAdmin().doc(`liveLocations/${ALICE}`).get());
+  });
+
+  it("stops a stranger or signed-out caller reading the location", async () => {
+    await assertFails(asSurvivor(CAROL).doc(`liveLocations/${ALICE}`).get());
+    await assertFails(asSignedOut().doc(`liveLocations/${ALICE}`).get());
+  });
+});
+
+describe("alerts", () => {
+  it("lets the survivor, a recipient and an admin read an alert", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc("alerts/alert-1").get());
+    await assertSucceeds(asTrusted(BOB).doc("alerts/alert-1").get());
+    await assertSucceeds(asAdmin().doc("alerts/alert-1").get());
+  });
+
+  it("stops a stranger reading an alert", async () => {
+    await assertFails(asSurvivor(CAROL).doc("alerts/alert-1").get());
+    await assertFails(asSignedOut().doc("alerts/alert-1").get());
+  });
+
+  it("stops every client writing alerts", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.collection("alerts").add({ survivorUid: ALICE, recipientUids: [BOB] }));
+      await assertFails(db.doc("alerts/alert-1").update({ recipientUids: [] }));
+      await assertFails(db.doc("alerts/alert-1").delete());
+    }
+  });
+});
+
+describe("pairings, invites and supportCases", () => {
+  it("stops every client reading or writing pairings and invites", async () => {
+    for (const db of [asSurvivor(ALICE), asAdmin()]) {
+      await assertFails(db.doc("invites/any").get());
+      await assertFails(db.doc("invites/any").set({ survivorUid: ALICE }));
+      await assertFails(db.doc("pairings/any").set({ survivorUid: ALICE }));
+    }
+  });
+
+  it("lets the survivor and an admin read a support case but nobody write it", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("supportCases/case-1").set({ caseNumber: "C-0001", status: "open" });
+      await context.firestore().doc("caseLinks/case-1").set({ survivorUid: ALICE });
+    });
+    await assertSucceeds(asSurvivor(ALICE).doc("supportCases/case-1").get());
+    await assertSucceeds(asAdmin().doc("supportCases/case-1").get());
+    await assertFails(asTrusted(BOB).doc("supportCases/case-1").get());
+    await assertFails(asSurvivor(ALICE).doc("supportCases/case-1").update({ status: "closed" }));
+    await assertFails(asAdmin().doc("supportCases/case-1").update({ status: "closed" }));
+  });
+});
+
+describe("caseLinks", () => {
+  it("stops everyone, even an admin, reading or writing case links", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("caseLinks/case-1").set({ survivorUid: ALICE });
+    });
+    for (const db of [asSurvivor(ALICE), asAdmin()]) {
+      await assertFails(db.doc("caseLinks/case-1").get());
+      await assertFails(db.doc("caseLinks/case-2").set({ survivorUid: ALICE }));
+    }
+  });
+});
+
+describe("deals and resources", () => {
+  it("lets a signed-in user read deals and resources", async () => {
+    await assertSucceeds(asSurvivor(ALICE).collection("deals").get());
+    await assertSucceeds(asTrusted(BOB).collection("resources").get());
+  });
+
+  it("stops a signed-out caller reading deals and resources", async () => {
+    await assertFails(asSignedOut().collection("deals").get());
+    await assertFails(asSignedOut().collection("resources").get());
+  });
+
+  it("stops every client writing deals and resources", async () => {
+    for (const db of [asSurvivor(ALICE), asAdmin()]) {
+      await assertFails(db.doc("deals/any").set({ title: "fake" }));
+      await assertFails(db.doc("resources/any").set({ name: "fake" }));
     }
   });
 });

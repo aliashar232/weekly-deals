@@ -1,5 +1,5 @@
 /**
- * Forwards the Auth and Functions emulator ports to every connected Android device or
+ * Forwards the Auth, Functions, Firestore and Storage emulator ports to every connected Android device or
  * emulator, so debug builds reach them at 127.0.0.1 (see the root README). Needed again
  * whenever the device restarts or Android Studio restarts adb. Never fails the caller:
  * with no device attached it just says so.
@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const PORTS = [9099, 5001];
+const PORTS = [9099, 5001, 8080, 9199];
 
 function findAdb(): string | undefined {
   const exe = process.platform === "win32" ? "adb.exe" : "adb";

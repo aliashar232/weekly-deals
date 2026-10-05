@@ -12,6 +12,18 @@ service cloud.firestore {
       return signedIn() && request.auth.token.role == 'admin';
     }
 
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isListed(uids) {
+      return signedIn() && request.auth.uid in uids;
+    }
+
+    function isMember(conversationId) {
+      return isListed(get(/databases/$(database)/documents/conversations/$(conversationId)).data.members);
+    }
+
     // Written only by Cloud Functions (completeSignUp, setAdminRole).
     // Holds only role and createdAt. Design doc 3.3.3.d says admins see status only:
     // rules cannot hide single fields, so private fields added later (display name,
@@ -24,6 +36,72 @@ service cloud.firestore {
     // Written only by Cloud Functions; readable by admins (design doc 3.3.3.d).
     match /auditLog/{entryId} {
       allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Documents a survivor shares with trusted contacts; owner plus allowedUids only (design doc 3.3.3.d).
+    match /sharedDocs/{docId} {
+      allow read: if isUser(resource.data.ownerUid) || isListed(resource.data.allowedUids);
+      allow create: if signedIn() && request.auth.token.role == 'survivor' && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isUser(resource.data.ownerUid) && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if isUser(resource.data.ownerUid);
+    }
+
+    // Conversation headers are created by Cloud Functions; members read only (design doc 3.3.3.d).
+    match /conversations/{conversationId} {
+      allow read: if isListed(resource.data.members);
+      allow write: if false;
+
+      // Messages are append-only: an archived thread is evidence, so no update or delete (design doc 3.3.3.d).
+      match /messages/{messageId} {
+        allow read: if isMember(conversationId);
+        allow create: if isMember(conversationId) && request.resource.data.senderUid == request.auth.uid;
+      }
+    }
+
+    // Live location is written by its owner and read by chosen viewers or admins (design doc 3.3.3.d).
+    match /liveLocations/{uid} {
+      allow read: if isUser(uid) || isListed(resource.data.viewers) || isAdmin();
+      allow write: if isUser(uid);
+    }
+
+    // Alerts are sent by Cloud Functions; survivor, recipients and admins read (design doc 3.3.3.d).
+    match /alerts/{alertId} {
+      allow read: if isUser(resource.data.survivorUid) || isListed(resource.data.recipientUids) || isAdmin();
+      allow write: if false;
+    }
+
+    // Pairings are created and accepted only through Cloud Functions (design doc 3.3.3.d).
+    match /pairings/{pairingId} {
+      allow read, write: if false;
+    }
+
+    // Invite codes are issued and redeemed only through Cloud Functions (design doc 3.3.3.d).
+    match /invites/{inviteId} {
+      allow read, write: if false;
+    }
+
+    // Support cases hold only a case number and status (design doc 3.3.3.d). The survivor is found through
+    // caseLinks/{caseId}, which rules may get() but no client may read; Cloud Functions write both.
+    match /supportCases/{caseId} {
+      allow read: if isAdmin() || isUser(get(/databases/$(database)/documents/caseLinks/$(caseId)).data.survivorUid);
+      allow write: if false;
+    }
+
+    // Linking a survivor to a support case is a privacy-critical join, so only Cloud Functions touch it (design doc 3.3.3.d).
+    match /caseLinks/{linkId} {
+      allow read, write: if false;
+    }
+
+    // Cover-app deals are server-owned data; any signed-in user reads (design doc 3.3.3.d).
+    match /deals/{dealId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Default support resources are server-owned; any signed-in user reads (design doc 3.3.3.d).
+    match /resources/{resourceId} {
+      allow read: if signedIn();
       allow write: if false;
     }
 

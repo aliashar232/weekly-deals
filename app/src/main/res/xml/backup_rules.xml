@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Legacy Auto Backup rules (android:fullBackupContent). allowBackup is false, so this is a
+    second line of defence: the encrypted stores and their key material must never leave the
+    device (design doc 3.3.4).
+    domain="database" is relative to Context.getDatabasePath(); the -wal/-shm/-journal siblings
+    are listed because SQLite keeps live pages in them.
+    domain="root" is relative to Context.getDataDir(); Context.getNoBackupFilesDir() resolves to
+    <dataDir>/no_backup, so "no_backup/gate.bin" is exactly KeyManager's gate file.
+-->
+<full-backup-content>
+    <exclude domain="database" path="deals.db" />
+    <exclude domain="database" path="deals.db-wal" />
+    <exclude domain="database" path="deals.db-shm" />
+    <exclude domain="database" path="deals.db-journal" />
+    <exclude domain="database" path="outbox.db" />
+    <exclude domain="database" path="outbox.db-wal" />
+    <exclude domain="database" path="outbox.db-shm" />
+    <exclude domain="database" path="outbox.db-journal" />
+    <exclude domain="root" path="no_backup/gate.bin" />
+    <exclude domain="root" path="no_backup/gate_state.bin" />
+    <exclude domain="root" path="no_backup/outbox.key" />
+</full-backup-content>

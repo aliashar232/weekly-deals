@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Every change to this file needs a matching test in functions/test/rules (design doc 4.1).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Encrypted shared documents: the owner writes; the owner or a uid in the matching
+    // sharedDocs/{docId}.allowedUids reads (design doc 3.3.3.d). Uploads capped at 10 MiB.
+    match /shared/{ownerUid}/{docId} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == ownerUid ||
+         request.auth.uid in firestore.get(/databases/(default)/documents/sharedDocs/$(docId)).data.allowedUids);
+      allow create, update: if request.auth != null && request.auth.uid == ownerUid && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == ownerUid;
+    }
+
+    // Default deny for everything not defined above.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

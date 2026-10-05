@@ -1,6 +1,5 @@
 package ca.weeklydeals.app.ui.auth
 
-import android.util.Patterns
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -62,14 +62,17 @@ import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 
 enum class AuthMode { Login, CreateAccount }
 
-/** UI-only account forms. Passwords and PIN inputs are never persisted. */
+/** Account forms. Passwords and PIN inputs are never persisted; [AuthViewModel] does the work. */
 @Composable
 fun AuthScreen(
     mode: AuthMode,
     onBack: () -> Unit,
     onSwitchMode: (AuthMode) -> Unit,
-    onCreateAccount: (email: String, pin: String) -> Unit,
-    onLogin: () -> Unit,
+    onCreateAccount: (email: String, password: String, pin: String) -> Unit,
+    onLogin: (email: String, password: String) -> Unit,
+    onForgotPassword: (email: String) -> Unit,
+    busy: Boolean = false,
+    message: FormMessage? = null,
 ) {
     val creatingAccount = mode == AuthMode.CreateAccount
     // Deliberately use remember: credentials must not enter saved instance state.
@@ -79,39 +82,36 @@ fun AuthScreen(
     var pin by remember(mode) { mutableStateOf("") }
     var confirmedPin by remember(mode) { mutableStateOf("") }
     var submitted by remember(mode) { mutableStateOf(false) }
-    var showResetInfo by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    val emailError = if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+    val emailError = if (!AuthManager.isValidEmail(email)) {
         "Enter a valid email address."
     } else null
     val passwordError = when {
         password.isBlank() -> "Enter your password."
-        creatingAccount && password.length < 8 -> "Use at least 8 characters."
+        creatingAccount && !AuthManager.isValidPassword(password) -> "Use at least ${AuthManager.MIN_PASSWORD_LENGTH} characters."
         else -> null
     }
     val passwordConfirmationError = if (confirmedPassword != password || confirmedPassword.isEmpty()) {
         "Passwords must match."
     } else null
-    val pinError = if (pin.length != 6 || pin.any { it !in '0'..'9' }) {
+    val pinError = if (!AuthManager.isValidPin(pin)) {
         "Enter a six-digit PIN."
     } else null
     val pinConfirmationError = if (confirmedPin != pin || confirmedPin.isEmpty()) {
         "PINs must match."
     } else null
 
-    val submit: () -> Unit = {
+    // Inputs stay filled after a failed attempt so they can be corrected; leaving the screen clears them.
+    val submit: () -> Unit = submit@{
+        if (busy) return@submit
         submitted = true
         val valid = emailError == null && passwordError == null &&
             (!creatingAccount || (passwordConfirmationError == null &&
                 pinError == null && pinConfirmationError == null))
         if (valid) {
             focusManager.clearFocus()
-            if (creatingAccount) onCreateAccount(email.trim(), pin) else onLogin()
-            password = ""
-            confirmedPassword = ""
-            pin = ""
-            confirmedPin = ""
+            if (creatingAccount) onCreateAccount(email.trim(), password, pin) else onLogin(email.trim(), password)
         }
     }
 
@@ -211,7 +211,11 @@ fun AuthScreen(
                 Spacer(Modifier.height(18.dp))
             } else {
                 TextButton(
-                    onClick = { showResetInfo = true },
+                    onClick = {
+                        focusManager.clearFocus()
+                        onForgotPassword(email.trim())
+                    },
+                    enabled = !busy,
                     modifier = Modifier.align(Alignment.End),
                     colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
                 ) {
@@ -219,17 +223,34 @@ fun AuthScreen(
                 }
                 Spacer(Modifier.height(12.dp))
             }
+            if (message != null) {
+                Text(
+                    message.text,
+                    color = if (message.isError) MaterialTheme.colorScheme.error else DealsGreen,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("authMessage"),
+                )
+            }
             Button(
                 onClick = submit,
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
             ) {
-                Text(
-                    if (creatingAccount) "Create account" else "Log in",
-                    modifier = Modifier.padding(vertical = 5.dp),
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(vertical = 2.dp).size(20.dp).testTag("authBusy"),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(
+                        if (creatingAccount) "Create account" else "Log in",
+                        modifier = Modifier.padding(vertical = 5.dp),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -253,18 +274,6 @@ fun AuthScreen(
                 }
             }
         }
-    }
-
-    if (showResetInfo) {
-        AlertDialog(
-            onDismissRequest = { showResetInfo = false },
-            title = { Text("Password reset") },
-            text = { Text("Password reset is not connected in this UI prototype. No reset email has been sent.") },
-            confirmButton = {
-                TextButton(onClick = { showResetInfo = false }) { Text("OK", color = DealsGreen) }
-            },
-            containerColor = Color.White,
-        )
     }
 }
 
@@ -433,7 +442,10 @@ private fun PasswordVisibilityToggle(visible: Boolean, label: String, onClick: (
 @Composable
 private fun CreateAccountPreview() {
     WeeklyDealsTheme {
-        AuthScreen(AuthMode.CreateAccount, onBack = {}, onSwitchMode = {}, onCreateAccount = { _, _ -> }, onLogin = {})
+        AuthScreen(
+            AuthMode.CreateAccount, onBack = {}, onSwitchMode = {},
+            onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+        )
     }
 }
 
@@ -441,6 +453,10 @@ private fun CreateAccountPreview() {
 @Composable
 private fun LoginPreview() {
     WeeklyDealsTheme {
-        AuthScreen(AuthMode.Login, onBack = {}, onSwitchMode = {}, onCreateAccount = { _, _ -> }, onLogin = {})
+        AuthScreen(
+            AuthMode.Login, onBack = {}, onSwitchMode = {},
+            onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            message = FormMessage("Email or password is incorrect."),
+        )
     }
 }

@@ -1,7 +1,24 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Firebase settings stay out of the repository (design doc 1.6): they come from the
+// ignored local.properties or, in CI, from environment variables. Without them,
+// debug builds use the local Firebase emulators and the demo-deals project.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+
+fun firebaseSetting(key: String, envName: String, default: String = ""): String =
+    localProperties.getProperty("firebase.$key")
+        ?: providers.environmentVariable(envName).orNull
+        ?: default
+
+fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "ca.weeklydeals.app"
@@ -16,10 +33,20 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "FIREBASE_PROJECT_ID", quoted(firebaseSetting("projectId", "FIREBASE_PROJECT_ID")))
+        buildConfigField("String", "FIREBASE_API_KEY", quoted(firebaseSetting("apiKey", "FIREBASE_API_KEY")))
+        buildConfigField("String", "FIREBASE_APP_ID", quoted(firebaseSetting("appId", "FIREBASE_APP_ID")))
+        buildConfigField("String", "FIREBASE_EMULATOR_HOST", quoted(firebaseSetting("emulatorHost", "FIREBASE_EMULATOR_HOST", "127.0.0.1")))
     }
 
     buildTypes {
+        debug {
+            val useEmulator = firebaseSetting("useEmulator", "FIREBASE_USE_EMULATOR", "true").toBoolean()
+            buildConfigField("boolean", "FIREBASE_USE_EMULATOR", useEmulator.toString())
+        }
         release {
+            buildConfigField("boolean", "FIREBASE_USE_EMULATOR", "false")
             optimization {
                 enable = false
             }
@@ -34,19 +61,34 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        // android.util.Log returns defaults in JVM unit tests instead of throwing.
+        unitTests.isReturnDefaultValues = true
     }
 }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.functions)
+    implementation(libs.kotlinx.coroutines.play.services)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
+    testImplementation(libs.turbine)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)

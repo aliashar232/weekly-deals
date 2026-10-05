@@ -36,29 +36,24 @@ class MockupFlowTest {
         }
     }
 
-    @Test fun accountFormsValidateAndUseTheNewSessionPin() {
+    // Checks the forms only: submitting reaches the backend, which device tests don't start.
+    @Test fun accountFormsValidateBeforeSubmitting() {
         ui.onNodeWithText("Login / Sign up").performClick()
         screenshot("02-create-account")
         ui.onNodeWithText("Sign in").performScrollTo().performClick()
         ui.onNodeWithText("Welcome back").assertIsDisplayed()
         screenshot("03-login")
-        ui.onNodeWithText("Forgot password?").performClick()
-        ui.onNodeWithText("Password reset is not connected in this UI prototype. No reset email has been sent.")
-            .assertIsDisplayed()
-        ui.onNodeWithText("OK").performClick()
         ui.onNodeWithText("Create account").performScrollTo().performClick()
-        ui.onNodeWithTag("Email address").performTextInput("designer@example.com")
-        ui.onNodeWithTag("Password").performTextInput("samplepass")
+        ui.onNodeWithTag("Email address").performTextInput("designer@example.test")
+        ui.onNodeWithTag("Password").performTextInput("short")
         ui.onNodeWithTag("Confirm password").performTextInput("different")
-        ui.onNodeWithTag("Privacy PIN").performScrollTo().performTextInput("123456")
-        ui.onNodeWithTag("Confirm PIN").performScrollTo().performTextInput("123456")
+        ui.onNodeWithTag("Privacy PIN").performScrollTo().performTextInput("12345")
+        ui.onNodeWithTag("Confirm PIN").performScrollTo().performTextInput("12345")
         ui.onAllNodesWithText("Create account").filter(hasClickAction()).onFirst().performScrollTo().performClick()
+        ui.onNodeWithText("Use at least 8 characters.").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Passwords must match.").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("Confirm password").performScrollTo().performTextReplacement("samplepass")
-        ui.onAllNodesWithText("Create account").filter(hasClickAction()).onFirst().performScrollTo().performClick()
-        ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
-        search("#123456")
-        ui.onNodeWithText("Your space").assertIsDisplayed()
+        ui.onNodeWithText("Enter a six-digit PIN.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("authBusy").assertDoesNotExist()
     }
 
     @Test fun savedDealsAndSettingsNavigationRespondToChanges() {

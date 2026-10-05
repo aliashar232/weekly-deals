@@ -62,6 +62,8 @@ fun CoverScreen(
     savedIds: Set<String>,
     onToggleSaved: (String) -> Unit,
     onOpenAccount: () -> Unit,
+    signedIn: Boolean = false,
+    onSignOut: () -> Unit = {},
 ) {
     var category by remember { mutableStateOf("All") }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -109,16 +111,16 @@ fun CoverScreen(
                 Text("Weekly Deals", color = DealsText, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
                 OutlinedButton(
-                    onClick = onOpenAccount,
+                    onClick = { if (signedIn) onTabChange(CoverTab.Settings) else onOpenAccount() },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     shape = RoundedCornerShape(6.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, DealsGreen.copy(alpha = .5f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = DealsGreen),
-                ) { Text("Login / Sign up", fontSize = 11.sp) }
+                ) { Text(if (signedIn) "Account" else "Login / Sign up", fontSize = 11.sp) }
             }
             if (tab == CoverTab.Settings) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    CoverSettingsContent(onOpenAccount = onOpenAccount)
+                    CoverSettingsContent(signedIn = signedIn, onOpenAccount = onOpenAccount, onSignOut = onSignOut)
                 }
             } else {
                 Row(

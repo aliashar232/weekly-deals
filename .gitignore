@@ -1,0 +1,18 @@
+# Local Android Studio state and machine-specific configuration
+.idea/
+*.iml
+local.properties
+
+# Gradle and generated Android outputs
+.gradle/
+.kotlin/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Local system files
+.DS_Store
+Thumbs.db

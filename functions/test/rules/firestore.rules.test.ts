@@ -121,8 +121,8 @@ describe("auditLog", () => {
 describe("default deny", () => {
   it("denies reads and writes to collections without rules", async () => {
     for (const db of [asSurvivor(ALICE), asAdmin(), asSignedOut()]) {
-      await assertFails(db.doc("pairings/any").get());
-      await assertFails(db.doc("pairings/any").set({ survivorUid: ALICE }));
+      await assertFails(db.doc("notACollection/any").get());
+      await assertFails(db.doc("notACollection/any").set({ survivorUid: ALICE }));
       await assertFails(db.doc(`users/${ALICE}/private/profile`).get());
     }
   });

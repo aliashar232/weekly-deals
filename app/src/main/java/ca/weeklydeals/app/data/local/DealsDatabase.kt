@@ -67,14 +67,20 @@ abstract class DealsDatabase : RoomDatabase() {
         const val FILE_NAME = "deals.db"
 
         /**
-         * Opens the encrypted database with the raw 32-byte [key]. The caller owns [key] and
-         * may zero-fill it after this returns.
+         * Opens the encrypted database with the raw 32-byte [key] and immediately performs the
+         * SQLCipher handshake, so a wrong key fails here instead of silently creating a fresh
+         * database nobody can read. Room would otherwise defer the open until the first query,
+         * long after the caller had zero-filled [key].
+         *
+         * The handshake is blocking: call this off the main thread. [key] is not copied, so the
+         * caller keeps ownership and must not modify it until [close].
          */
         fun open(context: Context, key: ByteArray): DealsDatabase {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, DealsDatabase::class.java, FILE_NAME)
                 .openHelperFactory(SupportOpenHelperFactory(key))
                 .build()
+                .also { it.openHelper.writableDatabase }
         }
     }
 }

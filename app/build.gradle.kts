@@ -87,12 +87,16 @@ android {
             )
             // Robolectric resolves its android-all jars as URLs and mangles any path that
             // contains a space ("C:\Users\Jane Doe" becomes "C:\Users\Jane%20Doe"), so a
-            // workspace under such a home directory cannot load them. Point it at a
-            // space-free cache directory; Robolectric downloads the jars into it on the
-            // first run. Override with -ProbolectricCache=<dir> if C: is not writable.
-            val robolectricCache = (project.findProperty("robolectricCache") as String?)
-                ?: "C:\\robolectric-cache"
-            it.systemProperty("robolectric.dependency.dir", robolectricCache)
+            // workspace under a home directory with a space in it cannot load them at all.
+            // Redirect its Maven cache to a space-free directory, which does download the
+            // jars on first use. Only Windows needs this; elsewhere Robolectric's default
+            // cache works. Override with -ProbolectricCache=<dir> if C: is not writable.
+            if (System.getProperty("os.name").startsWith("Windows")) {
+                it.systemProperty(
+                    "maven.repo.local",
+                    (project.findProperty("robolectricCache") as String?) ?: "C:\\robolectric-cache",
+                )
+            }
         }
     }
 }

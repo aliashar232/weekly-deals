@@ -18,13 +18,15 @@ Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen
 
 ## Local data
 
-The survivor's private store is `data/local/`: nine Room entities with their DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. `app/schemas/` holds the exported schema so every schema change is reviewable. Six repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own table inside the same encrypted database and written to `filesDir/docs/`.
+The survivor's private store is `data/local/`: ten Room entities with their DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. `app/schemas/` holds the exported schema so every schema change is reviewable. Six repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own `DocumentKeysetEntity` table inside the same encrypted database, with the encrypted files written to `filesDir/docs/`.
 
 `data/outbox/` is a second, separate SQLCipher database holding unsent SOS alerts and messages, drained by `OutboxWorker` on a `CONNECTED` constraint. Its sender is `NoopRetrySender`, which always retries: delivering an alert needs Cloud Functions that are not built yet.
 
 On JVM unit tests the key is wrapped by an injected software AES key (`WrapKeyProvider`) rather than the AndroidKeyStore. Reading the real encrypted bytes off disk needs the native SQLCipher library, so `SqlCipherFileTest` is an instrumented test: it needs a device or emulator and `./gradlew.bat connectedDebugAndroidTest`.
 
-Robolectric caches its `android-all` runtime jars in `C:\robolectric-cache`, because it resolves them as URLs and cannot read a cache path containing a space. Robolectric downloads them on the first run. Use `-ProbolectricCache=<dir>` to put them somewhere else, and note that the unit tests need JDK 17+ module flags that `app/build.gradle.kts` already passes.
+Robolectric resolves its `android-all` runtime jars as URLs and cannot read a cache path containing a space, which on Windows includes most home directories. `app/build.gradle.kts` therefore points Robolectric's Maven cache at `C:\robolectric-cache` on Windows, where it downloads the jars on first use; pass `-ProbolectricCache=<dir>` to put them elsewhere. Nothing else about Robolectric is configured here, so macOS and Linux use the default cache.
+
+`KeyManager.setUpPin` never replaces an existing PIN. Create Account is reachable from the cover app, so rewrapping the database key on a second sign-up would make the survivor's stored data permanently unreadable; changing an existing PIN is a separate story, and wiping data belongs to Data Erase (#13).
 
 ## Frontend handoff
 

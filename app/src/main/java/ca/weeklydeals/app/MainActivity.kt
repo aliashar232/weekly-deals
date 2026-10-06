@@ -129,9 +129,18 @@ fun WeeklyDealsApp(
                 // An unmatched code produces the same result as an ordinary empty search.
                 GateResult.Rejected -> submittedQuery = "\u0000"
                 is GateResult.Unlocked -> {
-                    onUnlock(result.key)
-                    submittedQuery = ""
-                    screen = Screen.Dashboard
+                    // Opening the database performs the SQLCipher key derivation, which blocks.
+                    // A failure here (wrong key, unreadable file) must look like any other bad
+                    // code, never a crash: a crash on the cover would give the disguise away.
+                    val opened = withContext(Dispatchers.IO) {
+                        runCatching { onUnlock(result.key) }
+                    }.isSuccess
+                    if (opened) {
+                        submittedQuery = ""
+                        screen = Screen.Dashboard
+                    } else {
+                        submittedQuery = "\u0000"
+                    }
                 }
             }
         }

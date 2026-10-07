@@ -28,7 +28,6 @@ import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -93,21 +92,17 @@ fun WeeklyDealsApp(
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    var featureNotice by remember { mutableStateOf<Job?>(null) }
     val authUi by authViewModel.state.collectAsStateWithLifecycle()
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
 
     fun exitToCover() {
-        featureNotice?.cancel()
         query = ""
         submittedQuery = ""
         tab = CoverTab.Home
         screen = Screen.Cover
-        snackbar.currentSnackbarData?.dismiss()
         authViewModel.clearMessage()
         onLock()
     }
@@ -206,15 +201,7 @@ fun WeeklyDealsApp(
                 )
                 Screen.Dashboard -> DashboardScreen(
                     onQuickExit = ::exitToCover,
-                    onFeatureSelected = { name ->
-                        featureNotice?.cancel()
-                        featureNotice = scope.launch { snackbar.showSnackbar("$name is not available in this prototype.") }
-                    },
                 )
-            }
-            if (screen == Screen.Dashboard) {
-                SnackbarHost(snackbar, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
-                    .padding(bottom = 76.dp))
             }
         }
     }

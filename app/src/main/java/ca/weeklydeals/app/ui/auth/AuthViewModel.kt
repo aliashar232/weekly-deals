@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the account forms show. [completed] is a one-time result the screen acts on, then clears. */
-data class AuthUiState(
+data class AuthFormState(
     val busy: Boolean = false,
     val message: FormMessage? = null,
     val completed: AuthCompletion? = null,
@@ -31,8 +31,8 @@ sealed interface AuthCompletion {
 /** Drives the Create Account and Login forms and the cover app's signed-in status. */
 class AuthViewModel(private val manager: AuthManager) : ViewModel() {
 
-    private val _state = MutableStateFlow(AuthUiState())
-    val state: StateFlow<AuthUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(AuthFormState())
+    val state: StateFlow<AuthFormState> = _state.asStateFlow()
 
     /** True while an account is signed in, including offline with an unreadable token. */
     val signedIn: StateFlow<Boolean> = manager.authState

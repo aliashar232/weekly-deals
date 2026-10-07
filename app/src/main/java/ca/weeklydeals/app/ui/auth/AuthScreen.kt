@@ -228,7 +228,7 @@ fun AuthScreen(
             Button(
                 onClick = submit,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("authSubmit"),
                 shape = RoundedCornerShape(6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
             ) {

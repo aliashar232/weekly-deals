@@ -31,6 +31,14 @@ class MockupFlowTest {
         File(context.noBackupFilesDir, KeyManager.GATE_FILE_NAME).delete()
         File(context.noBackupFilesDir, PasscodeGate.STATE_FILE_NAME).delete()
         File(context.filesDir, "docs").deleteRecursively()
+        // Firebase Auth survives app restarts separately from the private database. Start each
+        // form-flow test signed out so the cover exposes the same account entry point every run.
+        ui.activityRule.scenario.onActivity { activity ->
+            (activity.application as WeeklyDealsApplication).container.authManager.signOut()
+        }
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Login / Sign up").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun searchRejectsWrongPinAndExitClearsPrivateNavigation() {

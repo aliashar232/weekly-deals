@@ -1,0 +1,145 @@
+package ca.weeklydeals.app.data.repository
+
+import ca.weeklydeals.app.data.local.dao.ResourceDao
+import ca.weeklydeals.app.data.local.entity.ResourceCategory
+import ca.weeklydeals.app.data.local.entity.ResourceEntity
+import ca.weeklydeals.app.data.local.entity.ResourceSource
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Support resources (design doc 3.3.3.c, backlog #9/#25).
+ *
+ * DEFAULT rows are shipped with the app and refreshed by an app release; they are read-only
+ * here. USER rows are the survivor's own and are the only ones that can be edited or removed.
+ */
+public class ResourceRepository(
+    private val resourceDao: ResourceDao,
+    @Suppress("unused") private val clock: Clock = System::currentTimeMillis,
+) {
+    private val seedLock = Mutex()
+
+    public fun observeAll(): Flow<List<ResourceEntity>> = resourceDao.observeAll()
+
+    public fun observeByCategory(category: ResourceCategory): Flow<List<ResourceEntity>> =
+        resourceDao.observeByCategory(category)
+
+    public suspend fun get(id: String): ResourceEntity? = resourceDao.get(id)
+
+    /**
+     * Inserts [DEFAULTS] when no DEFAULT row exists yet and returns how many were inserted,
+     * otherwise returns 0. The ids are fixed, so seeding is idempotent.
+     */
+    public suspend fun seedDefaults(): Int = seedLock.withLock {
+        if (resourceDao.defaultCount() != 0) return@withLock 0
+        DEFAULTS.forEach { resourceDao.insert(it) }
+        DEFAULTS.size
+    }
+
+    /** Adds one of the survivor's own resources. */
+    public suspend fun add(
+        name: String,
+        category: ResourceCategory,
+        phone: String? = null,
+        website: String? = null,
+        address: String? = null,
+        open24h: Boolean = false,
+    ): ResourceEntity {
+        val resource = ResourceEntity(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            category = category,
+            phone = phone,
+            website = website,
+            address = address,
+            open24h = open24h,
+            source = ResourceSource.USER,
+        )
+        resourceDao.insert(resource)
+        return resource
+    }
+
+    /**
+     * Saves changes to a USER resource. Unknown ids and DEFAULT rows throw
+     * [IllegalArgumentException]; the stored source is always forced to USER.
+     */
+    public suspend fun update(resource: ResourceEntity): ResourceEntity {
+        val current = requireUserRow(resource.id)
+        val updated = resource.copy(id = current.id, source = ResourceSource.USER)
+        resourceDao.update(updated)
+        return updated
+    }
+
+    /** Removes a USER resource. Unknown ids are ignored; DEFAULT rows throw [IllegalArgumentException]. */
+    public suspend fun remove(id: String) {
+        val current = resourceDao.get(id) ?: return
+        require(current.source == ResourceSource.USER) { "Built-in resources cannot be removed" }
+        resourceDao.delete(id)
+    }
+
+    private suspend fun requireUserRow(id: String): ResourceEntity =
+        resourceDao.get(id)?.takeIf { it.source == ResourceSource.USER }
+            ?: throw IllegalArgumentException("Built-in resources cannot be edited")
+
+    public companion object {
+        /**
+         * The six Alberta resources shipped with the app. Edmonton 211 is a community
+         * information line rather than counselling, and is filed as HOTLINE because it is
+         * answered as a phone line. Victim Services varies by police service, so it carries no
+         * number or website.
+         */
+        public val DEFAULTS: List<ResourceEntity> = listOf(
+            ResourceEntity(
+                id = "default-fvil",
+                name = "Family Violence Info Line",
+                category = ResourceCategory.HOTLINE,
+                phone = "310-1818",
+                open24h = true,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-988",
+                name = "Canada Suicide Crisis Helpline",
+                category = ResourceCategory.CRISIS,
+                phone = "988",
+                open24h = true,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-awh",
+                name = "Assaulted Women's Helpline",
+                category = ResourceCategory.HOTLINE,
+                phone = "1-866-863-0511",
+                open24h = true,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-211",
+                name = "Edmonton 211",
+                category = ResourceCategory.HOTLINE,
+                phone = "211",
+                open24h = true,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-distress",
+                name = "Distress Line",
+                category = ResourceCategory.CRISIS,
+                phone = "780-482-4357",
+                open24h = true,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-victim-services",
+                name = "Victim Services",
+                category = ResourceCategory.LEGAL,
+                phone = null,
+                website = null,
+                open24h = false,
+                source = ResourceSource.DEFAULT,
+            ),
+        )
+    }
+}

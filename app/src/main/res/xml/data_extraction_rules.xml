@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ backup and device-transfer rules (android:dataExtractionRules). Device-to-device
+    transfer still runs when allowBackup is false, so these exclusions are what keep the
+    encrypted stores and their key material on this device (design doc 3.3.4).
+    domain="database" is relative to Context.getDatabasePath(); domain="root" is relative to
+    Context.getDataDir(), and Context.getNoBackupFilesDir() resolves to <dataDir>/no_backup.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="deals.db" />
+        <exclude domain="database" path="deals.db-wal" />
+        <exclude domain="database" path="deals.db-shm" />
+        <exclude domain="database" path="deals.db-journal" />
+        <exclude domain="database" path="outbox.db" />
+        <exclude domain="database" path="outbox.db-wal" />
+        <exclude domain="database" path="outbox.db-shm" />
+        <exclude domain="database" path="outbox.db-journal" />
+        <exclude domain="root" path="no_backup/gate.bin" />
+        <exclude domain="root" path="no_backup/gate_state.bin" />
+        <exclude domain="root" path="no_backup/outbox.key" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="deals.db" />
+        <exclude domain="database" path="deals.db-wal" />
+        <exclude domain="database" path="deals.db-shm" />
+        <exclude domain="database" path="deals.db-journal" />
+        <exclude domain="database" path="outbox.db" />
+        <exclude domain="database" path="outbox.db-wal" />
+        <exclude domain="database" path="outbox.db-shm" />
+        <exclude domain="database" path="outbox.db-journal" />
+        <exclude domain="root" path="no_backup/gate.bin" />
+        <exclude domain="root" path="no_backup/gate_state.bin" />
+        <exclude domain="root" path="no_backup/outbox.key" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,32 @@
+package ca.weeklydeals.app.data.remote.dto
+
+import com.google.firebase.Timestamp
+
+/**
+ * `alerts/{clientAlertId}` (design doc 3.3.3.d, 3.3.6). The document ID is the outbox
+ * client ID, so a retried `sendSos` cannot create a second alert. Written only by Cloud
+ * Functions; readable by the survivor, the recipients and admins.
+ * Properties are `var` with defaults so Firestore's `toObject` can build and fill it.
+ */
+data class AlertDto(
+    var survivorUid: String = "",
+    var latitude: Double = 0.0,
+    var longitude: Double = 0.0,
+    var accuracyMeters: Double = 0.0,
+    /** One of [STATUS_ACTIVE], [STATUS_ACKNOWLEDGED], [STATUS_CANCELLED], [STATUS_RESOLVED]. */
+    var status: String = STATUS_ACTIVE,
+    var recipientUids: List<String> = emptyList(),
+    /** Recipient uid to the time that recipient acknowledged the alert (#44). */
+    var acknowledgements: Map<String, Timestamp> = emptyMap(),
+    /** Token for the map link sent to recipients; the link expires 24 hours after the alert. */
+    var mapLinkToken: String = "",
+    var mapLinkExpiresAt: Timestamp = Timestamp(0, 0),
+    var createdAt: Timestamp = Timestamp(0, 0),
+) {
+    companion object {
+        const val STATUS_ACTIVE = "active"
+        const val STATUS_ACKNOWLEDGED = "acknowledged"
+        const val STATUS_CANCELLED = "cancelled"
+        const val STATUS_RESOLVED = "resolved"
+    }
+}

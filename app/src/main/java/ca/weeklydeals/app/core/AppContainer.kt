@@ -1,0 +1,174 @@
+package ca.weeklydeals.app.core
+
+import android.content.Context
+import android.database.SQLException
+import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.AuthRepository
+import ca.weeklydeals.app.data.auth.FirebaseAuthRepository
+import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
+import ca.weeklydeals.app.data.crypto.KeyManager
+import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.data.firebase.FirebaseSetup
+import ca.weeklydeals.app.data.local.DealsDatabase
+import ca.weeklydeals.app.data.outbox.OutboxDatabase
+import ca.weeklydeals.app.data.outbox.OutboxKeyStore
+import ca.weeklydeals.app.data.repository.ContactRepository
+import ca.weeklydeals.app.data.repository.DocumentRepository
+import ca.weeklydeals.app.data.repository.MessageRepository
+import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.repository.ResourceRepository
+import java.io.File
+import java.util.Arrays
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Manual dependency injection: creates app-wide objects on first use. If Firebase is not
+ * configured or fails to start, accounts are simply unavailable and the cover app works
+ * as usual. Tests construct classes directly with fakes.
+ *
+ * The survivor's private data (design doc 3.3.4) only exists between [unlock] and [lock]:
+ * [database] and every repository are null while the app is locked.
+ */
+class AppContainer(private val context: Context) {
+
+    private val authRepository: AuthRepository by lazy {
+        FirebaseSetup.connect(context)
+            ?.let { FirebaseAuthRepository(it.auth, it.functions) }
+            ?: UnavailableAuthRepository
+    }
+
+    val authManager: AuthManager by lazy { AuthManager(authRepository) }
+
+    /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
+    val keyManager: KeyManager by lazy { KeyManager(context) }
+
+    /** The hidden `#` + six digits entry of the cover search box, with its brute-force lockout. */
+    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager) }
+
+    /**
+     * The encrypted upload queue. It is independent of the PIN gate so queued SOS alerts can be
+     * flushed while the app is locked; see [OutboxKeyStore] for why its key has no PIN.
+     */
+    val outboxDatabase: OutboxDatabase by lazy {
+        OutboxDatabase.open(context, OutboxKeyStore.key(context))
+    }
+
+    /** Background work that must outlive a screen, such as seeding defaults after [unlock]. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The SQLCipher database; null while the app is locked, which is the whole point of the gate. */
+    var database: DealsDatabase? = null
+        private set
+
+    /** The key [database] was opened with; SQLCipher reads it lazily, so it lives until [lock]. */
+    private var databaseKey: ByteArray? = null
+    private var seeding: Job? = null
+
+    private var contacts: ContactRepository? = null
+    private var notes: NoteRepository? = null
+    private var profiles: ProfileRepository? = null
+    private var messages: MessageRepository? = null
+    private var documents: DocumentRepository? = null
+    private var resources: ResourceRepository? = null
+
+    /** Null while locked. */
+    val contactRepository: ContactRepository? get() = contacts
+
+    /** Null while locked. */
+    val noteRepository: NoteRepository? get() = notes
+
+    /** Null while locked. */
+    val profileRepository: ProfileRepository? get() = profiles
+
+    /** Null while locked. */
+    val messageRepository: MessageRepository? get() = messages
+
+    /** Null while locked. */
+    val documentRepository: DocumentRepository? get() = documents
+
+    /** Null while locked. */
+    val resourceRepository: ResourceRepository? get() = resources
+
+    /**
+     * Creates the Privacy PIN for a brand-new install: [keyManager] wraps a fresh database key
+     * under [pin]. Returns false when a PIN already exists, in which case nothing at all is
+     * touched.
+     *
+     * Creating a second account must never rewrap the key. Create Account is reachable from the
+     * cover app and sign-out is there too, so rewrapping would leave the survivor's notes,
+     * documents and archived evidence permanently unreadable while handing the PIN to whoever
+     * holds the phone. Re-entering the same PIN on a new install is a no-op too.
+     * Changing an existing PIN rewraps the existing key after unlocking with the old one; that
+     * is its own story. Wiping stored data belongs to #13 Data Erase, nowhere else.
+     *
+     * Call while locked and off the main thread (PBKDF2, 600k iterations).
+     */
+    fun setUpPin(pin: String): Boolean {
+        if (keyManager.isSetUp()) return false
+        keyManager.setUp(pin)
+        return true
+    }
+
+    /**
+     * Opens the encrypted database with the [key] returned by the passcode gate and builds every
+     * repository on it. The container takes ownership of [key] and zero-fills it in [lock].
+     * The default Alberta resources are seeded in the background; `seedDefaults` only inserts
+     * when no default rows exist, so repeating it on every unlock is harmless.
+     */
+    fun unlock(key: ByteArray) {
+        lock()
+        val db = DealsDatabase.open(context, key)
+        database = db
+        databaseKey = key
+        contacts = ContactRepository(db.contactDao)
+        notes = NoteRepository(db.noteDao)
+        profiles = ProfileRepository(db.profileDao)
+        messages = MessageRepository(db.conversationDao, db.messageDao)
+        documents = DocumentRepository(
+            documentDao = db.documentDao,
+            keysetDao = db.documentKeysetDao,
+            docsDir = File(context.filesDir, DOCS_DIR),
+        )
+        val seeded = ResourceRepository(db.resourceDao)
+        resources = seeded
+        seeding = appScope.launch {
+            try {
+                seeded.seedDefaults()
+            } catch (e: IllegalStateException) {
+                // lock() closed the database mid-seed; the next unlock seeds again.
+            } catch (e: SQLException) {
+                // lock() zero-filled the key before SQLCipher's lazy open read it; same as above.
+            }
+        }
+    }
+
+    /**
+     * Closes the database, drops every repository and zero-fills the key. Quick exit and
+     * backgrounding both call this, and must leave nothing readable in memory. Safe to call
+     * while already locked.
+     */
+    fun lock() {
+        seeding?.cancel()
+        seeding = null
+        contacts = null
+        notes = null
+        profiles = null
+        messages = null
+        documents = null
+        resources = null
+        database?.close()
+        database = null
+        databaseKey?.let { Arrays.fill(it, 0) }
+        databaseKey = null
+    }
+
+    private companion object {
+        /** Encrypted documents live under `filesDir/docs/`. */
+        const val DOCS_DIR = "docs"
+    }
+}

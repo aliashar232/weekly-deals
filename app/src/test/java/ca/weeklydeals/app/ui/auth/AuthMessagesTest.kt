@@ -1,0 +1,47 @@
+package ca.weeklydeals.app.ui.auth
+
+import ca.weeklydeals.app.data.auth.AuthError
+import ca.weeklydeals.app.data.auth.MfaChallenge
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class AuthMessagesTest {
+
+    private val allErrors = listOf(
+        AuthError.InvalidEmail,
+        AuthError.WeakPassword,
+        AuthError.EmailAlreadyInUse,
+        AuthError.InvalidCredentials,
+        AuthError.Network,
+        AuthError.TooManyRequests,
+        AuthError.MfaRequired(object : MfaChallenge { override val factorIds = listOf("totp") }),
+        AuthError.RoleAlreadySet,
+        AuthError.PermissionDenied,
+        AuthError.Unknown,
+    )
+
+    @Test
+    fun `wrong password and unknown account read the same`() {
+        assertEquals("Email or password is incorrect.", AuthMessages.forError(AuthError.InvalidCredentials))
+    }
+
+    @Test
+    fun `internal role errors fall back to a generic message`() {
+        val generic = "Something went wrong. Please try again."
+        assertEquals(generic, AuthMessages.forError(AuthError.RoleAlreadySet))
+        assertEquals(generic, AuthMessages.forError(AuthError.PermissionDenied))
+        assertEquals(generic, AuthMessages.forError(AuthError.Unknown))
+    }
+
+    @Test
+    fun `no message hints at the hidden app`() {
+        val giveaways = listOf("safety", "survivor", "trusted", "admin", "pin", "role", "abuse", "hidden", "private space")
+        val messages = allErrors.map(AuthMessages::forError) + AuthMessages.RESET_SENT + AuthMessages.RESET_NEEDS_EMAIL
+        for (message in messages) {
+            for (word in giveaways) {
+                assertFalse("\"$message\" mentions \"$word\"", Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(message))
+            }
+        }
+    }
+}

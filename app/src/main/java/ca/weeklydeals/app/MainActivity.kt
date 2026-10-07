@@ -13,119 +13,152 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
+import ca.weeklydeals.app.data.crypto.GateResult
+import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
-import ca.weeklydeals.app.ui.auth.AuthStatus
-import ca.weeklydeals.app.ui.auth.AuthUiState
+import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.cover.CoverScreen
-import ca.weeklydeals.app.ui.cover.CoverStatus
 import ca.weeklydeals.app.ui.cover.CoverTab
-import ca.weeklydeals.app.ui.cover.CoverUiState
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var backgroundExit: (() -> Unit)? = null
+    private val container by lazy { (application as WeeklyDealsApplication).container }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val authViewModel: AuthViewModel = viewModel { AuthViewModel(container.authManager) }
             WeeklyDealsTheme {
                 WeeklyDealsApp(
+                    authViewModel = authViewModel,
                     onPrivacyChanged = { privateScreen ->
                         if (privateScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     },
                     registerBackgroundExit = { backgroundExit = it },
+                    passcodeGate = container.passcodeGate,
+                    onSetUpPin = container::setUpPin,
+                    onUnlock = container::unlock,
+                    onLock = container::lock,
                 )
             }
         }
     }
 
+    /** Backgrounding returns to the cover and locks the database, as a quick exit does. */
     override fun onStop() {
         super.onStop()
         backgroundExit?.invoke()
+        // Also covers the cover screen, where the exit above is skipped; lock() is idempotent.
+        container.lock()
     }
 }
 
 private enum class Screen { Cover, Login, CreateAccount, Dashboard }
 
-/** UI prototype only. A future repository/authentication layer must replace these demo callbacks. */
+/**
+ * Accounts are real (through [authViewModel]). The Privacy PIN chosen on Create Account is not
+ * kept anywhere: [onSetUpPin] has `KeyManager` wrap the database key under it (design doc 3.3.4),
+ * and [passcodeGate] unwraps that key when `#` and the PIN are typed into the cover search box.
+ *
+ * [passcodeGate], [onSetUpPin], [onUnlock] and [onLock] come from `AppContainer`; they default to
+ * null / no-ops so previews can run without a Context, in which case every code is rejected.
+ */
 @Composable
 fun WeeklyDealsApp(
+    authViewModel: AuthViewModel,
     onPrivacyChanged: (Boolean) -> Unit = {},
     registerBackgroundExit: ((() -> Unit)?) -> Unit = {},
+    passcodeGate: PasscodeGate? = null,
+    onSetUpPin: (String) -> Unit = {},
+    onUnlock: (ByteArray) -> Unit = {},
+    onLock: () -> Unit = {},
 ) {
-    // Private navigation and PIN deliberately are not saved or restored after process recreation.
+    // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
-    var demoPin by remember { mutableStateOf("482913") }
     var query by remember { mutableStateOf("") }
     var submittedQuery by remember { mutableStateOf("") }
-    var promoCodeMiss by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
-    var authUiState by remember { mutableStateOf(AuthUiState()) }
-    var coverUiState by remember { mutableStateOf(CoverUiState()) }
-    var pendingDemoPin by remember { mutableStateOf<String?>(null) }
-    var authRequest by remember { mutableStateOf<Job?>(null) }
-    var dealsRequest by remember { mutableStateOf<Job?>(null) }
+    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var featureNotice by remember { mutableStateOf<Job?>(null) }
+    val authUi by authViewModel.state.collectAsStateWithLifecycle()
+    val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
+    // The PIN chosen on Create Account, applied only once the account exists.
+    var pendingPin by remember { mutableStateOf<String?>(null) }
 
     fun exitToCover() {
-        authRequest?.cancel()
-        dealsRequest?.cancel()
-        pendingDemoPin = null
-        authUiState = AuthUiState()
-        coverUiState = CoverUiState()
+        featureNotice?.cancel()
         query = ""
         submittedQuery = ""
-        promoCodeMiss = false
         tab = CoverTab.Home
         screen = Screen.Cover
+        snackbar.currentSnackbarData?.dismiss()
+        authViewModel.clearMessage()
+        onLock()
     }
 
-    fun loadDemoDeals() {
-        dealsRequest?.cancel()
-        coverUiState = CoverUiState(CoverStatus.Loading)
-        dealsRequest = scope.launch {
-            delay(700)
-            coverUiState = CoverUiState()
-        }
-    }
-
-    fun openAccount(mode: AuthMode) {
-        authRequest?.cancel()
-        pendingDemoPin = null
-        authUiState = AuthUiState()
-        screen = if (mode == AuthMode.Login) Screen.Login else Screen.CreateAccount
-    }
-
-    fun submitDemoAccount(email: String, newPin: String? = null) {
-        if (authUiState.status == AuthStatus.Loading) return
-        val submittedScreen = screen
-        if (submittedScreen != Screen.Login && submittedScreen != Screen.CreateAccount) return
-        authRequest?.cancel()
-        pendingDemoPin = null
-        authUiState = AuthUiState(AuthStatus.Loading)
-        // Local timing and a fictional error address demonstrate UI states; no request is sent.
-        authRequest = scope.launch {
-            delay(900)
-            if (screen == submittedScreen) {
-                if (email.equals("offline@example.com", ignoreCase = true)) {
-                    authUiState = AuthUiState(AuthStatus.Error, "We couldn't connect. Please try again.")
-                } else {
-                    pendingDemoPin = newPin
-                    authUiState = AuthUiState(AuthStatus.Success)
+    /**
+     * Runs one cover search through [passcodeGate]. While a lockout delay is running, `submit` is
+     * suspended and the cover simply keeps showing its normal search UI: a visible delay or error
+     * message would reveal the hidden app, so a rejected code looks exactly like a search with no
+     * results.
+     */
+    fun onSearch() {
+        val input = query.trim()
+        if (PasscodeGate.CODE.matches(input)) query = ""
+        scope.launch {
+            val result = passcodeGate?.submit(input)
+                ?: if (PasscodeGate.CODE.matches(input)) GateResult.Rejected else GateResult.Search(input)
+            when (result) {
+                is GateResult.Search -> submittedQuery = result.text
+                // An unmatched code produces the same result as an ordinary empty search.
+                GateResult.Rejected -> submittedQuery = "\u0000"
+                is GateResult.Unlocked -> {
+                    // Opening the database performs the SQLCipher key derivation, which blocks.
+                    // A failure here (wrong key, unreadable file) must look like any other bad
+                    // code, never a crash: a crash on the cover would give the disguise away.
+                    val opened = withContext(Dispatchers.IO) {
+                        runCatching { onUnlock(result.key) }
+                    }.isSuccess
+                    if (opened) {
+                        submittedQuery = ""
+                        screen = Screen.Dashboard
+                    } else {
+                        submittedQuery = "\u0000"
+                    }
                 }
             }
         }
     }
 
-    LaunchedEffect(Unit) { loadDemoDeals() }
+    LaunchedEffect(authUi.completed) {
+        when (authUi.completed) {
+            AuthCompletion.AccountCreated -> {
+                // PBKDF2 with 600 000 rounds: keep it off the main thread.
+                pendingPin?.let { pin -> withContext(Dispatchers.Default) { onSetUpPin(pin) } }
+                pendingPin = null
+                exitToCover()
+            }
+            is AuthCompletion.SignedIn -> exitToCover()
+            null -> return@LaunchedEffect
+        }
+        authViewModel.completionHandled()
+    }
 
     DisposableEffect(screen) {
         onPrivacyChanged(screen != Screen.Cover)
@@ -145,54 +178,43 @@ fun WeeklyDealsApp(
                 Screen.Cover -> CoverScreen(
                     query = query,
                     submittedQuery = submittedQuery,
-                    promoCodeMiss = promoCodeMiss,
                     onQueryChange = { query = it },
-                    onSearch = {
-                        dealsRequest?.cancel()
-                        coverUiState = CoverUiState()
-                        val input = query.trim()
-                        if (Regex("^#[0-9]{6}$").matches(input)) {
-                            query = ""
-                            if (input == "#$demoPin") {
-                                submittedQuery = ""
-                                promoCodeMiss = false
-                                screen = Screen.Dashboard
-                            } else {
-                                submittedQuery = ""
-                                promoCodeMiss = true
-                            }
-                        } else {
-                            promoCodeMiss = false
-                            submittedQuery = input
-                        }
-                    },
+                    onSearch = ::onSearch,
                     tab = tab,
-                    onTabChange = { tab = it; query = ""; submittedQuery = ""; promoCodeMiss = false },
+                    onTabChange = { tab = it; query = ""; submittedQuery = "" },
                     savedIds = saved,
                     onToggleSaved = { id -> saved = if (id in saved) saved - id else saved + id },
-                    onOpenAccount = { openAccount(AuthMode.CreateAccount) },
-                    uiState = coverUiState,
-                    onRetry = ::loadDemoDeals,
-                    onClearSearch = { query = ""; submittedQuery = ""; promoCodeMiss = false },
+                    onOpenAccount = { screen = Screen.CreateAccount },
+                    signedIn = signedIn,
+                    onSignOut = authViewModel::signOut,
                 )
                 Screen.Login, Screen.CreateAccount -> AuthScreen(
                     mode = if (screen == Screen.Login) AuthMode.Login else AuthMode.CreateAccount,
                     onBack = ::exitToCover,
-                    onSwitchMode = ::openAccount,
-                    onCreateAccount = { email, _, pin -> submitDemoAccount(email, pin) },
-                    onLogin = { email, _ -> submitDemoAccount(email) },
-                    uiState = authUiState,
-                    onDismissError = {
-                        if (authUiState.status == AuthStatus.Error) authUiState = AuthUiState()
+                    onSwitchMode = {
+                        authViewModel.clearMessage()
+                        screen = if (it == AuthMode.Login) Screen.Login else Screen.CreateAccount
                     },
-                    onContinue = {
-                        if (authUiState.status == AuthStatus.Success) {
-                            pendingDemoPin?.let { demoPin = it }
-                            exitToCover()
-                        }
+                    onCreateAccount = { email, password, pin ->
+                        pendingPin = pin
+                        authViewModel.createAccount(email, password)
+                    },
+                    onLogin = authViewModel::logIn,
+                    onForgotPassword = authViewModel::sendPasswordReset,
+                    busy = authUi.busy,
+                    message = authUi.message,
+                )
+                Screen.Dashboard -> DashboardScreen(
+                    onQuickExit = ::exitToCover,
+                    onFeatureSelected = { name ->
+                        featureNotice?.cancel()
+                        featureNotice = scope.launch { snackbar.showSnackbar("$name is not available in this prototype.") }
                     },
                 )
-                Screen.Dashboard -> DashboardScreen(onQuickExit = ::exitToCover)
+            }
+            if (screen == Screen.Dashboard) {
+                SnackbarHost(snackbar, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                    .padding(bottom = 76.dp))
             }
         }
     }
@@ -200,4 +222,7 @@ fun WeeklyDealsApp(
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 820)
 @Composable
-private fun AppPreview() { WeeklyDealsTheme { WeeklyDealsApp() } }
+private fun AppPreview() {
+    val previewViewModel = remember { AuthViewModel(AuthManager(UnavailableAuthRepository)) }
+    WeeklyDealsTheme { WeeklyDealsApp(authViewModel = previewViewModel) }
+}

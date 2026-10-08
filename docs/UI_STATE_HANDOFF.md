@@ -41,13 +41,13 @@ A newly entered privacy PIN becomes the session's demo PIN only after the Create
 
 ## Trusted contacts handoff
 
-The **Your space → Trusted contacts** tile opens `TrustedContactsScreen`. It has empty, loading, error, and populated previews, plus add/edit/remove flows. In the running prototype, entries live in memory only until Quick Exit; no contact or SOS message is sent.
+The **Your space → Trusted contacts** tile opens `TrustedContactsScreen`. It has empty, loading, error, and populated previews, plus local add/edit/remove flows and a Firebase invite-code pairing flow. Contact details are stored in the encrypted local database; pairing sends only a local contact id and public message key. SOS is still a preference only; no SOS message is sent.
 
-- `TrustedContactsUiState` supplies contacts, loading, and a user-safe error message. Map the existing `ContactRepository.observeAll()` flow into this state after the private database is unlocked.
+- `TrustedContactsUiState` supplies contacts, loading, pairing status, and user-safe errors. `MainActivity` maps `ContactRepository.observeAll()` after the private database is unlocked.
 - `TrustedContactUiModel` carries display fields and connection status. Map `pairedUid != null` to `paired`; keep priority ordering from the local repository.
 - `onSaveTrustedContact(id, draft)` uses a null id for add and an existing id for edit. Persist the phone, email, private note, stay preference, SOS recipient preference, and relationship in the encrypted local database. `privateNote` is local-only.
 - `onRemoveTrustedContact(id)` and `onSetSosRecipient(id, selected)` are local actions. SOS selection is only a preference; this prototype does not deliver alerts.
-- `onInviteTrustedContact(id)` receives only the opaque local contact id. Keep `pairingAvailable` false until the pairing flow exists, then set it true and update `paired` from backend state. Do not send the local phone number, email, or private note to the pairing service.
+- `onInviteTrustedContact(id)` receives only the opaque local contact id. The survivor shares the one-time code with the other person; that trusted account enters the code to accept. Do not send the local phone number, email, or private note to the pairing service.
 - `onRetry` retries the contact load. Keep the current UI state contract so Loading and Error remain visible and recoverable.
 
 ## Notes and incidents handoff

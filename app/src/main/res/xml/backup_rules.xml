@@ -20,4 +20,5 @@
     <exclude domain="root" path="no_backup/gate.bin" />
     <exclude domain="root" path="no_backup/gate_state.bin" />
     <exclude domain="root" path="no_backup/outbox.key" />
+    <exclude domain="sharedpref" path="message_key_material_v1.xml" />
 </full-backup-content>

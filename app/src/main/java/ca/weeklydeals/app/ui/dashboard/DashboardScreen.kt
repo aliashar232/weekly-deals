@@ -110,8 +110,11 @@ fun DashboardScreen(
     onRemoveTrustedContact: (id: String) -> Unit = {},
     onSetSosRecipient: (id: String, selected: Boolean) -> Unit = { _, _ -> },
     onInviteTrustedContact: (id: String) -> Unit = {},
+    onAcceptTrustedContactInvite: (String) -> Unit = {},
+    onRefreshTrustedContactPairings: () -> Unit = {},
     chatState: ChatUiState = ChatUiState(),
     onSendChatMessage: (String) -> Unit = {},
+    onSelectChatThread: (String) -> Unit = {},
     notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
     onRetryNotes: () -> Unit = {},
     onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
@@ -220,6 +223,8 @@ fun DashboardScreen(
                     onRemoveContact = onRemoveTrustedContact,
                     onSetSosRecipient = onSetSosRecipient,
                     onInviteContact = onInviteTrustedContact,
+                    onAcceptInvite = onAcceptTrustedContactInvite,
+                    onRefreshPairings = onRefreshTrustedContactPairings,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -250,6 +255,7 @@ fun DashboardScreen(
                 ChatScreen(
                     state = chatState,
                     onSendMessage = onSendChatMessage,
+                    onSelectThread = onSelectChatThread,
                     modifier = Modifier.weight(1f),
                 )
             }

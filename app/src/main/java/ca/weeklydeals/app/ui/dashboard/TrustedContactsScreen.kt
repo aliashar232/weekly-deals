@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +72,10 @@ data class TrustedContactsUiState(
     val contacts: List<TrustedContactUiModel> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val isPairingBusy: Boolean = false,
+    val pairingMessage: String? = null,
+    val pairingErrorMessage: String? = null,
+    val inviteCode: String? = null,
 )
 
 /** Data collected by the add/edit form. Phone, email, and privateNote are local contact data. */
@@ -95,6 +100,8 @@ fun TrustedContactsScreen(
     onSetSosRecipient: (id: String, selected: Boolean) -> Unit,
     /** Only the contact id should be sent to the pairing service; never send local contact fields. */
     onInviteContact: (id: String) -> Unit,
+    onAcceptInvite: (code: String) -> Unit = {},
+    onRefreshPairings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var editing by remember { mutableStateOf<TrustedContactUiModel?>(null) }
@@ -107,12 +114,19 @@ fun TrustedContactsScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Text(
-            "Add people you trust. Prototype entries stay in memory for this unlocked session.",
+            "Add people you trust. Their private contact details stay in your encrypted vault.",
             color = DealsMuted,
             fontSize = 14.sp,
         )
         Spacer(Modifier.height(14.dp))
-        PrototypeNotice()
+        PrivateDataNotice()
+        Spacer(Modifier.height(12.dp))
+        InviteCodePanel(
+            state = state,
+            pairingAvailable = pairingAvailable,
+            onAcceptInvite = onAcceptInvite,
+            onRefreshPairings = onRefreshPairings,
+        )
         Spacer(Modifier.height(18.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -147,6 +161,7 @@ fun TrustedContactsScreen(
                     TrustedContactCard(
                         contact = contact,
                         pairingAvailable = pairingAvailable,
+                        pairingBusy = state.isPairingBusy,
                         onEdit = { editing = contact },
                         onRemove = { pendingRemoval = contact },
                         onSetSosRecipient = { selected -> onSetSosRecipient(contact.id, selected) },
@@ -199,19 +214,98 @@ fun TrustedContactsScreen(
 }
 
 @Composable
-private fun PrototypeNotice() {
+private fun PrivateDataNotice() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFFF7E6),
-        border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
+        color = DealsSoftGreen,
+        border = BorderStroke(1.dp, DealsBorder),
     ) {
         Text(
-            "Prototype only: contacts are not notified and SOS alerts are not sent.",
+            "Names, phone numbers, email addresses, and private notes stay on this device. Pairing shares only account IDs and encryption public keys.",
             modifier = Modifier.padding(12.dp),
-            color = Color(0xFF755B1B),
+            color = DealsGreen,
             fontSize = 12.sp,
         )
+    }
+}
+
+@Composable
+private fun InviteCodePanel(
+    state: TrustedContactsUiState,
+    pairingAvailable: Boolean,
+    onAcceptInvite: (String) -> Unit,
+    onRefreshPairings: () -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("trustedContactPairingPanel"),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, DealsBorder),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Connect with an invite code", color = DealsText, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Enter a code shared by the other account. Survivors can create one from a contact card below.",
+                color = DealsMuted,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it.uppercase().filter { char -> char.isLetterOrDigit() }.take(8) },
+                modifier = Modifier.fillMaxWidth().testTag("trustedContactInviteCode"),
+                label = { Text("Invite code") },
+                placeholder = { Text("ABCD2345") },
+                singleLine = true,
+                enabled = pairingAvailable && !state.isPairingBusy,
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    onAcceptInvite(code.trim())
+                    code = ""
+                },
+                enabled = pairingAvailable && code.length == 8 && !state.isPairingBusy,
+                modifier = Modifier.fillMaxWidth().testTag("acceptTrustedContactInvite"),
+                colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
+            ) {
+                if (state.isPairingBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("Connect account")
+            }
+            OutlinedButton(
+                onClick = onRefreshPairings,
+                enabled = pairingAvailable && !state.isPairingBusy,
+                modifier = Modifier.fillMaxWidth().testTag("refreshTrustedContactPairings"),
+            ) {
+                Text(if (state.isPairingBusy) "Refreshing…" else "Refresh connections")
+            }
+            state.inviteCode?.let { invite ->
+                Spacer(Modifier.height(12.dp))
+                Text("Share this one-time code with your trusted contact:", color = DealsMuted, fontSize = 12.sp)
+                SelectionContainer {
+                    Text(
+                        invite,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag("trustedContactInviteResult"),
+                        color = DealsGreen,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Text("It expires after 24 hours and can only be used once.", color = DealsMuted, fontSize = 11.sp)
+            }
+            state.pairingMessage?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, modifier = Modifier.testTag("pairingSuccess"), color = DealsGreen, fontSize = 12.sp)
+            }
+            state.pairingErrorMessage?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, modifier = Modifier.testTag("pairingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
+            }
+        }
     }
 }
 
@@ -275,6 +369,7 @@ private fun TrustedContactsEmpty(onAdd: () -> Unit) {
 private fun TrustedContactCard(
     contact: TrustedContactUiModel,
     pairingAvailable: Boolean,
+    pairingBusy: Boolean,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     onSetSosRecipient: (Boolean) -> Unit,
@@ -341,9 +436,9 @@ private fun TrustedContactCard(
                 if (!contact.paired) {
                     OutlinedButton(
                         onClick = onInvite,
-                        enabled = pairingAvailable,
+                        enabled = pairingAvailable && !pairingBusy,
                         modifier = Modifier.weight(1f).testTag("inviteTrustedContact_${contact.id}"),
-                    ) { Text(if (pairingAvailable) "Invite" else "Invite later") }
+                    ) { Text(if (pairingAvailable) "Create invite" else "Invite later") }
                 }
                 TextButton(onClick = onRemove, modifier = Modifier.testTag("removeTrustedContact_${contact.id}")) {
                     Text("Remove", color = Color(0xFFB3261E))
@@ -490,6 +585,7 @@ private fun TrustedContactsEmptyPreview() {
             onRemoveContact = {},
             onSetSosRecipient = { _, _ -> },
             onInviteContact = {},
+            onAcceptInvite = {},
         )
     }
 }
@@ -518,6 +614,7 @@ private fun TrustedContactsListPreview() {
             onRemoveContact = {},
             onSetSosRecipient = { _, _ -> },
             onInviteContact = {},
+            onAcceptInvite = {},
         )
     }
 }
@@ -534,6 +631,7 @@ private fun TrustedContactsLoadingPreview() {
             onRemoveContact = {},
             onSetSosRecipient = { _, _ -> },
             onInviteContact = {},
+            onAcceptInvite = {},
         )
     }
 }
@@ -550,6 +648,7 @@ private fun TrustedContactsErrorPreview() {
             onRemoveContact = {},
             onSetSosRecipient = { _, _ -> },
             onInviteContact = {},
+            onAcceptInvite = {},
         )
     }
 }

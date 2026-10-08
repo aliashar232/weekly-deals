@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -55,8 +58,15 @@ data class ChatMessageUiModel(
     val status: DeliveryStatus,
 )
 
+data class ChatThreadUiModel(
+    val id: String,
+    val label: String,
+)
+
 data class ChatUiState(
     val messages: List<ChatMessageUiModel> = emptyList(),
+    val threads: List<ChatThreadUiModel> = emptyList(),
+    val selectedThreadId: String? = null,
     val isLoading: Boolean = false,
     val isSending: Boolean = false,
     val errorMessage: String? = null,
@@ -67,6 +77,7 @@ data class ChatUiState(
 fun ChatScreen(
     state: ChatUiState,
     onSendMessage: (String) -> Unit,
+    onSelectThread: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -90,6 +101,23 @@ fun ChatScreen(
                     color = Color(0xFF755B1B),
                     fontSize = 12.sp,
                 )
+            }
+        }
+
+        if (state.threads.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.threads.forEach { thread ->
+                    FilterChip(
+                        selected = thread.id == state.selectedThreadId,
+                        onClick = { onSelectThread(thread.id) },
+                        label = { Text(thread.label) },
+                        modifier = Modifier.testTag("chatThread_${thread.id}"),
+                    )
+                }
             }
         }
 

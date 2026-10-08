@@ -17,10 +17,10 @@ Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `.
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Builds, starts the Auth, Firestore and Functions emulators, and runs every Jest test (callables and rules). CI runs this. |
-| `npm run test:rules` | Security Rules tests only (Firestore emulator only). |
+| `npm test` | Builds, starts Auth, Firestore and Functions on isolated test ports, and runs every Jest test (callables and rules) without touching the manual emulator session. CI runs this. |
+| `npm run test:rules` | Security Rules tests only on the isolated Firestore emulator. |
 | `npm run typecheck` | Type-checks source, tests and scripts. |
-| `npm run serve` | Starts the emulators for manual testing, and forwards their ports to a running Android emulator or device. |
+| `npm run serve` | Starts the emulators for manual testing, saves Auth/Firestore data in the ignored `.emulator-data` folder, and forwards their ports to a running Android emulator or device. |
 | `npm run android` | Forwards the ports again, after the Android emulator or adb restarts. |
 
 ## Account roles (design doc 3.2.4)
@@ -33,6 +33,20 @@ Each account has exactly one role, kept in the custom claim `role` and mirrored 
 | `setAdminRole({ uid })` | Admins only (`token.role == "admin"`). Writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
 
 After `completeSignUp` succeeds, the app must refresh the ID token (`getIdToken(true)`) to pick up the new claim.
+
+## Trusted contacts and encrypted messages
+
+The invite and pairing callables use the account role from the verified Auth token. Contact names, phone numbers, email addresses, and private notes stay in the phone's SQLCipher database. The backend stores the opaque local contact id, Firebase UIDs, and public message keys only.
+
+| Callable | Who may call | Result |
+| --- | --- | --- |
+| `createTrustedContactInvite({ contactId, publicKey })` | Signed-in survivors | Returns an 8-character, one-use code that expires in 24 hours. The server stores only the SHA-256 hash of the code. |
+| `acceptTrustedContactInvite({ code, publicKey })` | Signed-in trusted accounts | Atomically consumes the code and creates a pairing plus a server-owned conversation with both members. |
+| `listTrustedContactPairings()` | Signed-in survivors and trusted accounts | Returns only the caller's accepted pairings, peer UID, conversation ID, and public keys. |
+
+Invite redemption is limited to 10 attempts per account per 15-minute window. Message documents are append-only ciphertext under `conversations/{conversationId}/messages/{messageId}`; Firestore rules check membership, sender identity, payload shape, size, and server timestamp. Pairing uses P-256 ECDH and AES-256-GCM on the devices. The private key is wrapped by Android Keystore and is never sent to Firebase; only public keys are stored in Firestore. Losing the app's device-bound key prevents that device from decrypting the old conversation history.
+
+Firebase Auth is the account store. `users/{uid}` is only the server-written role mirror; adding more Firestore user fields does not make an Auth account available in another Firebase project. The manual emulator command now imports/exports local test accounts so they survive normal emulator restarts. Accounts created in the Auth emulator are separate from production accounts.
 
 ## Creating the first admin
 

@@ -11,13 +11,13 @@ import com.google.firebase.Timestamp
 data class MessageDto(
     var senderUid: String = "",
     /**
-     * Tink AEAD ciphertext of the message text, encoded as base64 without line breaks.
-     * Never plaintext; decode with [ciphertextBytes] and decrypt on the phone.
+     * Versioned AES-256-GCM ciphertext derived from the paired devices' P-256 ECDH keys,
+     * encoded as base64 without line breaks. Never plaintext.
      */
     var body: String = "",
     /** Server time; writers should send `FieldValue.serverTimestamp()` instead of a client clock. */
     var sentAt: Timestamp = Timestamp(0, 0),
 )
 
-/** The raw Tink ciphertext held in [MessageDto.body]. */
+/** The raw encrypted payload held in [MessageDto.body]. */
 fun MessageDto.ciphertextBytes(): ByteArray = Base64.decode(body, Base64.NO_WRAP)

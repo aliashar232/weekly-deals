@@ -171,6 +171,10 @@ fun WeeklyDealsApp(
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
                 Screen.Cover -> CoverScreen(
+                    onClearSearch = {
+                        query = ""
+                        submittedQuery = ""
+                    },
                     query = query,
                     submittedQuery = submittedQuery,
                     onQueryChange = { query = it },

@@ -39,6 +39,28 @@ A newly entered privacy PIN becomes the session's demo PIN only after the Create
 - `CoverScreen` accepts `CoverUiState`, a product list, `onRetry`, and `onClearSearch`. `Ready` with an empty result produces the appropriate empty view.
 - `MainActivity.kt` is the local demo state host. Replace its delays and the `offline@example.com` rule with real results during integration.
 
+## Trusted contacts handoff
+
+The **Your space → Trusted contacts** tile opens `TrustedContactsScreen`. It has empty, loading, error, and populated previews, plus add/edit/remove flows. In the running prototype, entries live in memory only until Quick Exit; no contact or SOS message is sent.
+
+- `TrustedContactsUiState` supplies contacts, loading, and a user-safe error message. Map the existing `ContactRepository.observeAll()` flow into this state after the private database is unlocked.
+- `TrustedContactUiModel` carries display fields and connection status. Map `pairedUid != null` to `paired`; keep priority ordering from the local repository.
+- `onSaveTrustedContact(id, draft)` uses a null id for add and an existing id for edit. Persist the phone, email, private note, stay preference, SOS recipient preference, and relationship in the encrypted local database. `privateNote` is local-only.
+- `onRemoveTrustedContact(id)` and `onSetSosRecipient(id, selected)` are local actions. SOS selection is only a preference; this prototype does not deliver alerts.
+- `onInviteTrustedContact(id)` receives only the opaque local contact id. Keep `pairingAvailable` false until the pairing flow exists, then set it true and update `paired` from backend state. Do not send the local phone number, email, or private note to the pairing service.
+- `onRetry` retries the contact load. Keep the current UI state contract so Loading and Error remain visible and recoverable.
+
+## Notes and incidents handoff
+
+The **Your space → Notes & incidents** tile opens `NotesIncidentsScreen`. It supports separate Note and Incident entries, All/Notes/Incidents filters, add/edit/delete, and loading/error/empty/populated previews. The running prototype holds entries in memory until Quick Exit; nothing is synced or shared.
+
+- `NotesIncidentsUiState` supplies the entries, loading state, and a safe error message. Map `NoteRepository.observeAll()` into the screen after the private database is unlocked.
+- `JournalEntryUiModel` mirrors `NoteEntity` display fields. `NoteType.NOTE` and `NoteType.SECURITY_EVENT` map to the two entry types.
+- `onSaveJournalEntry(id, draft)` uses a null id for `NoteRepository.create(type, title, body)` and the existing id for `NoteRepository.edit(id, title, body)`. Preserve `createdAt` on edits; the UI treats an entry's type as fixed after creation.
+- `onDeleteJournalEntry(id)` maps to the local `NoteRepository.delete(id)` operation. The `shared` flag is display-only here; do not add a sharing action until the sharing consent and backend behavior are defined.
+- Journal titles and bodies are private data. Keep them in the encrypted local database and out of backend requests, analytics, and logs. Quick Exit/background exit should clear in-memory screen state and lock the private database.
+- `onRetry` retries loading. Keep the current loading, error, and empty state behavior when the repository is wired in.
+
 Keep Quick Exit and background-exit behavior when connecting real requests. Cancel or disregard late private callbacks after exit, and never repeat a submitted `#PIN` in search-result copy or logs. Grocery empty views intentionally contain only ordinary shopping language.
 
 ## Acceptance checks

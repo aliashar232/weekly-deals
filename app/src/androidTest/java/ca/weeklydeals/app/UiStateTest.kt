@@ -14,13 +14,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ca.weeklydeals.app.ui.auth.AuthMode
+import ca.weeklydeals.app.ui.auth.FormMessage
 import ca.weeklydeals.app.ui.auth.AuthScreen
-import ca.weeklydeals.app.ui.auth.AuthStatus
-import ca.weeklydeals.app.ui.auth.AuthUiState
 import ca.weeklydeals.app.ui.cover.CoverScreen
-import ca.weeklydeals.app.ui.cover.CoverStatus
 import ca.weeklydeals.app.ui.cover.CoverTab
-import ca.weeklydeals.app.ui.cover.CoverUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import java.io.File
 import org.junit.Rule
@@ -31,7 +28,7 @@ import org.junit.runner.RunWith
 class UiStateTest {
     @get:Rule val ui = createComposeRule()
 
-    @Test fun loadingLocksSubmissionButKeepsBackAvailable() {
+    @Test fun busyLocksSubmissionButKeepsBackAvailable() {
         ui.setContent {
             WeeklyDealsTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -41,15 +38,14 @@ class UiStateTest {
                         onSwitchMode = {},
                         onCreateAccount = { _, _, _ -> },
                         onLogin = { _, _ -> },
-                        uiState = AuthUiState(AuthStatus.Loading),
+                        onForgotPassword = {},
+                        busy = true,
                     )
                 }
             }
         }
         ui.onNodeWithTag("authSubmit").performScrollTo().assertIsNotEnabled()
-        ui.onNodeWithText("Logging in...").assertIsDisplayed()
-        ui.onNodeWithTag("Email address").assertIsNotEnabled()
-        ui.onNodeWithTag("Password").assertIsNotEnabled()
+        ui.onNodeWithTag("authBusy").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back to Weekly Deals").assertHasClickAction()
         screenshot("09-login-loading")
     }
@@ -61,41 +57,41 @@ class UiStateTest {
                 AuthScreen(
                     mode = AuthMode.Login, onBack = {}, onSwitchMode = {},
                     onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> attempts++ },
-                    uiState = AuthUiState(AuthStatus.Error, "Please try again."),
+                    onForgotPassword = {}, message = FormMessage("Please try again."),
                 )
             }
         }
         ui.onNodeWithTag("Email address").performTextInput("designer@example.com")
         ui.onNodeWithTag("Password").performTextInput("samplepass")
         ui.onNodeWithTag("authSubmit").performScrollTo().performClick()
+        ui.onNodeWithTag("authMessage").assertIsDisplayed()
         ui.onNodeWithTag("authSubmit").assertIsEnabled().performClick()
         ui.runOnIdle { check(attempts == 2) }
     }
 
-    @Test fun dealErrorRecoveryReturnsToLoadingAndReadyContent() {
-        var state by mutableStateOf(CoverUiState(CoverStatus.Error, "Check your connection and try again."))
+    @Test fun searchFiltersDealsAndShowsEmptyState() {
+        var query by mutableStateOf("")
+        var submittedQuery by mutableStateOf("")
         ui.setContent {
             WeeklyDealsTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     CoverScreen(
-                        query = "", submittedQuery = "", onQueryChange = {}, onSearch = {},
+                        query = query, submittedQuery = submittedQuery,
+                        onQueryChange = { query = it }, onSearch = { submittedQuery = query },
                         tab = CoverTab.Home, onTabChange = {}, savedIds = emptySet(),
-                        onToggleSaved = {}, onOpenAccount = {}, uiState = state,
-                        onRetry = { state = CoverUiState(CoverStatus.Loading) },
+                        onToggleSaved = {}, onOpenAccount = {},
                     )
                 }
             }
         }
-        ui.onNodeWithTag("coverError").assertIsDisplayed()
-        ui.onNodeWithText("Strawberries").assertDoesNotExist()
-        screenshot("10-deals-error")
-        ui.onNodeWithText("Try again").performClick()
-        ui.onNodeWithTag("coverLoading").assertIsDisplayed()
-        screenshot("11-deals-loading")
-        ui.runOnIdle { state = CoverUiState() }
-        ui.onNodeWithTag("coverError").assertDoesNotExist()
-        ui.onNodeWithTag("coverLoading").assertDoesNotExist()
+        ui.onNodeWithTag("grocerySearch").performTextInput("strawberries")
+        ui.onNodeWithTag("submitSearch").performClick()
         ui.onNodeWithText("Strawberries").assertIsDisplayed()
+        ui.onNodeWithText("Whole Milk").assertDoesNotExist()
+        ui.onNodeWithTag("grocerySearch").performTextClearance()
+        ui.onNodeWithTag("grocerySearch").performTextInput("not a deal")
+        ui.onNodeWithTag("submitSearch").performClick()
+        ui.onNodeWithText("No deals found").assertIsDisplayed()
     }
 
     private fun screenshot(name: String) {

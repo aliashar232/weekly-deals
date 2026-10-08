@@ -1,0 +1,109 @@
+package ca.weeklydeals.app.data.auth
+
+import com.google.firebase.FirebaseException
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthMultiFactorException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.google.firebase.auth.MultiFactorInfo
+import com.google.firebase.auth.MultiFactorResolver
+import com.google.firebase.functions.FirebaseFunctionsException.Code
+import io.mockk.every
+import io.mockk.mockk
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AuthErrorMapperTest {
+
+    private fun map(error: Throwable) = AuthErrorMapper.map(error)
+
+    @Test
+    fun `weak password wins over its invalid-credentials parent`() {
+        assertEquals(AuthError.WeakPassword, map(FirebaseAuthWeakPasswordException("ERROR_WEAK_PASSWORD", "weak", "too short")))
+    }
+
+    @Test
+    fun `invalid credentials are split by error code`() {
+        assertEquals(AuthError.InvalidEmail, map(FirebaseAuthInvalidCredentialsException("ERROR_INVALID_EMAIL", "bad")))
+        assertEquals(AuthError.InvalidCredentials, map(FirebaseAuthInvalidCredentialsException("ERROR_WRONG_PASSWORD", "bad")))
+        assertEquals(AuthError.InvalidCredentials, map(FirebaseAuthInvalidCredentialsException("ERROR_INVALID_CREDENTIAL", "bad")))
+    }
+
+    @Test
+    fun `a missing or disabled account looks like wrong credentials`() {
+        assertEquals(AuthError.InvalidCredentials, map(FirebaseAuthInvalidUserException("ERROR_USER_NOT_FOUND", "none")))
+        assertEquals(AuthError.InvalidCredentials, map(FirebaseAuthInvalidUserException("ERROR_USER_DISABLED", "off")))
+    }
+
+    @Test
+    fun `email collision maps to EmailAlreadyInUse`() {
+        assertEquals(AuthError.EmailAlreadyInUse, map(FirebaseAuthUserCollisionException("ERROR_EMAIL_ALREADY_IN_USE", "taken")))
+    }
+
+    @Test
+    fun `multi-factor sign-in carries the resolver in the challenge`() {
+        val totp = mockk<MultiFactorInfo> { every { factorId } returns "totp" }
+        val resolver = mockk<MultiFactorResolver> { every { hints } returns listOf(totp) }
+
+        val error = map(FirebaseAuthMultiFactorException("ERROR_MULTI_FACTOR_AUTH_REQUIRED", "mfa", resolver))
+
+        assertTrue(error is AuthError.MfaRequired)
+        val challenge = (error as AuthError.MfaRequired).challenge
+        assertEquals(listOf("totp"), challenge.factorIds)
+        assertSame(resolver, (challenge as FirebaseMfaChallenge).resolver)
+    }
+
+    @Test
+    fun `rate limiting and network failures`() {
+        assertEquals(AuthError.TooManyRequests, map(FirebaseTooManyRequestsException("slow down")))
+        assertEquals(AuthError.Network, map(FirebaseNetworkException("offline")))
+    }
+
+    @Test
+    fun `a refused connection reported as an internal error is a network failure`() {
+        listOf(
+            "Failed to connect to /127.0.0.1:9099",
+            "unexpected end of stream on com.android.okhttp.Address@93aa0014",
+            "Unable to resolve host \"identitytoolkit.googleapis.com\"",
+            "Connection reset",
+            "timeout",
+        ).forEach {
+            assertEquals(it, AuthError.Network, map(FirebaseException("An internal error has occurred. [ $it ]")))
+        }
+        assertEquals(AuthError.Network, map(FirebaseException("An internal error has occurred.", IOException("reset"))))
+        assertEquals(AuthError.Unknown, map(FirebaseException("An internal error has occurred. [ CONFIGURATION_NOT_FOUND ]")))
+    }
+
+    @Test
+    fun `functions error codes`() {
+        assertEquals(AuthError.RoleAlreadySet, map(functionsError(Code.ALREADY_EXISTS)))
+        assertEquals(AuthError.PermissionDenied, map(functionsError(Code.PERMISSION_DENIED)))
+        assertEquals(AuthError.Network, map(functionsError(Code.UNAVAILABLE)))
+        assertEquals(AuthError.Network, map(functionsError(Code.DEADLINE_EXCEEDED)))
+        assertEquals(AuthError.TooManyRequests, map(functionsError(Code.RESOURCE_EXHAUSTED)))
+    }
+
+    @Test
+    fun `functions INTERNAL is a network failure only when caused by IO`() {
+        assertEquals(AuthError.Network, map(functionsError(Code.INTERNAL, IOException("reset"))))
+        assertEquals(AuthError.Unknown, map(functionsError(Code.INTERNAL)))
+    }
+
+    @Test
+    fun `other functions codes are Unknown`() {
+        listOf(Code.INVALID_ARGUMENT, Code.UNAUTHENTICATED, Code.NOT_FOUND, Code.UNKNOWN)
+            .forEach { assertEquals(it.name, AuthError.Unknown, map(functionsError(it))) }
+    }
+
+    @Test
+    fun `anything else is Unknown`() {
+        assertEquals(AuthError.Unknown, map(IllegalStateException("boom")))
+        assertEquals(AuthError.Unknown, map(IOException("plain IO outside Firebase")))
+    }
+}

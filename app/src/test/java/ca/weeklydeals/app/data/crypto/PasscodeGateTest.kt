@@ -1,0 +1,185 @@
+package ca.weeklydeals.app.data.crypto
+
+import android.content.Context
+import java.io.File
+import java.nio.file.Files
+import java.security.SecureRandom
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class PasscodeGateTest {
+
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private lateinit var dir: File
+    private lateinit var gateFile: File
+    private lateinit var stateFile: File
+    private lateinit var keyManager: KeyManager
+    private lateinit var gate: PasscodeGate
+
+    /** Injected clock: tests move it forward by hand. */
+    private var now = 1_000_000L
+
+    /** Every delay the gate asked for, in order. Nothing actually sleeps. */
+    private val waits = mutableListOf<Long>()
+
+    @Before
+    fun setUp() {
+        dir = Files.createTempDirectory("deals-gate").toFile()
+        gateFile = File(dir, KeyManager.GATE_FILE_NAME)
+        stateFile = File(dir, PasscodeGate.STATE_FILE_NAME)
+        keyManager = KeyManager(context, gateFile, wrapKeys)
+        gate = PasscodeGate(keyManager, clock = { now }, wait = { ms -> waits += ms })
+    }
+
+    @After
+    fun tearDown() {
+        dir.deleteRecursively()
+    }
+
+    /**
+     * PBKDF2 at 600 000 iterations takes seconds on the JVM, so setUp(PIN) runs once per test
+     * class: the first caller stores the resulting gate.bin and later tests copy it in.
+     */
+    private fun setUpPin() {
+        val stored = template
+        if (stored == null) {
+            keyManager.setUp(PIN)
+            template = gateFile.readBytes()
+        } else {
+            gateFile.writeBytes(stored)
+        }
+    }
+
+    private suspend fun failTimes(count: Int) {
+        repeat(count) { assertEquals(GateResult.Rejected, gate.submit(WRONG_CODE)) }
+    }
+
+    @Test
+    fun `CODE accepts a hash and exactly six digits`() {
+        assertTrue(PasscodeGate.CODE.matches("#482913"))
+        assertFalse(PasscodeGate.CODE.matches("#48291"))
+        assertFalse(PasscodeGate.CODE.matches("#4829134"))
+        assertFalse(PasscodeGate.CODE.matches("482913"))
+    }
+
+    @Test
+    fun `non-code input is a search and is not counted as an attempt`() = runTest {
+        setUpPin()
+
+        assertEquals(GateResult.Search("milk"), gate.submit("milk"))
+        assertEquals(GateResult.Search("123456"), gate.submit("123456"))
+
+        assertFalse(stateFile.exists())
+        assertTrue(waits.isEmpty())
+    }
+
+    @Test
+    fun `a code is rejected and nothing is recorded when no pin is set up`() = runTest {
+        assertEquals(GateResult.Rejected, gate.submit(CODE))
+
+        assertFalse(stateFile.exists())
+        assertTrue(waits.isEmpty())
+    }
+
+    @Test
+    fun `the right code unlocks with the 32-byte database key`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+
+        val result = gate.submit(CODE)
+
+        assertTrue(result is GateResult.Unlocked)
+        val key = (result as GateResult.Unlocked).key
+        assertEquals(KeyManager.KEY_BYTES, key.size)
+        assertArrayEquals(keyManager.unlock(PIN), key)
+    }
+
+    @Test
+    fun `the fourth consecutive failure waits 30 seconds`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+
+        failTimes(PasscodeGate.FREE_FAILURES)
+        assertEquals(0L, PasscodeGate.lockoutDelayMillis(1))
+        assertEquals(0L, PasscodeGate.lockoutDelayMillis(3))
+        assertTrue(waits.isEmpty())
+
+        failTimes(1)
+
+        assertEquals(listOf(PasscodeGate.lockoutDelayMillis(4)), waits)
+        assertEquals(30_000L, waits.last())
+        assertTrue(waits.last() >= 30_000L)
+    }
+
+    @Test
+    fun `the fifth and sixth failures wait 60 and 120 seconds`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(4)
+
+        now += 30_000L
+        failTimes(1)
+        assertEquals(PasscodeGate.lockoutDelayMillis(5), waits.last())
+        assertEquals(60_000L, waits.last())
+
+        now += 60_000L
+        failTimes(1)
+        assertEquals(PasscodeGate.lockoutDelayMillis(6), waits.last())
+        assertEquals(120_000L, waits.last())
+    }
+
+    @Test
+    fun `a successful unlock clears the failure count`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(4)
+
+        now += 30_000L
+        assertTrue(gate.submit(CODE) is GateResult.Unlocked)
+
+        now += 1_000L
+        failTimes(1)
+
+        // Without the reset this would be failure 5 and wait 60 s.
+        assertEquals(listOf(30_000L), waits)
+    }
+
+    @Test
+    fun `during a lockout even the right code is rejected without evaluation`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(4)
+
+        assertEquals(GateResult.Rejected, gate.submit(CODE))
+        assertEquals(listOf(30_000L, 30_000L), waits)
+
+        now += 30_000L
+        assertTrue(gate.submit(CODE) is GateResult.Unlocked)
+    }
+
+    companion object {
+        private const val PIN = "482913"
+        private const val CODE = "#$PIN"
+        private const val WRONG_CODE = "#000000"
+
+        /** Several real PBKDF2 derivations per test; leave room above runTest's 60 s default. */
+        private val TIMEOUT = 5.minutes
+
+        /** Stable software stand-in for the AndroidKeyStore wrap key, shared with [template]. */
+        private val wrapKey: SecretKey = KeyGenerator.getInstance("AES")
+            .apply { init(256, SecureRandom()) }
+            .generateKey()
+        private val wrapKeys = WrapKeyProvider { wrapKey }
+
+        /** gate.bin bytes from the single setUp(PIN) of this class. */
+        private var template: ByteArray? = null
+    }
+}

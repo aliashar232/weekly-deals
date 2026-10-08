@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,7 +101,20 @@ private val dashboardFeatures = listOf(
 )
 
 @Composable
-fun DashboardScreen(onQuickExit: () -> Unit) {
+fun DashboardScreen(
+    onQuickExit: () -> Unit,
+    trustedContactsState: TrustedContactsUiState = TrustedContactsUiState(),
+    pairingAvailable: Boolean = false,
+    onRetryTrustedContacts: () -> Unit = {},
+    onSaveTrustedContact: (id: String?, draft: TrustedContactDraft) -> Unit = { _, _ -> },
+    onRemoveTrustedContact: (id: String) -> Unit = {},
+    onSetSosRecipient: (id: String, selected: Boolean) -> Unit = { _, _ -> },
+    onInviteTrustedContact: (id: String) -> Unit = {},
+    notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
+    onRetryNotes: () -> Unit = {},
+    onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
+    onDeleteJournalEntry: (id: String) -> Unit = {},
+) {
     var destination by remember { mutableStateOf(DashboardDestination.Home) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
         destination = DashboardDestination.Home
@@ -130,10 +144,11 @@ fun DashboardScreen(onQuickExit: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (destination == DashboardDestination.Home) {
-                        "What would you like to do?"
-                    } else {
-                        "Prototype preview"
+                    text = when (destination) {
+                        DashboardDestination.Home -> "What would you like to do?"
+                        DashboardDestination.TrustedContacts -> "People you choose to trust"
+                        DashboardDestination.Notes -> "A private journal and incident log"
+                        else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
@@ -185,6 +200,41 @@ fun DashboardScreen(onQuickExit: () -> Unit) {
                         }
                     }
                 }
+            }
+        } else if (destination == DashboardDestination.TrustedContacts) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("trustedContactsBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                TrustedContactsScreen(
+                    state = trustedContactsState,
+                    pairingAvailable = pairingAvailable,
+                    onRetry = onRetryTrustedContacts,
+                    onSaveContact = onSaveTrustedContact,
+                    onRemoveContact = onRemoveTrustedContact,
+                    onSetSosRecipient = onSetSosRecipient,
+                    onInviteContact = onInviteTrustedContact,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.Notes) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("notesBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                NotesIncidentsScreen(
+                    state = notesIncidentsState,
+                    onRetry = onRetryNotes,
+                    onSaveEntry = onSaveJournalEntry,
+                    onDeleteEntry = onDeleteJournalEntry,
+                    modifier = Modifier.weight(1f),
+                )
             }
         } else {
             DashboardPlaceholder(

@@ -55,7 +55,16 @@ service cloud.firestore {
       // Messages are append-only: an archived thread is evidence, so no update or delete (design doc 3.3.3.d).
       match /messages/{messageId} {
         allow read: if isMember(conversationId);
-        allow create: if isMember(conversationId) && request.resource.data.senderUid == request.auth.uid;
+        allow create: if isMember(conversationId)
+          && request.resource.data.keys().hasOnly(['senderUid', 'body', 'sentAt'])
+          && request.resource.data.keys().hasAll(['senderUid', 'body', 'sentAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.matches('^[A-Za-z0-9+/]+={0,2}$')
+          && request.resource.data.body.size() >= 40
+          && request.resource.data.body.size() <= 16384
+          && request.resource.data.sentAt == request.time;
+        allow update, delete: if false;
       }
     }
 

@@ -32,8 +32,14 @@ abstract class ConversationDao {
     @Query("SELECT * FROM conversations WHERE kind = :kind AND archived = 0 LIMIT 1")
     protected abstract suspend fun findOpen(kind: ConversationKind): ConversationEntity?
 
+    @Query("SELECT * FROM conversations WHERE id = :remoteId LIMIT 1")
+    protected abstract suspend fun findRemote(remoteId: String): ConversationEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     protected abstract suspend fun insert(conversation: ConversationEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertRemote(conversation: ConversationEntity): Long
 
     /**
      * Returns the existing non-archived conversation of [kind], or inserts a new one with a
@@ -49,5 +55,20 @@ abstract class ConversationDao {
         )
         insert(created)
         return created
+    }
+
+    /** Uses the server id as the local id, making an accepted pairing stable across installs. */
+    @Transaction
+    open suspend fun getOrCreateRemote(remoteId: String): ConversationEntity {
+        require(remoteId.isNotBlank()) { "Remote conversation ID is blank" }
+        findRemote(remoteId)?.let { return it }
+        insertRemote(
+            ConversationEntity(
+                id = remoteId,
+                kind = ConversationKind.TRUSTED,
+                remoteId = remoteId,
+            ),
+        )
+        return checkNotNull(findRemote(remoteId)) { "Remote conversation was not stored" }
     }
 }

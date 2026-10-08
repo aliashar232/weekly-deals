@@ -26,10 +26,13 @@ import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
+import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
+import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private var backgroundExit: (() -> Unit)? = null
@@ -92,6 +95,7 @@ fun WeeklyDealsApp(
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
+    var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
     val authUi by authViewModel.state.collectAsStateWithLifecycle()
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -102,6 +106,8 @@ fun WeeklyDealsApp(
         query = ""
         submittedQuery = ""
         tab = CoverTab.Home
+        // This mock UI stores contact entries only in memory until persistence is wired in.
+        trustedContacts = emptyList()
         screen = Screen.Cover
         authViewModel.clearMessage()
         onLock()
@@ -205,6 +211,36 @@ fun WeeklyDealsApp(
                 )
                 Screen.Dashboard -> DashboardScreen(
                     onQuickExit = ::exitToCover,
+                    trustedContactsState = TrustedContactsUiState(contacts = trustedContacts),
+                    pairingAvailable = false,
+                    onSaveTrustedContact = { id, draft ->
+                        val oldContact = trustedContacts.firstOrNull { it.id == id }
+                        val updated = TrustedContactUiModel(
+                            id = id ?: UUID.randomUUID().toString(),
+                            name = draft.name,
+                            phoneE164 = draft.phoneE164,
+                            relationship = draft.relationship,
+                            email = draft.email.takeIf(String::isNotBlank),
+                            privateNote = draft.privateNote,
+                            safeToStay = draft.safeToStay,
+                            sosRecipient = draft.sosRecipient,
+                            priority = oldContact?.priority ?: trustedContacts.size,
+                            paired = oldContact?.paired ?: false,
+                        )
+                        trustedContacts = if (oldContact == null) {
+                            trustedContacts + updated
+                        } else {
+                            trustedContacts.map { if (it.id == updated.id) updated else it }
+                        }
+                    },
+                    onRemoveTrustedContact = { id ->
+                        trustedContacts = trustedContacts.filterNot { it.id == id }
+                    },
+                    onSetSosRecipient = { id, selected ->
+                        trustedContacts = trustedContacts.map {
+                            if (it.id == id) it.copy(sosRecipient = selected) else it
+                        }
+                    },
                 )
             }
         }

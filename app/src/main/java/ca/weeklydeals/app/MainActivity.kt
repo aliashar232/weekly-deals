@@ -19,6 +19,7 @@ import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.data.local.entity.NoteType
 import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
@@ -28,6 +29,9 @@ import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
+import ca.weeklydeals.app.ui.dashboard.JournalEntryDraft
+import ca.weeklydeals.app.ui.dashboard.JournalEntryUiModel
+import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,6 +100,7 @@ fun WeeklyDealsApp(
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
     var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
+    var journalEntries by remember { mutableStateOf(emptyList<JournalEntryUiModel>()) }
     val authUi by authViewModel.state.collectAsStateWithLifecycle()
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -108,6 +113,8 @@ fun WeeklyDealsApp(
         tab = CoverTab.Home
         // This mock UI stores contact entries only in memory until persistence is wired in.
         trustedContacts = emptyList()
+        // Keep private journal text only for the active unlocked prototype session.
+        journalEntries = emptyList()
         screen = Screen.Cover
         authViewModel.clearMessage()
         onLock()
@@ -240,6 +247,28 @@ fun WeeklyDealsApp(
                         trustedContacts = trustedContacts.map {
                             if (it.id == id) it.copy(sosRecipient = selected) else it
                         }
+                    },
+                    notesIncidentsState = NotesIncidentsUiState(entries = journalEntries),
+                    onSaveJournalEntry = { id, draft ->
+                        val existing = journalEntries.firstOrNull { it.id == id }
+                        val now = System.currentTimeMillis()
+                        val updated = JournalEntryUiModel(
+                            id = id ?: UUID.randomUUID().toString(),
+                            type = existing?.type ?: draft.type,
+                            title = draft.title,
+                            body = draft.body,
+                            createdAt = existing?.createdAt ?: now,
+                            updatedAt = now,
+                            shared = existing?.shared ?: false,
+                        )
+                        journalEntries = if (existing == null) {
+                            journalEntries + updated
+                        } else {
+                            journalEntries.map { if (it.id == updated.id) updated else it }
+                        }
+                    },
+                    onDeleteJournalEntry = { id ->
+                        journalEntries = journalEntries.filterNot { it.id == id }
                     },
                 )
             }

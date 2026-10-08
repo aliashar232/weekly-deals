@@ -12,6 +12,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WeeklyDeals">
         <activity
+
+
+
+
+
+
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>

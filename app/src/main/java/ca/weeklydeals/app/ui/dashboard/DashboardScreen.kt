@@ -110,6 +110,10 @@ fun DashboardScreen(
     onRemoveTrustedContact: (id: String) -> Unit = {},
     onSetSosRecipient: (id: String, selected: Boolean) -> Unit = { _, _ -> },
     onInviteTrustedContact: (id: String) -> Unit = {},
+    notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
+    onRetryNotes: () -> Unit = {},
+    onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
+    onDeleteJournalEntry: (id: String) -> Unit = {},
 ) {
     var destination by remember { mutableStateOf(DashboardDestination.Home) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
@@ -143,6 +147,7 @@ fun DashboardScreen(
                     text = when (destination) {
                         DashboardDestination.Home -> "What would you like to do?"
                         DashboardDestination.TrustedContacts -> "People you choose to trust"
+                        DashboardDestination.Notes -> "A private journal and incident log"
                         else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -212,6 +217,22 @@ fun DashboardScreen(
                     onRemoveContact = onRemoveTrustedContact,
                     onSetSosRecipient = onSetSosRecipient,
                     onInviteContact = onInviteTrustedContact,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.Notes) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("notesBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                NotesIncidentsScreen(
+                    state = notesIncidentsState,
+                    onRetry = onRetryNotes,
+                    onSaveEntry = onSaveJournalEntry,
+                    onDeleteEntry = onDeleteJournalEntry,
                     modifier = Modifier.weight(1f),
                 )
             }

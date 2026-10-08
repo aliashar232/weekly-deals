@@ -1,0 +1,253 @@
+package ca.weeklydeals.app.ui.dashboard
+
+import java.text.DateFormat
+import java.util.Date
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ca.weeklydeals.app.data.local.entity.DeliveryStatus
+import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsGreen
+import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsSoftGreen
+import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
+
+data class ChatMessageUiModel(
+    val id: String,
+    val body: String,
+    val sentAt: Long,
+    val outgoing: Boolean,
+    val status: DeliveryStatus,
+)
+
+data class ChatUiState(
+    val messages: List<ChatMessageUiModel> = emptyList(),
+    val isLoading: Boolean = false,
+    val isSending: Boolean = false,
+    val errorMessage: String? = null,
+    val connectionMessage: String? = "Messages are saved on this device. Live delivery needs a paired conversation.",
+)
+
+@Composable
+fun ChatScreen(
+    state: ChatUiState,
+    onSendMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var draft by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(state.messages.size) {
+        if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
+    }
+
+    Column(modifier.fillMaxSize().background(Color.White)) {
+        state.connectionMessage?.let { message ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                color = Color(0xFFFFF7E6),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEAD9AE)),
+            ) {
+                Text(
+                    message,
+                    modifier = Modifier.padding(12.dp),
+                    color = Color(0xFF755B1B),
+                    fontSize = 12.sp,
+                )
+            }
+        }
+
+        state.errorMessage?.let { message ->
+            Text(
+                message,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("chatError"),
+                color = Color(0xFFB3261E),
+                fontSize = 13.sp,
+            )
+        }
+
+        when {
+            state.isLoading -> Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(color = DealsGreen)
+                Spacer(Modifier.height(12.dp))
+                Text("Opening your conversation…", color = DealsMuted)
+            }
+
+            state.messages.isEmpty() -> Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(28.dp)
+                    .testTag("chatEmptyState"),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "No messages yet",
+                    color = DealsGreen,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Messages you send here are kept in your private app storage.",
+                    color = DealsMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            else -> LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("chatMessageList"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(state.messages, key = ChatMessageUiModel::id) { message ->
+                    ChatMessageBubble(message)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f).testTag("chatMessageInput"),
+                placeholder = { Text("Write a message") },
+                maxLines = 4,
+                enabled = !state.isSending,
+                shape = RoundedCornerShape(16.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = {
+                    val message = draft.trim()
+                    if (message.isNotEmpty()) {
+                        onSendMessage(message)
+                        draft = ""
+                    }
+                },
+                enabled = draft.isNotBlank() && !state.isSending,
+                modifier = Modifier.height(52.dp).testTag("chatSendButton"),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
+            ) {
+                Text(if (state.isSending) "Saving" else "Send")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatMessageBubble(message: ChatMessageUiModel) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(.82f),
+            color = if (message.outgoing) DealsSoftGreen else Color(0xFFF3F4F2),
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomEnd = if (message.outgoing) 4.dp else 16.dp,
+                bottomStart = if (message.outgoing) 16.dp else 4.dp,
+            ),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DealsBorder),
+        ) {
+            Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
+                Text(message.body, color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.sentAt)),
+                        color = DealsMuted,
+                        fontSize = 10.sp,
+                    )
+                    if (message.outgoing) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when (message.status) {
+                                DeliveryStatus.PENDING -> "Saved"
+                                DeliveryStatus.SENT -> "Sent"
+                                DeliveryStatus.FAILED -> "Not sent"
+                            },
+                            color = if (message.status == DeliveryStatus.FAILED) Color(0xFFB3261E) else DealsMuted,
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 393, heightDp = 800)
+@Composable
+private fun ChatEmptyPreview() {
+    WeeklyDealsTheme { ChatScreen(state = ChatUiState(), onSendMessage = {}) }
+}
+
+@Preview(showBackground = true, widthDp = 393, heightDp = 800)
+@Composable
+private fun ChatMessagesPreview() {
+    WeeklyDealsTheme {
+        ChatScreen(
+            state = ChatUiState(
+                connectionMessage = null,
+                messages = listOf(
+                    ChatMessageUiModel("one", "Are you somewhere safe?", 1_792_000_000_000, false, DeliveryStatus.SENT),
+                    ChatMessageUiModel("two", "Yes, I am with Morgan.", 1_792_000_060_000, true, DeliveryStatus.SENT),
+                ),
+            ),
+            onSendMessage = {},
+        )
+    }
+}

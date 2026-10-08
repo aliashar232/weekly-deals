@@ -54,6 +54,32 @@ public class MessageRepository(
         return if (messageDao.insertIfOpen(message) == 0L) null else message
     }
 
+    /**
+     * Stores a decrypted Firestore message in the encrypted local database. Remote message IDs
+     * are stable document IDs, so listener replays safely update the same local row.
+     */
+    public suspend fun receiveRemote(
+        conversationId: String,
+        id: String,
+        body: String,
+        sentAt: Long,
+        outgoing: Boolean,
+    ): Boolean {
+        val text = body.trim()
+        require(id.isNotBlank()) { "Message ID is blank" }
+        require(text.isNotEmpty()) { "Message body is blank" }
+        return messageDao.upsertRemoteIfOpen(
+            MessageEntity(
+                id = id,
+                conversationId = conversationId,
+                outgoing = outgoing,
+                body = text,
+                sentAt = sentAt,
+                status = DeliveryStatus.SENT,
+            ),
+        )
+    }
+
     public suspend fun markSent(id: String): Unit = messageDao.setStatus(id, DeliveryStatus.SENT)
 
     public suspend fun markFailed(id: String): Unit = messageDao.setStatus(id, DeliveryStatus.FAILED)

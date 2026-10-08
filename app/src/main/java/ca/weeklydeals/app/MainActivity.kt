@@ -19,7 +19,10 @@ import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.data.local.entity.ConversationKind
+import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.local.entity.NoteType
+import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
@@ -27,6 +30,8 @@ import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
+import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
+import ca.weeklydeals.app.ui.dashboard.ChatUiState
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
 import ca.weeklydeals.app.ui.dashboard.JournalEntryDraft
@@ -34,6 +39,7 @@ import ca.weeklydeals.app.ui.dashboard.JournalEntryUiModel
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -59,6 +65,8 @@ class MainActivity : ComponentActivity() {
                     onSetUpPin = container::setUpPin,
                     onUnlock = container::unlock,
                     onLock = container::lock,
+                    getMessageRepository = { container.messageRepository },
+                    getFirebaseMessageDataSource = { null },
                 )
             }
         }
@@ -92,6 +100,8 @@ fun WeeklyDealsApp(
     onSetUpPin: (String) -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
     onLock: () -> Unit = {},
+    getMessageRepository: () -> MessageRepository? = { null },
+    getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
 ) {
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
@@ -101,6 +111,9 @@ fun WeeklyDealsApp(
     var saved by remember { mutableStateOf(emptySet<String>()) }
     var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
     var journalEntries by remember { mutableStateOf(emptyList<JournalEntryUiModel>()) }
+    var chatConversationId by remember { mutableStateOf<String?>(null) }
+    var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
+    var chatState by remember { mutableStateOf(ChatUiState()) }
     val authUi by authViewModel.state.collectAsStateWithLifecycle()
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -115,6 +128,9 @@ fun WeeklyDealsApp(
         trustedContacts = emptyList()
         // Keep private journal text only for the active unlocked prototype session.
         journalEntries = emptyList()
+        chatConversationId = null
+        chatRemoteConversationId = null
+        chatState = ChatUiState()
         screen = Screen.Cover
         authViewModel.clearMessage()
         onLock()
@@ -168,6 +184,75 @@ fun WeeklyDealsApp(
         authViewModel.completionHandled()
     }
 
+    LaunchedEffect(screen) {
+        if (screen != Screen.Dashboard) {
+            chatConversationId = null
+            chatRemoteConversationId = null
+            chatState = ChatUiState()
+            return@LaunchedEffect
+        }
+
+        val repository = getMessageRepository()
+        if (repository == null) {
+            chatState = ChatUiState(errorMessage = "Private message storage is unavailable.")
+            return@LaunchedEffect
+        }
+
+        chatState = ChatUiState(isLoading = true)
+        try {
+            val conversation = withContext(Dispatchers.IO) {
+                repository.thread(ConversationKind.TRUSTED)
+            }
+            chatConversationId = conversation.id
+            chatRemoteConversationId = conversation.remoteId
+            val syncSource = getFirebaseMessageDataSource()
+            val listener = if (conversation.remoteId != null && syncSource != null) {
+                syncSource.listen(
+                    remoteConversationId = conversation.remoteId,
+                    localConversationId = conversation.id,
+                    repository = repository,
+                    scope = this,
+                    onError = {
+                        chatState = chatState.copy(
+                            errorMessage = "New messages could not be received.",
+                        )
+                    },
+                )
+            } else {
+                null
+            }
+            chatState = ChatUiState(
+                connectionMessage = if (listener == null) {
+                    "Messages are saved on this device. Live delivery needs a paired conversation."
+                } else {
+                    null
+                },
+            )
+            try {
+                repository.observeMessages(conversation.id).collect { messages ->
+                    chatState = chatState.copy(
+                        messages = messages.map { message ->
+                            ChatMessageUiModel(
+                                id = message.id,
+                                body = message.body,
+                                sentAt = message.sentAt,
+                                outgoing = message.outgoing,
+                                status = message.status,
+                            )
+                        },
+                        isLoading = false,
+                    )
+                }
+            } finally {
+                listener?.remove()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            chatState = ChatUiState(errorMessage = "Messages could not be loaded. Please try again.")
+        }
+    }
+
     DisposableEffect(screen) {
         onPrivacyChanged(screen != Screen.Cover)
         onDispose { }
@@ -218,6 +303,61 @@ fun WeeklyDealsApp(
                 )
                 Screen.Dashboard -> DashboardScreen(
                     onQuickExit = ::exitToCover,
+                    chatState = chatState,
+                    onSendChatMessage = { body ->
+                        val repository = getMessageRepository()
+                        val conversationId = chatConversationId
+                        if (repository == null || conversationId == null) {
+                            chatState = chatState.copy(
+                                errorMessage = "Private message storage is unavailable.",
+                            )
+                        } else {
+                            chatState = chatState.copy(isSending = true, errorMessage = null)
+                            scope.launch {
+                                try {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        repository.send(conversationId, body)
+                                    }
+                                    val remoteId = chatRemoteConversationId
+                                    val syncSource = getFirebaseMessageDataSource()
+                                    if (saved != null && remoteId != null && syncSource != null) {
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                syncSource.send(remoteId, saved)
+                                                repository.markSent(saved.id)
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            withContext(Dispatchers.IO) {
+                                                repository.markFailed(saved.id)
+                                            }
+                                            chatState = chatState.copy(
+                                                isSending = false,
+                                                errorMessage = "Saved on this device, but it could not be sent.",
+                                            )
+                                            return@launch
+                                        }
+                                    }
+                                    chatState = chatState.copy(
+                                        isSending = false,
+                                        errorMessage = if (saved == null) {
+                                            "This conversation is read-only."
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    chatState = chatState.copy(
+                                        isSending = false,
+                                        errorMessage = "Message could not be saved. Please try again.",
+                                    )
+                                }
+                            }
+                        }
+                    },
                     trustedContactsState = TrustedContactsUiState(contacts = trustedContacts),
                     pairingAvailable = false,
                     onSaveTrustedContact = { id, draft ->

@@ -110,6 +110,8 @@ fun DashboardScreen(
     onRemoveTrustedContact: (id: String) -> Unit = {},
     onSetSosRecipient: (id: String, selected: Boolean) -> Unit = { _, _ -> },
     onInviteTrustedContact: (id: String) -> Unit = {},
+    chatState: ChatUiState = ChatUiState(),
+    onSendChatMessage: (String) -> Unit = {},
     notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
     onRetryNotes: () -> Unit = {},
     onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
@@ -147,6 +149,7 @@ fun DashboardScreen(
                     text = when (destination) {
                         DashboardDestination.Home -> "What would you like to do?"
                         DashboardDestination.TrustedContacts -> "People you choose to trust"
+                        DashboardDestination.Messages -> "A private conversation"
                         DashboardDestination.Notes -> "A private journal and incident log"
                         else -> "Prototype preview"
                     },
@@ -233,6 +236,20 @@ fun DashboardScreen(
                     onRetry = onRetryNotes,
                     onSaveEntry = onSaveJournalEntry,
                     onDeleteEntry = onDeleteJournalEntry,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.Messages) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("chatBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                ChatScreen(
+                    state = chatState,
+                    onSendMessage = onSendChatMessage,
                     modifier = Modifier.weight(1f),
                 )
             }

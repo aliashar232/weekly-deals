@@ -10,12 +10,16 @@ import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
+import ca.weeklydeals.app.data.notifications.InboxSource
+import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
 import ca.weeklydeals.app.data.remote.FirebaseResourceDataSource
+import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
+import ca.weeklydeals.app.data.remote.FirebasePushTokenRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageRepository
@@ -65,6 +69,41 @@ class AppContainer(private val context: Context) {
         }
 
     val authManager: AuthManager by lazy { AuthManager(authRepository) }
+
+    /** The in-app notifications (#7); read only by the unlocked dashboard. */
+    val inboxSource: InboxSource?
+        get() = firebaseClients?.let { clients -> FirebaseInboxDataSource(clients.firestore, clients.auth) }
+
+    /** Null when pushes are unavailable (emulators, or no sender ID configured). */
+    private val pushRegistration: PushRegistration? by lazy {
+        firebaseClients?.let { clients ->
+            clients.messaging?.let { messaging ->
+                PushRegistration(FirebasePushTokenRepository(clients.firestore, messaging))
+            }
+        }
+    }
+
+    @Volatile
+    private var pushRegistrationStarted = false
+
+    /** Starts Firebase if it is configured; the push service needs it in a fresh process. */
+    fun connectFirebase(): Boolean = firebaseClients != null
+
+    /** Keeps this device's push token registered to the signed-in account. Safe to call repeatedly. */
+    @Synchronized
+    fun startPushRegistration() {
+        if (pushRegistrationStarted) return
+        val registration = pushRegistration ?: return
+        pushRegistrationStarted = true
+        appScope.launch { registration.follow(authManager.authState) }
+    }
+
+    /** Called by the push service when FCM issues a new token. */
+    fun onNewPushToken(token: String) {
+        val registration = pushRegistration ?: return
+        startPushRegistration()
+        appScope.launch { registration.onNewToken(token) }
+    }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }

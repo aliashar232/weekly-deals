@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -124,6 +126,9 @@ fun DashboardScreen(
     onRetryNotes: () -> Unit = {},
     onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
     onDeleteJournalEntry: (id: String) -> Unit = {},
+    updatesState: UpdatesUiState = UpdatesUiState(),
+    onOpenUpdate: (UpdateUiModel) -> Unit = {},
+    onRetryUpdates: () -> Unit = {},
 ) {
     var destination by remember { mutableStateOf(DashboardDestination.Home) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
@@ -160,6 +165,7 @@ fun DashboardScreen(
                         DashboardDestination.Messages -> "A private conversation"
                         DashboardDestination.Notes -> "A private journal and incident log"
                         DashboardDestination.Resources -> "Find local support"
+                        DashboardDestination.Updates -> "What's new from the people you trust"
                         else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -170,6 +176,7 @@ fun DashboardScreen(
         bottomBar = {
             DashboardNavigation(
                 selectedTab = destination.tab,
+                unreadUpdates = updatesState.unreadCount,
                 onDestinationSelected = { destination = it },
             )
         },
@@ -276,6 +283,16 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+        } else if (destination == DashboardDestination.Updates) {
+            UpdatesScreen(
+                state = updatesState,
+                onOpenUpdate = { update ->
+                    onOpenUpdate(update)
+                    if (update.conversationId != null) destination = DashboardDestination.Messages
+                },
+                onRetry = onRetryUpdates,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
         } else {
             DashboardPlaceholder(
                 modifier = Modifier.fillMaxSize().padding(padding),
@@ -321,6 +338,7 @@ private fun DashboardPlaceholder(
 @Composable
 private fun DashboardNavigation(
     selectedTab: DashboardTab,
+    unreadUpdates: Int,
     onDestinationSelected: (DashboardDestination) -> Unit,
 ) {
     Row(
@@ -348,7 +366,19 @@ private fun DashboardNavigation(
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FeatureIcon(tab.icon, Modifier.size(24.dp), tint)
+                if (tab == DashboardTab.Updates && unreadUpdates > 0) {
+                    BadgedBox(
+                        badge = {
+                            Badge(Modifier.testTag("updatesBadge")) {
+                                Text(if (unreadUpdates > 9) "9+" else unreadUpdates.toString())
+                            }
+                        },
+                    ) {
+                        FeatureIcon(tab.icon, Modifier.size(24.dp), tint)
+                    }
+                } else {
+                    FeatureIcon(tab.icon, Modifier.size(24.dp), tint)
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(tab.label, color = tint, style = MaterialTheme.typography.labelMedium)
             }

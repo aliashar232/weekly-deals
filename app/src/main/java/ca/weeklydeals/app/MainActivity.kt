@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +22,8 @@ import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.local.entity.ConversationKind
 import ca.weeklydeals.app.data.local.entity.ContactEntity
+import ca.weeklydeals.app.data.notifications.InboxSource
+import ca.weeklydeals.app.data.notifications.NotificationOffer
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
@@ -43,6 +46,8 @@ import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
 import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
+import ca.weeklydeals.app.ui.dashboard.UpdatesUiState
+import ca.weeklydeals.app.ui.updates.UpdatesViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -56,10 +61,15 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
     private var backgroundExit: (() -> Unit)? = null
     private val container by lazy { (application as WeeklyDealsApplication).container }
+    private val notificationOffer by lazy { NotificationOffer(this) }
+
+    // The result needs no handling: a refusal just means no deal notifications (design doc 3.2.9).
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        container.startPushRegistration()
         setContent {
             val authViewModel: AuthViewModel = viewModel { AuthViewModel(container.authManager) }
             WeeklyDealsTheme {
@@ -80,6 +90,12 @@ class MainActivity : ComponentActivity() {
                     getResourceRepository = { container.resourceRepository },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
+                    getInboxSource = { container.inboxSource },
+                    offerNotifications = notificationOffer::shouldOffer,
+                    onNotificationOfferAnswered = { allow ->
+                        notificationOffer.markOffered()
+                        if (allow) notificationPermission.launch(NotificationOffer.PERMISSION)
+                    },
                 )
             }
         }
@@ -119,6 +135,9 @@ fun WeeklyDealsApp(
     getResourceRepository: () -> ResourceRepository? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
+    getInboxSource: () -> InboxSource? = { null },
+    offerNotifications: () -> Boolean = { false },
+    onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
 ) {
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
@@ -138,6 +157,7 @@ fun WeeklyDealsApp(
     val scope = rememberCoroutineScope()
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
+    var showNotificationOffer by remember { mutableStateOf(false) }
 
     fun exitToCover() {
         query = ""
@@ -335,6 +355,11 @@ fun WeeklyDealsApp(
         }
     }
 
+    // Offered once, on the cover, after sign-in; a refusal leaves everything else working.
+    LaunchedEffect(signedIn, screen) {
+        if (signedIn && screen == Screen.Cover && offerNotifications()) showNotificationOffer = true
+    }
+
     DisposableEffect(screen) {
         onPrivacyChanged(screen != Screen.Cover)
         onDispose { }
@@ -346,6 +371,20 @@ fun WeeklyDealsApp(
         onDispose { registerBackgroundExit(null) }
     }
     BackHandler(enabled = screen != Screen.Cover || tab != CoverTab.Home) { exitToCover() }
+
+    if (showNotificationOffer) {
+        val answer = { allow: Boolean ->
+            showNotificationOffer = false
+            onNotificationOfferAnswered(allow)
+        }
+        AlertDialog(
+            onDismissRequest = { answer(false) },
+            title = { Text("Get deal alerts?") },
+            text = { Text("We'll let you know when new deals are found.") },
+            confirmButton = { TextButton(onClick = { answer(true) }) { Text("Allow") } },
+            dismissButton = { TextButton(onClick = { answer(false) }) { Text("Not now") } },
+        )
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -408,6 +447,15 @@ fun WeeklyDealsApp(
                     } else null
                     val resourcesState = resources?.state?.collectAsStateWithLifecycle()?.value
                         ?: ResourcesUiState(isLoading = false, loadError = "Unlock your private store to load services.")
+                    // Created with the dashboard and cleared with it, so the inbox is read only after unlock (#7).
+                    val inbox = remember(signedIn) { if (signedIn) getInboxSource() else null }
+                    val updates = if (inbox != null) {
+                        viewModel<UpdatesViewModel>(viewModelStoreOwner = journalOwner) { UpdatesViewModel(inbox) }
+                    } else null
+                    val updatesState = updates?.state?.collectAsStateWithLifecycle()?.value ?: UpdatesUiState()
+                    LaunchedEffect(updates, chatThreads) {
+                        updates?.setThreadLabels(chatThreads.associate { it.id to it.label })
+                    }
                     DashboardScreen(
                     resourcesState = resourcesState,
                     onRefreshResources = { resources?.refresh() },
@@ -623,6 +671,28 @@ fun WeeklyDealsApp(
                     onRetryNotes = { journal?.retry() },
                     onSaveJournalEntry = { id, draft -> journal?.saveEntry(id, draft) },
                     onDeleteJournalEntry = { id -> journal?.deleteEntry(id) },
+                    updatesState = updatesState,
+                    onRetryUpdates = { updates?.retry() },
+                    onOpenUpdate = { update ->
+                        updates?.markRead(update.id)
+                        val conversationId = update.conversationId
+                        if (conversationId != null) scope.launch {
+                            // The thread may be new since the last refresh.
+                            val threads = chatThreads.takeIf { list -> list.any { it.id == conversationId } }
+                                ?: try {
+                                    refreshPairings()
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    chatThreads
+                                }
+                            threads.firstOrNull { it.id == conversationId }?.let { thread ->
+                                selectedChatThreadId = thread.id
+                                chatConversationId = thread.id
+                                chatRemoteConversationId = thread.id
+                            }
+                        }
+                    },
                 )
                 }
             }

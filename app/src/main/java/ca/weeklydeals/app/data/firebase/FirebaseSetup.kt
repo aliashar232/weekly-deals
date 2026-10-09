@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.storage.FirebaseStorage
 
 class FirebaseClients(
@@ -17,6 +18,8 @@ class FirebaseClients(
     val functions: FirebaseFunctions,
     val firestore: FirebaseFirestore,
     val storage: FirebaseStorage,
+    /** Null against the emulators or without a sender ID: the emulator suite cannot deliver pushes. */
+    val messaging: FirebaseMessaging?,
 )
 
 /**
@@ -67,7 +70,13 @@ object FirebaseSetup {
             firestore.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FIRESTORE_EMULATOR_PORT)
             storage.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, STORAGE_EMULATOR_PORT)
         }
-        return FirebaseClients(auth, functions, firestore, storage)
+        val messaging = if (!BuildConfig.FIREBASE_USE_EMULATOR && options.gcmSenderId != null) {
+            // The app above is the default one, which is the only one FCM supports.
+            FirebaseMessaging.getInstance()
+        } else {
+            null
+        }
+        return FirebaseClients(auth, functions, firestore, storage, messaging)
     }
 
     private fun options(): FirebaseOptions? {
@@ -88,6 +97,7 @@ object FirebaseSetup {
             .setProjectId(projectId)
             .setApiKey(apiKey)
             .setApplicationId(appId)
+            .apply { BuildConfig.FIREBASE_SENDER_ID.takeIf(String::isNotBlank)?.let { setGcmSenderId(it) } }
             .build()
     }
 }

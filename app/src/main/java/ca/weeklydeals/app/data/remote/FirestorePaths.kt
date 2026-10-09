@@ -18,12 +18,20 @@ object FirestorePaths {
     const val DEALS = "deals"
     const val RESOURCES = "resources"
     const val AUDIT_LOG = "auditLog"
+    const val DEVICES = "devices"
+    const val INBOX = "inbox"
 
     fun conversation(id: String): String = "$CONVERSATIONS/$id"
 
     fun messages(id: String): String = "$CONVERSATIONS/$id/$MESSAGES"
 
     fun sharedDoc(id: String): String = "$SHARED_DOCS/$id"
+
+    /** The owner's push tokens; admins cannot read them. */
+    fun devices(uid: String): String = "$USERS/$uid/$DEVICES"
+
+    /** The owner's in-app notifications (#7), written only by Cloud Functions. */
+    fun inbox(uid: String): String = "$USERS/$uid/$INBOX"
 
     /** Keyed by the survivor's uid; deleted when sharing stops (design doc 3.3.3.e). */
     fun liveLocation(uid: String): String = "$LIVE_LOCATIONS/$uid"

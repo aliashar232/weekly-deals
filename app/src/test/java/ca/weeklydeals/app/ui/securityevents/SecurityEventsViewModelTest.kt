@@ -31,6 +31,8 @@ class SecurityEventsViewModelTest {
     private lateinit var repository: NoteRepository
     private lateinit var viewModel: SecurityEventsViewModel
 
+    private var now = 1_000L
+    private val store = androidx.lifecycle.ViewModelStore()
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
@@ -44,12 +46,14 @@ class SecurityEventsViewModelTest {
             .allowMainThreadQueries()
             .build()
 
-        repository = NoteRepository(db.noteDao)
+        repository = NoteRepository(db.noteDao) { now++ }
         viewModel = SecurityEventsViewModel(repository)
+        store.put("events", viewModel)
     }
 
     @After
     fun tearDown() {
+        store.clear()
         Dispatchers.resetMain()
         db.close()
     }
@@ -119,5 +123,49 @@ class SecurityEventsViewModelTest {
         assertEquals(2, securityEvents.size)
         assertEquals("Newer incident", securityEvents[0].title)
         assertEquals("Older incident", securityEvents[1].title)
+    }
+    @Test
+    fun `blank incident is rejected without creating a row`() = runTest {
+        viewModel.addSecurityEvent("Title", "   ")
+        advanceUntilIdle()
+        assertEquals(0, repository.observeAll().first().size)
+        assertEquals("Add some details before saving.", viewModel.state.value.actionError)
+    }
+
+    @Test
+    fun `editing preserves security event type and original timestamp`() = runTest {
+        val event = repository.create(NoteType.SECURITY_EVENT, "Original", "Original details")
+        viewModel.saveEntry(event.id, ca.weeklydeals.app.ui.dashboard.JournalEntryDraft(
+            NoteType.NOTE, "Updated", "Updated details",
+        ))
+        advanceUntilIdle()
+        viewModel.state.first { !it.isSaving }
+        val updated = repository.get(event.id)!!
+        assertEquals(NoteType.SECURITY_EVENT, updated.type)
+        assertEquals(event.createdAt, updated.createdAt)
+        assertEquals("Updated details", updated.body)
+        assertEquals(1, viewModel.state.value.savedRevision)
+    }
+
+    @Test
+    fun `save failure is recoverable and does not signal success`() = runTest {
+        val failedRepository = io.mockk.mockk<NoteRepository>()
+        io.mockk.every { failedRepository.observeAll() } returns kotlinx.coroutines.flow.flowOf(emptyList())
+        io.mockk.coEvery { failedRepository.create(any(), any(), any()) } throws IllegalStateException("unavailable")
+        val failed = SecurityEventsViewModel(failedRepository)
+        store.put("failed", failed)
+        failed.addSecurityEvent("Test", "Keep this draft")
+        advanceUntilIdle()
+        assertFalse(failed.state.value.isSaving)
+        assertEquals(0, failed.state.value.savedRevision)
+        org.junit.Assert.assertNotNull(failed.state.value.actionError)
+        io.mockk.coEvery { failedRepository.create(any(), any(), any()) } returns
+            ca.weeklydeals.app.data.local.entity.NoteEntity(
+                "saved", NoteType.SECURITY_EVENT, "Test", "Keep this draft", 1, 1,
+            )
+        failed.addSecurityEvent("Test", "Keep this draft")
+        advanceUntilIdle()
+        assertEquals(1, failed.state.value.savedRevision)
+        org.junit.Assert.assertNull(failed.state.value.actionError)
     }
 }

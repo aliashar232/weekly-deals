@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,9 @@ data class NotesIncidentsUiState(
     val entries: List<JournalEntryUiModel> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val isSaving: Boolean = false,
+    val actionError: String? = null,
+    val savedRevision: Int = 0,
 )
 
 data class JournalEntryDraft(
@@ -73,7 +77,7 @@ data class JournalEntryDraft(
 )
 
 private enum class EntryFilter(val label: String) {
-    All("All"), Notes("Notes"), Incidents("Incidents"),
+    Notes("Notes"), Incidents("Security Events"),
 }
 
 @Composable
@@ -85,7 +89,7 @@ fun NotesIncidentsScreen(
     onDeleteEntry: (id: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var filter by remember { mutableStateOf(EntryFilter.All) }
+    var filter by remember { mutableStateOf(EntryFilter.Notes) }
     var showNewForm by remember { mutableStateOf(false) }
     var editEntry by remember { mutableStateOf<JournalEntryUiModel?>(null) }
     var pendingDelete by remember { mutableStateOf<JournalEntryUiModel?>(null) }
@@ -93,7 +97,6 @@ fun NotesIncidentsScreen(
         state.entries
             .filter { entry ->
                 when (filter) {
-                    EntryFilter.All -> true
                     EntryFilter.Notes -> entry.type == NoteType.NOTE
                     EntryFilter.Incidents -> entry.type == NoteType.SECURITY_EVENT
                 }
@@ -116,16 +119,18 @@ fun NotesIncidentsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = { showNewForm = true; filter = EntryFilter.Notes },
+                enabled = !state.isLoading && state.errorMessage == null && !state.isSaving,
                 modifier = Modifier.weight(1f).testTag("newJournalNote"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) { Text("Write note") }
             Button(
                 onClick = { showNewForm = true; filter = EntryFilter.Incidents },
+                enabled = !state.isLoading && state.errorMessage == null && !state.isSaving,
                 modifier = Modifier.weight(1f).testTag("newIncidentReport"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF765A28)),
-            ) { Text("Record incident") }
+            ) { Text("Add Incident") }
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,6 +144,9 @@ fun NotesIncidentsScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
+        if (state.actionError != null && !showNewForm && editEntry == null) {
+            Text(state.actionError, color = Color(0xFFB3261E))
+        }
 
         when {
             state.isLoading -> NotesLoading()
@@ -148,7 +156,7 @@ fun NotesIncidentsScreen(
             })
             else -> {
                 Text(
-                    if (visibleEntries.size == 1) "1 entry" else "${visibleEntries.size} entries",
+                    if (visibleEntries.size == 1) "1 entry · Newest first" else "${visibleEntries.size} entries · Newest first",
                     color = DealsMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -166,16 +174,22 @@ fun NotesIncidentsScreen(
         Spacer(Modifier.height(12.dp))
     }
 
+    LaunchedEffect(state.savedRevision) {
+        if (state.savedRevision > 0) {
+            showNewForm = false
+            editEntry = null
+        }
+    }
     val currentEdit = editEntry
     if (showNewForm || currentEdit != null) {
         JournalEntryFormDialog(
             editing = currentEdit,
+            busy = state.isSaving,
+            errorMessage = state.actionError,
             initialType = if (filter == EntryFilter.Incidents) NoteType.SECURITY_EVENT else NoteType.NOTE,
-            onDismiss = { showNewForm = false; editEntry = null },
+            onDismiss = { if (!state.isSaving) { showNewForm = false; editEntry = null } },
             onSave = { draft ->
                 onSaveEntry(currentEdit?.id, draft)
-                showNewForm = false
-                editEntry = null
             },
         )
     }
@@ -205,7 +219,7 @@ private fun PrivateNotesNotice() {
         border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
     ) {
         Text(
-            "Prototype only: entries stay in memory until Quick Exit. They are not synced or shared.",
+            "Entries are saved on this device in your encrypted private store. They are not synced or shared.",
             modifier = Modifier.padding(12.dp),
             color = Color(0xFF755B1B),
             fontSize = 12.sp,
@@ -244,12 +258,10 @@ private fun NotesError(message: String, onRetry: () -> Unit) {
 @Composable
 private fun NotesEmpty(filter: EntryFilter, onAdd: () -> Unit) {
     val title = when (filter) {
-        EntryFilter.All -> "Your journal is empty"
         EntryFilter.Notes -> "No notes yet"
         EntryFilter.Incidents -> "No incidents recorded"
     }
     val supporting = when (filter) {
-        EntryFilter.All -> "Write a private note or record an incident."
         EntryFilter.Notes -> "Add a note for something you want to remember."
         EntryFilter.Incidents -> "Record an incident with the details you want to keep."
     }
@@ -268,7 +280,7 @@ private fun NotesEmpty(filter: EntryFilter, onAdd: () -> Unit) {
             Text(supporting, color = DealsMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = onAdd) {
-                Text(if (filter == EntryFilter.Incidents) "Record incident" else "Write a note")
+                Text(if (filter == EntryFilter.Incidents) "Add Incident" else "Write a note")
             }
         }
     }
@@ -341,6 +353,8 @@ private fun JournalEntryCard(
 @Composable
 private fun JournalEntryFormDialog(
     editing: JournalEntryUiModel?,
+    busy: Boolean,
+    errorMessage: String?,
     initialType: NoteType,
     onDismiss: () -> Unit,
     onSave: (JournalEntryDraft) -> Unit,
@@ -353,7 +367,7 @@ private fun JournalEntryFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editing == null) if (isIncident) "Record an incident" else "Write a note" else "Edit entry") },
+        title = { Text(if (editing == null) if (isIncident) "Add Incident" else "Write a note" else "Edit entry") },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -364,13 +378,15 @@ private fun JournalEntryFormDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = type == NoteType.NOTE,
+                            enabled = !busy,
                             onClick = { type = NoteType.NOTE },
                             label = { Text("Note") },
                         )
                         FilterChip(
                             selected = type == NoteType.SECURITY_EVENT,
+                            enabled = !busy,
                             onClick = { type = NoteType.SECURITY_EVENT },
-                            label = { Text("Incident") },
+                            label = { Text("Security Event") },
                         )
                     }
                 } else {
@@ -378,6 +394,7 @@ private fun JournalEntryFormDialog(
                 }
                 OutlinedTextField(
                     value = title,
+                    enabled = !busy,
                     onValueChange = { title = it },
                     label = { Text("Title (optional)") },
                     singleLine = true,
@@ -385,14 +402,17 @@ private fun JournalEntryFormDialog(
                 )
                 OutlinedTextField(
                     value = body,
+                    enabled = !busy,
                     onValueChange = { body = it },
-                    label = { Text(if (isIncident) "What happened?" else "Note") },
+                    label = { Text(if (isIncident) "Incident details" else "Note") },
+                    supportingText = { if (isIncident) Text("Describe what happened, when, where, and who was involved.") },
                     minLines = 5,
                     modifier = Modifier.fillMaxWidth().testTag("journalBody"),
                 )
                 if (showError && body.isBlank()) {
                     Text("Add some details before saving.", color = Color(0xFFB3261E), fontSize = 12.sp)
                 }
+                if (errorMessage != null) Text(errorMessage, color = Color(0xFFB3261E))
                 Text(
                     "The original created date is kept when you edit this entry.",
                     color = DealsMuted,
@@ -402,6 +422,7 @@ private fun JournalEntryFormDialog(
         },
         confirmButton = {
             Button(
+                enabled = !busy,
                 onClick = {
                     showError = true
                     if (body.isNotBlank()) {
@@ -410,9 +431,9 @@ private fun JournalEntryFormDialog(
                 },
                 modifier = Modifier.testTag("saveJournalEntry"),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
-            ) { Text("Save entry") }
+            ) { Text(if (busy) "Saving..." else "Save entry") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
     )
 }
 

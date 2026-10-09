@@ -108,6 +108,34 @@ class MockupFlowTest {
         ui.onNodeWithText("Whole Milk").assertIsDisplayed()
     }
 
+    @Test fun securityIncidentSurvivesQuickExitAndUnlock() {
+        ui.activityRule.scenario.onActivity { activity ->
+            (activity.application as WeeklyDealsApplication).container.setUpPin("482913")
+        }
+        search("#482913")
+        ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Notes & incidents").performScrollTo().performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("notesLoading").fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithTag("newIncidentReport").performScrollTo().performClick()
+        ui.onNodeWithTag("journalTitle").performTextInput("Demo security event")
+        ui.onNodeWithTag("journalBody").performTextInput("Fictional incident recorded for story 26.")
+        ui.onNodeWithTag("saveJournalEntry").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("journalBody").fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithText("Demo security event").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Quick Exit").performClick()
+        ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
+        ui.activityRule.scenario.onActivity { activity ->
+            check((activity.application as WeeklyDealsApplication).container.database == null)
+        }
+        search("#482913")
+        ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Notes & incidents").performScrollTo().performClick()
+        ui.onNodeWithTag("journalFilterIncidents").performScrollTo().performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Demo security event").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Demo security event").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("journalFilterNotes").performScrollTo().performClick()
+        ui.onNodeWithText("Demo security event").assertDoesNotExist()
+    }
     private fun search(value: String) {
         ui.onNodeWithTag("grocerySearch").performTextReplacement(value)
         ui.onNodeWithTag("submitSearch").performClick()

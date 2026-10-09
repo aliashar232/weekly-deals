@@ -23,7 +23,7 @@ import ca.weeklydeals.app.data.local.entity.ConversationKind
 import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
-import ca.weeklydeals.app.data.local.entity.NoteType
+import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.ui.auth.AuthCompletion
@@ -38,9 +38,10 @@ import ca.weeklydeals.app.ui.dashboard.ChatThreadUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
-import ca.weeklydeals.app.ui.dashboard.JournalEntryDraft
-import ca.weeklydeals.app.ui.dashboard.JournalEntryUiModel
+import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     onLock = container::lock,
                     getMessageRepository = { container.messageRepository },
                     getContactRepository = { container.contactRepository },
+                    getNoteRepository = { container.noteRepository },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
                 )
@@ -109,6 +111,7 @@ fun WeeklyDealsApp(
     onLock: () -> Unit = {},
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
+    getNoteRepository: () -> NoteRepository? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
 ) {
@@ -119,7 +122,6 @@ fun WeeklyDealsApp(
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
     var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
-    var journalEntries by remember { mutableStateOf(emptyList<JournalEntryUiModel>()) }
     var chatConversationId by remember { mutableStateOf<String?>(null) }
     var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
     var chatState by remember { mutableStateOf(ChatUiState()) }
@@ -139,8 +141,6 @@ fun WeeklyDealsApp(
         // This mock UI stores contact entries only in memory until persistence is wired in.
         trustedContacts = emptyList()
         trustedContactsUiState = TrustedContactsUiState()
-        // Keep private journal text only for the active unlocked prototype session.
-        journalEntries = emptyList()
         chatConversationId = null
         chatRemoteConversationId = null
         chatThreads = emptyList()
@@ -378,7 +378,24 @@ fun WeeklyDealsApp(
                     busy = authUi.busy,
                     message = authUi.message,
                 )
-                Screen.Dashboard -> DashboardScreen(
+                Screen.Dashboard -> {
+                    val journalOwner = remember {
+                        object : ViewModelStoreOwner {
+                            override val viewModelStore = ViewModelStore()
+                        }
+                    }
+                    DisposableEffect(journalOwner) {
+                        onDispose { journalOwner.viewModelStore.clear() }
+                    }
+                    val repository = remember { getNoteRepository() }
+                    val journal = if (repository != null) {
+                        viewModel<SecurityEventsViewModel>(viewModelStoreOwner = journalOwner) {
+                            SecurityEventsViewModel(repository)
+                        }
+                    } else null
+                    val journalState = journal?.state?.collectAsStateWithLifecycle()?.value
+                        ?: NotesIncidentsUiState(errorMessage = "Unlock your private store to load entries.")
+                    DashboardScreen(
                     onQuickExit = ::exitToCover,
                     chatState = chatState,
                     onSelectChatThread = { id ->
@@ -586,29 +603,12 @@ fun WeeklyDealsApp(
                             }
                         }
                     },
-                    notesIncidentsState = NotesIncidentsUiState(entries = journalEntries),
-                    onSaveJournalEntry = { id, draft ->
-                        val existing = journalEntries.firstOrNull { it.id == id }
-                        val now = System.currentTimeMillis()
-                        val updated = JournalEntryUiModel(
-                            id = id ?: UUID.randomUUID().toString(),
-                            type = existing?.type ?: draft.type,
-                            title = draft.title,
-                            body = draft.body,
-                            createdAt = existing?.createdAt ?: now,
-                            updatedAt = now,
-                            shared = existing?.shared ?: false,
-                        )
-                        journalEntries = if (existing == null) {
-                            journalEntries + updated
-                        } else {
-                            journalEntries.map { if (it.id == updated.id) updated else it }
-                        }
-                    },
-                    onDeleteJournalEntry = { id ->
-                        journalEntries = journalEntries.filterNot { it.id == id }
-                    },
+                    notesIncidentsState = journalState,
+                    onRetryNotes = { journal?.retry() },
+                    onSaveJournalEntry = { id, draft -> journal?.saveEntry(id, draft) },
+                    onDeleteJournalEntry = { id -> journal?.deleteEntry(id) },
                 )
+                }
             }
         }
     }

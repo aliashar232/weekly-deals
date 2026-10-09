@@ -5,6 +5,7 @@ import ca.weeklydeals.app.data.local.entity.ResourceCategory
 import ca.weeklydeals.app.data.local.entity.ResourceEntity
 import ca.weeklydeals.app.data.local.entity.ResourceSource
 import java.util.UUID
+import ca.weeklydeals.app.data.remote.ResourceDirectory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -12,11 +13,12 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Support resources (design doc 3.3.3.c, backlog #9/#25).
  *
- * DEFAULT rows are shipped with the app and refreshed by an app release; they are read-only
+ * DEFAULT rows are bundled with the app and refreshed from Firestore; they are read-only
  * here. USER rows are the survivor's own and are the only ones that can be edited or removed.
  */
 public class ResourceRepository(
     private val resourceDao: ResourceDao,
+    private val directory: ResourceDirectory? = null,
     @Suppress("unused") private val clock: Clock = System::currentTimeMillis,
 ) {
     private val seedLock = Mutex()
@@ -28,14 +30,25 @@ public class ResourceRepository(
 
     public suspend fun get(id: String): ResourceEntity? = resourceDao.get(id)
 
-    /**
-     * Inserts [DEFAULTS] when no DEFAULT row exists yet and returns how many were inserted,
-     * otherwise returns 0. The ids are fixed, so seeding is idempotent.
-     */
+    /** Fill missing bundled defaults without overwriting locally cached server updates. */
     public suspend fun seedDefaults(): Int = seedLock.withLock {
-        if (resourceDao.defaultCount() != 0) return@withLock 0
-        DEFAULTS.forEach { resourceDao.insert(it) }
-        DEFAULTS.size
+        resourceDao.seedMissingDefaults(DEFAULTS)
+    }
+
+    /**
+     * Bundled services remain available offline; published records take precedence on matching
+     * ids. Failed, empty, or invalid responses leave the saved directory intact.
+     * Personal resources are neither uploaded nor replaced.
+     */
+    public suspend fun refreshDefaults(): Boolean {
+        val remote = directory ?: error("Resource refresh is unavailable")
+        val published = remote.fetchDefaults()
+        if (published.isEmpty()) return false
+        require(published.all { it.id.isNotBlank() && it.name.isNotBlank() && it.source == ResourceSource.DEFAULT })
+        require(published.map { it.id }.distinct().size == published.size)
+        val refreshed = (DEFAULTS.associateBy { it.id } + published.associateBy { it.id }).values.toList()
+        seedLock.withLock { resourceDao.replaceDefaults(refreshed) }
+        return true
     }
 
     /** Adds one of the survivor's own resources. */
@@ -85,10 +98,10 @@ public class ResourceRepository(
 
     public companion object {
         /**
-         * The six Alberta resources shipped with the app. Edmonton 211 is a community
+         * Bundled support services, including an Edmonton emergency shelter. Edmonton 211 is a community
          * information line rather than counselling, and is filed as HOTLINE because it is
          * answered as a phone line. Victim Services varies by police service, so it carries no
-         * number or website.
+         * single phone number.
          */
         public val DEFAULTS: List<ResourceEntity> = listOf(
             ResourceEntity(
@@ -96,6 +109,7 @@ public class ResourceRepository(
                 name = "Family Violence Info Line",
                 category = ResourceCategory.HOTLINE,
                 phone = "310-1818",
+                website = "https://www.alberta.ca/family-violence",
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
@@ -112,6 +126,7 @@ public class ResourceRepository(
                 name = "Assaulted Women's Helpline",
                 category = ResourceCategory.HOTLINE,
                 phone = "1-866-863-0511",
+                website = "https://www.awhl.org/our-services",
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
@@ -120,6 +135,7 @@ public class ResourceRepository(
                 name = "Edmonton 211",
                 category = ResourceCategory.HOTLINE,
                 phone = "211",
+                website = "https://ab.211.ca/",
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
@@ -128,6 +144,7 @@ public class ResourceRepository(
                 name = "Distress Line",
                 category = ResourceCategory.CRISIS,
                 phone = "780-482-4357",
+                website = "https://edmonton.cmha.ca/find-help/",
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
@@ -136,8 +153,17 @@ public class ResourceRepository(
                 name = "Victim Services",
                 category = ResourceCategory.LEGAL,
                 phone = null,
-                website = null,
+                website = "https://www.alberta.ca/victim-serving-organizations",
                 open24h = false,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-winhouse",
+                name = "WIN House",
+                category = ResourceCategory.SHELTER,
+                phone = "780-479-0058",
+                website = "https://www.winhouse.org/our-programs",
+                open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
         )

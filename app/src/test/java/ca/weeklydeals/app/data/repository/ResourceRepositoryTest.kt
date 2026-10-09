@@ -48,13 +48,13 @@ class ResourceRepositoryTest {
     }
 
     @Test
-    fun `seedDefaults inserts six rows once and is idempotent`() = runTest {
-        assertEquals(6, repository.seedDefaults())
-        assertEquals(6, db.resourceDao.defaultCount())
+    fun `seedDefaults inserts bundled rows once and is idempotent`() = runTest {
+        assertEquals(ResourceRepository.DEFAULTS.size, repository.seedDefaults())
+        assertEquals(ResourceRepository.DEFAULTS.size, db.resourceDao.defaultCount())
 
         assertEquals(0, repository.seedDefaults())
-        assertEquals(6, db.resourceDao.defaultCount())
-        assertEquals(6, repository.observeAll().first().size)
+        assertEquals(ResourceRepository.DEFAULTS.size, db.resourceDao.defaultCount())
+        assertEquals(ResourceRepository.DEFAULTS.size, repository.observeAll().first().size)
     }
 
     @Test
@@ -84,7 +84,7 @@ class ResourceRepositoryTest {
         assertEquals("+17805550123", stored.phone)
         assertEquals(ResourceCategory.LEGAL, stored.category)
         assertTrue(repository.observeAll().first().any { it.id == added.id && it.source == ResourceSource.USER })
-        assertEquals(6, db.resourceDao.defaultCount())
+        assertEquals(ResourceRepository.DEFAULTS.size, db.resourceDao.defaultCount())
     }
 
     @Test
@@ -111,7 +111,7 @@ class ResourceRepositoryTest {
         assertIllegalArgument { repository.remove(original.id) }
 
         assertEquals(original, repository.get(original.id))
-        assertEquals(6, db.resourceDao.defaultCount())
+        assertEquals(ResourceRepository.DEFAULTS.size, db.resourceDao.defaultCount())
     }
 
     @Test
@@ -137,7 +137,7 @@ class ResourceRepositoryTest {
         assertEquals("My new lawyer", stored!!.name)
         assertEquals("+17805550199", stored.phone)
         assertEquals(ResourceSource.USER, stored.source)
-        assertEquals(6, db.resourceDao.defaultCount())
+        assertEquals(ResourceRepository.DEFAULTS.size, db.resourceDao.defaultCount())
     }
 
     @Test
@@ -147,5 +147,75 @@ class ResourceRepositoryTest {
         repository.remove(added.id)
 
         assertEquals(null, repository.get(added.id))
+    }
+
+    @Test
+    fun seedAddsMissingShelterWithoutOverwritingCachedDefaults() = runTest {
+        ResourceRepository.DEFAULTS.filter { it.category != ResourceCategory.SHELTER }.forEach { db.resourceDao.insert(it) }
+        val cached = ResourceRepository.DEFAULTS.first().copy(name = "Updated directory name")
+        db.resourceDao.update(cached)
+        assertEquals(1, repository.seedDefaults())
+        assertEquals(cached, repository.get(cached.id))
+        assertTrue(repository.observeByCategory(ResourceCategory.SHELTER).first().isNotEmpty())
+    }
+
+    @Test
+    fun refreshUpdatesDefaultsAndPreservesPersonalResources() = runTest {
+        repository.seedDefaults()
+        val personal = repository.add("Personal service", ResourceCategory.LEGAL)
+        val published = ResourceRepository.DEFAULTS.first().copy(name = "Published service", phone = "555-0100")
+        val stale = published.copy(id = "old-cloud-entry", name = "Old directory service")
+        db.resourceDao.insert(stale)
+        val refreshed = ResourceRepository(db.resourceDao, directory = ca.weeklydeals.app.data.remote.ResourceDirectory { listOf(published) })
+        assertTrue(refreshed.refreshDefaults())
+        assertEquals(published, refreshed.get(published.id))
+        assertEquals(personal, refreshed.get(personal.id))
+        assertEquals(null, refreshed.get(stale.id))
+        assertTrue(refreshed.observeByCategory(ResourceCategory.SHELTER).first().isNotEmpty())
+    }
+
+    @Test
+    fun failedOrEmptyRefreshKeepsSavedDirectory() = runTest {
+        repository.seedDefaults()
+        val before = repository.observeAll().first()
+        val failed = ResourceRepository(db.resourceDao, directory = ca.weeklydeals.app.data.remote.ResourceDirectory { error("Offline") })
+        try { failed.refreshDefaults(); fail("Expected refresh failure") } catch (_: IllegalStateException) { }
+        assertEquals(before, repository.observeAll().first())
+        val empty = ResourceRepository(db.resourceDao, directory = ca.weeklydeals.app.data.remote.ResourceDirectory { emptyList() })
+        assertEquals(false, empty.refreshDefaults())
+        assertEquals(before, repository.observeAll().first())
+    }
+
+    @Test
+    fun refreshCannotOverwritePersonalResourceAndRollsBack() = runTest {
+        repository.seedDefaults()
+        val personal = repository.add("Personal service", ResourceCategory.LEGAL)
+        val before = repository.observeAll().first()
+        val refreshed = ResourceRepository(db.resourceDao, directory = ca.weeklydeals.app.data.remote.ResourceDirectory {
+            listOf(personal.copy(name = "Server entry", source = ResourceSource.DEFAULT))
+        })
+        assertIllegalArgument { refreshed.refreshDefaults() }
+        assertEquals(before, repository.observeAll().first())
+        assertEquals(personal, repository.get(personal.id))
+    }
+
+    @Test
+    fun duplicateRemoteIdsAreRejectedWithoutChangingCache() = runTest {
+        repository.seedDefaults()
+        val before = repository.observeAll().first()
+        val row = ResourceRepository.DEFAULTS.first()
+        val refreshed = ResourceRepository(db.resourceDao, directory = ca.weeklydeals.app.data.remote.ResourceDirectory { listOf(row, row) })
+        assertIllegalArgument { refreshed.refreshDefaults() }
+        assertEquals(before, repository.observeAll().first())
+    }
+
+
+    @Test
+    fun legacyBundledRowsGainVerifiedWebsites() = runTest {
+        val bundled = ResourceRepository.DEFAULTS.first { it.id == "default-fvil" }
+        db.resourceDao.insert(bundled.copy(website = null))
+        repository.seedDefaults()
+        assertEquals(bundled.website, repository.get(bundled.id)!!.website)
+        assertEquals(bundled.phone, repository.get(bundled.id)!!.phone)
     }
 }

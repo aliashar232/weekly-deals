@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.resources.ResourcesScreen
+import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import ca.weeklydeals.app.ui.components.QuickExitButton
 
@@ -115,6 +117,9 @@ fun DashboardScreen(
     chatState: ChatUiState = ChatUiState(),
     onSendChatMessage: (String) -> Unit = {},
     onSelectChatThread: (String) -> Unit = {},
+    resourcesState: ResourcesUiState = ResourcesUiState(isLoading = false),
+    onRefreshResources: () -> Unit = {},
+    onRetryResources: () -> Unit = {},
     notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
     onRetryNotes: () -> Unit = {},
     onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
@@ -154,6 +159,7 @@ fun DashboardScreen(
                         DashboardDestination.TrustedContacts -> "People you choose to trust"
                         DashboardDestination.Messages -> "A private conversation"
                         DashboardDestination.Notes -> "A private journal and incident log"
+                        DashboardDestination.Resources -> "Find local support"
                         else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -241,6 +247,17 @@ fun DashboardScreen(
                     onRetry = onRetryNotes,
                     onSaveEntry = onSaveJournalEntry,
                     onDeleteEntry = onDeleteJournalEntry,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.Resources) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("resourcesBackHome")) { Text("← Your space") }
+                ResourcesScreen(
+                    state = resourcesState,
+                    onRefresh = onRefreshResources,
+                    onRetry = onRetryResources,
                     modifier = Modifier.weight(1f),
                 )
             }

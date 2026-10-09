@@ -13,6 +13,7 @@ import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.FirebaseResourceDataSource
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.repository.ContactRepository
@@ -139,7 +140,7 @@ class AppContainer(private val context: Context) {
      * Opens the encrypted database with the [key] returned by the passcode gate and builds every
      * repository on it. The container takes ownership of [key] and zero-fills it in [lock].
      * The default Alberta resources are seeded in the background; `seedDefaults` only inserts
-     * when no default rows exist, so repeating it on every unlock is harmless.
+     * missing defaults, so repeating it on every unlock preserves cached updates.
      */
     fun unlock(key: ByteArray) {
         lock()
@@ -155,7 +156,7 @@ class AppContainer(private val context: Context) {
             keysetDao = db.documentKeysetDao,
             docsDir = File(context.filesDir, DOCS_DIR),
         )
-        val seeded = ResourceRepository(db.resourceDao)
+        val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })
         resources = seeded
         seeding = appScope.launch {
             try {

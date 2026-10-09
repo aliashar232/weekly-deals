@@ -49,7 +49,7 @@ class AuthViewModelTest {
         runCurrent()
 
         assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.SURVIVOR)), repository.calls)
-        assertEquals(AuthUiState(completed = AuthCompletion.AccountCreated), viewModel.state.value)
+        assertEquals(AuthFormState(completed = AuthCompletion.AccountCreated), viewModel.state.value)
     }
 
     @Test
@@ -60,7 +60,7 @@ class AuthViewModelTest {
         runCurrent()
 
         assertEquals(
-            AuthUiState(message = FormMessage("An account with this email already exists.")),
+            AuthFormState(message = FormMessage("An account with this email already exists.")),
             viewModel.state.value,
         )
     }

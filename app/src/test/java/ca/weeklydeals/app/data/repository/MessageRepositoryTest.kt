@@ -1,0 +1,92 @@
+package ca.weeklydeals.app.data.repository
+
+import androidx.room.Room
+import ca.weeklydeals.app.data.local.DealsDatabase
+import ca.weeklydeals.app.data.local.entity.ConversationKind
+import ca.weeklydeals.app.data.local.entity.DeliveryStatus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class MessageRepositoryTest {
+    private lateinit var db: DealsDatabase
+    private lateinit var repository: MessageRepository
+    private var now = 1_000L
+
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), DealsDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = MessageRepository(db.conversationDao, db.messageDao) { now }
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun `send trims text and saves it as pending in the local database`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+
+        val message = repository.send(conversation.id, "  Please check in  ")!!
+
+        assertEquals("Please check in", message.body)
+        assertEquals(1_000L, message.sentAt)
+        assertEquals(DeliveryStatus.PENDING, message.status)
+        assertEquals(listOf(message), repository.observeMessages(conversation.id).first())
+    }
+
+    @Test
+    fun `blank messages are rejected and archived conversations stay read only`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+
+        var blankRejected = false
+        try {
+            repository.send(conversation.id, "  ")
+        } catch (_: IllegalArgumentException) {
+            blankRejected = true
+        }
+        assertTrue(blankRejected)
+        repository.archive(conversation.id)
+
+        assertNull(repository.send(conversation.id, "This should not be saved"))
+        assertTrue(repository.observeMessages(conversation.id).first().isEmpty())
+    }
+
+    @Test
+    fun `remote listener replay upserts by stable message id`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+
+        assertTrue(repository.receiveRemote(conversation.id, "firestore-1", "Hello", 2_000, false))
+        assertTrue(repository.receiveRemote(conversation.id, "firestore-1", "Hello", 2_000, false))
+
+        val messages = repository.observeMessages(conversation.id).first()
+        assertEquals(1, messages.size)
+        assertEquals("firestore-1", messages.single().id)
+        assertEquals(DeliveryStatus.SENT, messages.single().status)
+        assertFalse(messages.single().outgoing)
+    }
+
+    @Test
+    fun `remote messages are ignored for archived conversations`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+        repository.archive(conversation.id)
+
+        assertFalse(repository.receiveRemote(conversation.id, "firestore-2", "Later", now, false))
+        assertTrue(repository.observeMessages(conversation.id).first().isEmpty())
+    }
+}

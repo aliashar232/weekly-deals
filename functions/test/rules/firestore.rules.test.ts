@@ -6,6 +6,7 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
+import { serverTimestamp } from "firebase/firestore";
 import { PROJECT_ID } from "../support/emulator";
 
 let testEnv: RulesTestEnvironment;
@@ -37,7 +38,7 @@ beforeEach(async () => {
     await db.doc("auditLog/entry-1").set({ action: "setAdminRole", actorUid: ADMIN, targetUid: BOB, at: new Date(0) });
     await db.doc("sharedDocs/doc-1").set({ ownerUid: ALICE, allowedUids: [BOB], category: "ID", createdAt: new Date(0) });
     await db.doc("conversations/conv-1").set({ members: [ALICE, BOB], kind: "TRUSTED", archived: false });
-    await db.doc("conversations/conv-1/messages/msg-1").set({ senderUid: ALICE, body: "Y2lwaGVydGV4dA==", sentAt: new Date(0) });
+    await db.doc("conversations/conv-1/messages/msg-1").set({ senderUid: ALICE, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: new Date(0) });
     await db.doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 53.5, lng: -113.5, at: new Date(0) });
     await db.doc("alerts/alert-1").set({ survivorUid: ALICE, recipientUids: [BOB], at: new Date(0) });
   });
@@ -183,16 +184,16 @@ describe("conversations", () => {
 
   it("lets a member send a message as themselves", async () => {
     await assertSucceeds(
-      asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({ senderUid: BOB, body: "Yw==", sentAt: new Date() }),
+      asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({ senderUid: BOB, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: serverTimestamp() }),
     );
   });
 
   it("stops a member sending as someone else and a non-member sending at all", async () => {
     await assertFails(
-      asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({ senderUid: ALICE, body: "Yw==", sentAt: new Date() }),
+      asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({ senderUid: ALICE, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: serverTimestamp() }),
     );
     await assertFails(
-      asSurvivor(CAROL).doc("conversations/conv-1/messages/msg-2").set({ senderUid: CAROL, body: "Yw==", sentAt: new Date() }),
+      asSurvivor(CAROL).doc("conversations/conv-1/messages/msg-2").set({ senderUid: CAROL, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: serverTimestamp() }),
     );
   });
 

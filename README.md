@@ -54,6 +54,8 @@ The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), 
 
 Android unit tests: `./gradlew.bat :app:testDebugUnitTest`.
 
+Loading, error, empty, and success variants have named Android Studio previews. The running prototype demonstrates a short account submission delay, a retryable connection error using the fictional address `offline@example.com`, and success that waits for **Continue to Weekly Deals**. See [UI state handoff](docs/UI_STATE_HANDOFF.md) for review steps and integration contracts.
+
 ## Prototype scope
 
 Accounts use Firebase Authentication and the role functions in `functions/`. Local data is encrypted at rest with SQLCipher, but nothing is synced to the cloud yet: Firestore collections, Security Rules and their emulator tests exist (`firebase/firestore.rules`, `firebase/storage.rules`), and alert delivery, pairing and support need Cloud Functions that are not written. Saved-item choices are held only for the current session. The cover navigation is Home, Deals, Saved, and Settings; cart and add-to-cart controls are omitted for now. Settings provides account access and app information. The dashboard tiles are mockup demonstrations; the app does not send SOS alerts, share location, contact anyone, or provide operational emergency support. This prototype makes no safety guarantee and should use fictional information during review.

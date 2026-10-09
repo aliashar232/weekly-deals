@@ -14,7 +14,7 @@ export const TEST_PASSWORD = "fake-password-123";
 
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
 const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
-const FUNCTIONS_PORT = 5001;
+const FUNCTIONS_PORT = Number(process.env.FUNCTIONS_PORT ?? 15001);
 
 /** Admin SDK Firestore, for checking and seeding data behind the functions. */
 export function adminDb() {

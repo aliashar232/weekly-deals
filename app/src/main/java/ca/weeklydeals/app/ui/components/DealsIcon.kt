@@ -15,7 +15,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class DealsSymbol { Search, Arrow, Home, Deals, Heart, Settings, All, Produce, Dairy, Bakery }
+enum class DealsSymbol { Search, Arrow, Exit, Home, Deals, Heart, Settings, All, Produce, Dairy, Bakery }
 
 /** Small, code-native icons keep the prototype independent of an external icon pack. */
 @Composable
@@ -31,6 +31,11 @@ fun DealsIcon(symbol: DealsSymbol, tint: Color, modifier: Modifier = Modifier) {
                     line(15f, 15f, 21f, 21f)
                 }
                 DealsSymbol.Arrow -> { line(5f, 12f, 19f, 12f); line(13f, 6f, 19f, 12f); line(13f, 18f, 19f, 12f) }
+                DealsSymbol.Exit -> {
+                    drawRoundRect(tint, Offset(12f, 3f), Size(9f, 18f), CornerRadius(2f), style = outline)
+                    line(12f, 3f, 12f, 8f); line(12f, 16f, 12f, 21f)
+                    line(3f, 12f, 16f, 12f); line(11f, 7f, 16f, 12f); line(11f, 17f, 16f, 12f)
+                }
                 DealsSymbol.Home -> {
                     val path = Path().apply {
                         moveTo(3f, 10f); lineTo(12f, 3f); lineTo(21f, 10f)

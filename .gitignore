@@ -20,6 +20,7 @@ Thumbs.db
 # Firebase emulators and service-account credentials (never commit keys)
 *-debug.log
 .firebase/
+functions/.emulator-data/
 *service-account*.json
 *serviceAccount*.json
 *-adminsdk-*.json

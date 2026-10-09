@@ -12,6 +12,9 @@ import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
+import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
+import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageRepository
@@ -36,11 +39,29 @@ import kotlinx.coroutines.launch
  */
 class AppContainer(private val context: Context) {
 
+    private val firebaseClients by lazy { FirebaseSetup.connect(context) }
+
     private val authRepository: AuthRepository by lazy {
-        FirebaseSetup.connect(context)
+        firebaseClients
             ?.let { FirebaseAuthRepository(it.auth, it.functions) }
             ?: UnavailableAuthRepository
     }
+
+    private val conversationCipher by lazy {
+        firebaseClients?.let { clients ->
+            AndroidConversationMessageCipher(context) { clients.auth.currentUser?.uid.orEmpty() }
+        }
+    }
+
+    val firebasePairingDataSource: FirebasePairingDataSource?
+        get() = firebaseClients?.let { clients ->
+            conversationCipher?.let { cipher -> FirebasePairingDataSource(clients.functions, cipher) }
+        }
+
+    val firebaseMessageDataSource: FirebaseMessageDataSource?
+        get() = firebaseClients?.let { clients ->
+            conversationCipher?.let { cipher -> FirebaseMessageDataSource(clients.firestore, clients.auth, cipher) }
+        }
 
     val authManager: AuthManager by lazy { AuthManager(authRepository) }
 

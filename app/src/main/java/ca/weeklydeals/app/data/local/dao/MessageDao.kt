@@ -15,6 +15,9 @@ abstract class MessageDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     protected abstract suspend fun insertInternal(message: MessageEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun upsertInternal(message: MessageEntity)
+
     @Query("SELECT archived FROM conversations WHERE id = :conversationId")
     protected abstract suspend fun archivedFlag(conversationId: String): Boolean?
 
@@ -27,6 +30,14 @@ abstract class MessageDao {
     open suspend fun insertIfOpen(message: MessageEntity): Long {
         if (archivedFlag(message.conversationId) == true) return 0L
         return insertInternal(message)
+    }
+
+    /** Updates the local copy from an append-only remote message unless the thread is archived. */
+    @Transaction
+    open suspend fun upsertRemoteIfOpen(message: MessageEntity): Boolean {
+        if (archivedFlag(message.conversationId) == true) return false
+        upsertInternal(message)
+        return true
     }
 
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY sentAt ASC")

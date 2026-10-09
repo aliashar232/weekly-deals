@@ -1,7 +1,6 @@
 package ca.weeklydeals.app.ui.dashboard
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,14 +16,18 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,39 +44,87 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
+import ca.weeklydeals.app.ui.components.QuickExitButton
 
 private enum class DashboardIcon {
     Contacts, Location, Messages, Assistant, Documents, Notes, Resources, Support,
-    Home, Updates, Settings, Exit,
+    Home, Updates, Settings,
 }
 
-private data class DashboardFeature(val label: String, val icon: DashboardIcon)
+private enum class DashboardTab(val label: String, val icon: DashboardIcon) {
+    Home("Home", DashboardIcon.Home),
+    Updates("Updates", DashboardIcon.Updates),
+    Settings("Settings", DashboardIcon.Settings),
+}
+
+private enum class DashboardDestination(
+    val title: String,
+    val tab: DashboardTab = DashboardTab.Home,
+) {
+    Home("Your space"),
+    TrustedContacts("Trusted contacts"),
+    ShareLocation("Share location"),
+    Messages("Messages"),
+    Assistant("AI assistant"),
+    Documents("Documents"),
+    Notes("Notes & incidents"),
+    Resources("Resources"),
+    Support("Support"),
+    Updates("Updates", DashboardTab.Updates),
+    Settings("Settings", DashboardTab.Settings),
+}
+
+private data class DashboardFeature(
+    val label: String,
+    val icon: DashboardIcon,
+    val destination: DashboardDestination,
+)
 
 private val dashboardFeatures = listOf(
-    DashboardFeature("Trusted contacts", DashboardIcon.Contacts),
-    DashboardFeature("Share location", DashboardIcon.Location),
-    DashboardFeature("Messages", DashboardIcon.Messages),
-    DashboardFeature("AI assistant", DashboardIcon.Assistant),
-    DashboardFeature("Documents", DashboardIcon.Documents),
-    DashboardFeature("Notes & incidents", DashboardIcon.Notes),
-    DashboardFeature("Resources", DashboardIcon.Resources),
-    DashboardFeature("Support", DashboardIcon.Support),
+    DashboardFeature("Trusted contacts", DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
+    DashboardFeature("Share location", DashboardIcon.Location, DashboardDestination.ShareLocation),
+    DashboardFeature("Messages", DashboardIcon.Messages, DashboardDestination.Messages),
+    DashboardFeature("AI assistant", DashboardIcon.Assistant, DashboardDestination.Assistant),
+    DashboardFeature("Documents", DashboardIcon.Documents, DashboardDestination.Documents),
+    DashboardFeature("Notes & incidents", DashboardIcon.Notes, DashboardDestination.Notes),
+    DashboardFeature("Resources", DashboardIcon.Resources, DashboardDestination.Resources),
+    DashboardFeature("Support", DashboardIcon.Support, DashboardDestination.Support),
 )
 
 @Composable
 fun DashboardScreen(
     onQuickExit: () -> Unit,
-    onFeatureSelected: (String) -> Unit,
+    trustedContactsState: TrustedContactsUiState = TrustedContactsUiState(),
+    pairingAvailable: Boolean = false,
+    onRetryTrustedContacts: () -> Unit = {},
+    onSaveTrustedContact: (id: String?, draft: TrustedContactDraft) -> Unit = { _, _ -> },
+    onRemoveTrustedContact: (id: String) -> Unit = {},
+    onSetSosRecipient: (id: String, selected: Boolean) -> Unit = { _, _ -> },
+    onInviteTrustedContact: (id: String) -> Unit = {},
+    onAcceptTrustedContactInvite: (String) -> Unit = {},
+    onRefreshTrustedContactPairings: () -> Unit = {},
+    chatState: ChatUiState = ChatUiState(),
+    onSendChatMessage: (String) -> Unit = {},
+    onSelectChatThread: (String) -> Unit = {},
+    notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
+    onRetryNotes: () -> Unit = {},
+    onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
+    onDeleteJournalEntry: (id: String) -> Unit = {},
 ) {
+    var destination by remember { mutableStateOf(DashboardDestination.Home) }
+    BackHandler(enabled = destination != DashboardDestination.Home) {
+        destination = DashboardDestination.Home
+    }
+
     Scaffold(
         containerColor = Color.White,
         topBar = {
@@ -89,104 +140,200 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Your space",
+                        text = destination.title,
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = DealsGreen,
                     )
-                    OutlinedButton(
-                        onClick = onQuickExit,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, DealsGreen),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        FeatureIcon(DashboardIcon.Exit, Modifier.size(20.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Quick Exit", fontSize = 12.sp, color = DealsGreen)
-                    }
+                    QuickExitButton(onClick = onQuickExit)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "What would you like to do?",
+                    text = when (destination) {
+                        DashboardDestination.Home -> "What would you like to do?"
+                        DashboardDestination.TrustedContacts -> "People you choose to trust"
+                        DashboardDestination.Messages -> "A private conversation"
+                        DashboardDestination.Notes -> "A private journal and incident log"
+                        else -> "Prototype preview"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
                 )
             }
         },
         bottomBar = {
-            DashboardNavigation(onFeatureSelected)
+            DashboardNavigation(
+                selectedTab = destination.tab,
+                onDestinationSelected = { destination = it },
+            )
         },
     ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            // Short screens scroll; on taller screens the rows use the available space.
-            val tileHeight = ((maxHeight - 24.dp) / 4)
-                .coerceAtLeast(112.dp)
-                .coerceAtMost(160.dp)
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-            ) {
-                items(dashboardFeatures.chunked(2)) { features ->
-                    Row(Modifier.fillMaxWidth()) {
-                        features.forEach { feature ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = tileHeight)
-                                    .clickable(role = Role.Button) {
-                                        onFeatureSelected(feature.label)
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                FeatureIcon(feature.icon, Modifier.size(44.dp))
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    text = feature.label,
-                                    color = DealsText,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = TextAlign.Center,
-                                )
+        if (destination == DashboardDestination.Home) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // Short screens scroll; on taller screens the rows use the available space.
+                val tileHeight = ((maxHeight - 24.dp) / 4)
+                    .coerceAtLeast(112.dp)
+                    .coerceAtMost(160.dp)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                ) {
+                    items(dashboardFeatures.chunked(2)) { features ->
+                        Row(Modifier.fillMaxWidth()) {
+                            features.forEach { feature ->
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = tileHeight)
+                                        .clickable(role = Role.Button) {
+                                            destination = feature.destination
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    FeatureIcon(feature.icon, Modifier.size(44.dp))
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(
+                                        text = feature.label,
+                                        color = DealsText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        } else if (destination == DashboardDestination.TrustedContacts) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("trustedContactsBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                TrustedContactsScreen(
+                    state = trustedContactsState,
+                    pairingAvailable = pairingAvailable,
+                    onRetry = onRetryTrustedContacts,
+                    onSaveContact = onSaveTrustedContact,
+                    onRemoveContact = onRemoveTrustedContact,
+                    onSetSosRecipient = onSetSosRecipient,
+                    onInviteContact = onInviteTrustedContact,
+                    onAcceptInvite = onAcceptTrustedContactInvite,
+                    onRefreshPairings = onRefreshTrustedContactPairings,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.Notes) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("notesBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                NotesIncidentsScreen(
+                    state = notesIncidentsState,
+                    onRetry = onRetryNotes,
+                    onSaveEntry = onSaveJournalEntry,
+                    onDeleteEntry = onDeleteJournalEntry,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.Messages) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("chatBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                ChatScreen(
+                    state = chatState,
+                    onSendMessage = onSendChatMessage,
+                    onSelectThread = onSelectChatThread,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            DashboardPlaceholder(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                onBackToHome = { destination = DashboardDestination.Home },
+            )
         }
     }
 }
 
 @Composable
-private fun DashboardNavigation(onFeatureSelected: (String) -> Unit) {
+private fun DashboardPlaceholder(
+    modifier: Modifier = Modifier,
+    onBackToHome: () -> Unit,
+) {
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            "Feature preview",
+            style = MaterialTheme.typography.titleLarge,
+            color = DealsGreen,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "This screen is part of the prototype. Its data and actions are not connected yet.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = DealsMuted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onBackToHome,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("dashboardBackHome"),
+        ) {
+            Text("Back to Your space")
+        }
+    }
+}
+
+@Composable
+private fun DashboardNavigation(
+    selectedTab: DashboardTab,
+    onDestinationSelected: (DashboardDestination) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 6.dp),
     ) {
-        listOf(
-            DashboardFeature("Home", DashboardIcon.Home),
-            DashboardFeature("Updates", DashboardIcon.Updates),
-            DashboardFeature("Settings", DashboardIcon.Settings),
-        ).forEach { feature ->
-            val isSelected = feature.icon == DashboardIcon.Home
+        DashboardTab.entries.forEach { tab ->
+            val destination = when (tab) {
+                DashboardTab.Home -> DashboardDestination.Home
+                DashboardTab.Updates -> DashboardDestination.Updates
+                DashboardTab.Settings -> DashboardDestination.Settings
+            }
+            val isSelected = tab == selectedTab
             val tint = if (isSelected) DealsGreen else DealsMuted
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .semantics { selected = isSelected }
+                    .testTag("dashboardTab${tab.name}")
                     .clickable(role = Role.Tab) {
-                        if (!isSelected) onFeatureSelected(feature.label)
+                        onDestinationSelected(destination)
                     }
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FeatureIcon(feature.icon, Modifier.size(24.dp), tint)
+                FeatureIcon(tab.icon, Modifier.size(24.dp), tint)
                 Spacer(Modifier.height(4.dp))
-                Text(feature.label, color = tint, style = MaterialTheme.typography.labelMedium)
+                Text(tab.label, color = tint, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -349,16 +496,6 @@ private fun DrawScope.drawDashboardIcon(icon: DashboardIcon, color: Color) {
             }
             circle(25f, 24f, 7f)
         }
-        DashboardIcon.Exit -> {
-            path {
-                moveTo(22f, 5f); lineTo(39f, 5f); lineTo(39f, 43f)
-                lineTo(22f, 43f); lineTo(22f, 35f)
-            }
-            line(22f, 5f, 22f, 13f)
-            line(5f, 24f, 29f, 24f)
-            line(23f, 18f, 29f, 24f)
-            line(23f, 30f, 29f, 24f)
-        }
     }
 }
 
@@ -366,7 +503,7 @@ private fun DrawScope.drawDashboardIcon(icon: DashboardIcon, color: Color) {
 @Composable
 private fun DashboardPreview() {
     WeeklyDealsTheme {
-        DashboardScreen(onQuickExit = {}, onFeatureSelected = {})
+        DashboardScreen(onQuickExit = {})
     }
 }
 
@@ -374,6 +511,6 @@ private fun DashboardPreview() {
 @Composable
 private fun ShortDashboardPreview() {
     WeeklyDealsTheme {
-        DashboardScreen(onQuickExit = {}, onFeatureSelected = {})
+        DashboardScreen(onQuickExit = {})
     }
 }

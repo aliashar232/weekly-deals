@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,18 +22,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.ui.components.DealsIcon
 import ca.weeklydeals.app.ui.components.DealsSymbol
 import ca.weeklydeals.app.ui.theme.*
+import kotlin.math.roundToInt
 
 enum class CoverTab(val label: String, val symbol: DealsSymbol) {
     Home("Home", DealsSymbol.Home), Deals("Deals", DealsSymbol.Deals),
@@ -64,10 +70,14 @@ fun CoverScreen(
     onOpenAccount: () -> Unit,
     signedIn: Boolean = false,
     onSignOut: () -> Unit = {},
+    uiState: CoverUiState = CoverUiState(),
+    onRetry: () -> Unit = {},
+    onClearSearch: () -> Unit = {},
+    products: List<GroceryProduct> = demoProducts,
 ) {
     var category by remember { mutableStateOf("All") }
     val keyboard = LocalSoftwareKeyboardController.current
-    val filtered = demoProducts.filter { product ->
+    val filtered = products.filter { product ->
         val inTab = when (tab) {
             CoverTab.Saved -> product.id in savedIds
             else -> true
@@ -110,13 +120,15 @@ fun CoverScreen(
             ) {
                 Text("Weekly Deals", color = DealsText, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
-                OutlinedButton(
-                    onClick = { if (signedIn) onTabChange(CoverTab.Settings) else onOpenAccount() },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    shape = RoundedCornerShape(6.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DealsGreen.copy(alpha = .5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DealsGreen),
-                ) { Text(if (signedIn) "Account" else "Login / Sign up", fontSize = 11.sp) }
+                if (tab != CoverTab.Settings) {
+                    OutlinedButton(
+                        onClick = { if (signedIn) onTabChange(CoverTab.Settings) else onOpenAccount() },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, DealsGreen.copy(alpha = .5f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DealsGreen),
+                    ) { Text(if (signedIn) "Account" else "Login / Sign up", fontSize = 12.sp) }
+                }
             }
             if (tab == CoverTab.Settings) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -177,25 +189,82 @@ fun CoverScreen(
                         )
                     }
                 }
-                if (tab != CoverTab.Home) {
-                    Text(if (tab == CoverTab.Saved) "Saved deals" else "Exclusive deals",
-                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
-                }
-                if (filtered.isEmpty()) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(when {
-                            submittedQuery.isNotBlank() -> "No deals found"
-                            tab == CoverTab.Saved -> "Your saved deals will appear here."
-                            else -> "No deals found"
-                        }, color = DealsMuted)
-                    }
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-                        items(filtered, key = { it.id }) { product ->
-                            ProductRow(product, product.id in savedIds,
-                                onToggleSaved = { onToggleSaved(product.id) })
-                            HorizontalDivider(color = DealsBorder.copy(alpha = .65f))
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        when (tab) {
+                            CoverTab.Home -> "This week's picks"
+                            CoverTab.Deals -> "Exclusive deals"
+                            CoverTab.Saved -> "Saved deals"
+                            CoverTab.Settings -> "Deals"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (uiState.status == CoverStatus.Ready) {
+                        Surface(shape = CircleShape, color = DealsSoftGreen) {
+                            Text(
+                                text = if (filtered.size == 1) "1 deal" else "${filtered.size} deals",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                color = DealsGreen,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
                         }
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        uiState.status == CoverStatus.Loading -> CoverLoadingContent()
+                        uiState.status == CoverStatus.Error -> CoverStateContent(
+                            symbol = DealsSymbol.Deals,
+                            title = "Couldn't load deals",
+                            description = uiState.message?.takeIf { it.isNotBlank() }
+                                ?: "Please try again in a moment.",
+                            actionLabel = "Try again",
+                            onAction = onRetry,
+                            announce = true,
+                            stateTag = "coverError",
+                        )
+                        filtered.isNotEmpty() -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 12.dp, top = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(filtered, key = { it.id }) { product ->
+                                    ProductRow(product, product.id in savedIds,
+                                        onToggleSaved = { onToggleSaved(product.id) })
+                                }
+                            }
+                        }
+                        submittedQuery.isNotBlank() -> CoverStateContent(
+                            symbol = DealsSymbol.Search,
+                            title = "No deals found",
+                            description = "Try another search or browse all deals.",
+                            actionLabel = "Clear search",
+                            onAction = { category = "All"; onClearSearch() },
+                        )
+                        tab == CoverTab.Saved && products.none { it.id in savedIds } -> CoverStateContent(
+                            symbol = DealsSymbol.Heart,
+                            title = "No saved deals yet",
+                            description = "Tap a heart on a deal to save it here.",
+                            actionLabel = "Browse deals",
+                            onAction = { category = "All"; onTabChange(CoverTab.Home) },
+                        )
+                        products.isEmpty() -> CoverStateContent(
+                            symbol = DealsSymbol.Deals,
+                            title = "No deals available",
+                            description = "Check back soon.",
+                        )
+                        else -> CoverStateContent(
+                            symbol = DealsSymbol.Search,
+                            title = "No deals found",
+                            description = "Try another search or browse all deals.",
+                            actionLabel = "Clear filters",
+                            onAction = { category = "All"; onClearSearch() },
+                        )
                     }
                 }
             }
@@ -207,37 +276,243 @@ fun CoverScreen(
 private fun ProductRow(
     product: GroceryProduct, saved: Boolean, onToggleSaved: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ProductArtwork(product.id, Modifier.size(100.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF3F4F1)))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(product.name, color = DealsText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                    modifier = Modifier.weight(1f))
-                IconToggleButton(checked = saved, onCheckedChange = { onToggleSaved() },
-                    modifier = Modifier.size(48.dp).semantics {
-                        contentDescription = "${if (saved) "Unsave" else "Save"} ${product.name}"
-                    }) {
-                    Box(Modifier.size(22.dp).background(if (saved) DealsSoftGreen else Color.Transparent, CircleShape)) {
-                        DealsIcon(DealsSymbol.Heart, if (saved) DealsGreen else DealsMuted, Modifier.fillMaxSize())
-                    }
+    val savingsPercent = if (product.originalPriceCents > 0) {
+        ((product.originalPriceCents - product.priceCents) * 100f / product.originalPriceCents)
+            .roundToInt().coerceAtLeast(0)
+    } else {
+        0
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("dealCard_${product.id}"),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, DealsBorder.copy(alpha = .8f)),
+    ) {
+        Row(
+            Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(width = 112.dp, height = 116.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFF4F6F2)),
+            ) {
+                ProductArtwork(product.id, Modifier.fillMaxSize().padding(8.dp))
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    shape = CircleShape,
+                    color = DealsSoftGreen,
+                ) {
+                    Text(
+                        "SAVE $savingsPercent%",
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        color = DealsGreen,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
                 }
             }
-            Text(product.unit, color = DealsMuted, fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(money(product.priceCents), color = DealsGreen, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                    Text(money(product.originalPriceCents), color = DealsMuted, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            product.name,
+                            color = DealsText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            maxLines = 2,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(product.unit, color = DealsMuted, fontSize = 12.sp, maxLines = 1)
+                    }
+                    IconToggleButton(
+                        checked = saved,
+                        onCheckedChange = { onToggleSaved() },
+                        modifier = Modifier.size(44.dp).semantics {
+                            contentDescription = "${if (saved) "Unsave" else "Save"} ${product.name}"
+                        },
+                    ) {
+                        Box(
+                            Modifier.size(32.dp)
+                                .background(if (saved) DealsSoftGreen else Color(0xFFF5F6F4), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DealsIcon(
+                                DealsSymbol.Heart,
+                                if (saved) DealsGreen else DealsMuted,
+                                Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        money(product.priceCents),
+                        color = DealsGreen,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        money(product.originalPriceCents),
+                        color = DealsMuted,
+                        fontSize = 12.sp,
+                        textDecoration = TextDecoration.LineThrough,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
                 }
             }
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 393, heightDp = 820)
 @Composable
-private fun CoverPreview() {
-    WeeklyDealsTheme {
-        CoverScreen("", "", {}, {}, CoverTab.Home, {}, emptySet(), {}, {})
+private fun CoverLoadingContent() {
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("coverLoading"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator(color = DealsGreen, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
+        Spacer(Modifier.height(16.dp))
+        Text("Loading deals...", color = DealsText, fontWeight = FontWeight.Medium)
+        Text("Please wait a moment.", color = DealsMuted, fontSize = 13.sp)
     }
 }
+
+@Composable
+private fun CoverStateContent(
+    symbol: DealsSymbol,
+    title: String,
+    description: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    announce: Boolean = false,
+    stateTag: String? = null,
+) {
+    val stateModifier = Modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .semantics {
+            if (announce) liveRegion = LiveRegionMode.Polite
+        }
+        .then(if (stateTag == null) Modifier else Modifier.testTag(stateTag))
+    Column(
+        modifier = stateModifier.padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(64.dp).background(DealsSoftGreen, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            DealsIcon(symbol, DealsGreen, Modifier.size(28.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            title,
+            color = DealsText,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            description,
+            color = DealsMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = onAction,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverMockup(
+    tab: CoverTab = CoverTab.Home,
+    query: String = "",
+    submittedQuery: String = "",
+    savedIds: Set<String> = emptySet(),
+    signedIn: Boolean = false,
+    uiState: CoverUiState = CoverUiState(),
+    products: List<GroceryProduct> = demoProducts,
+) {
+    WeeklyDealsTheme {
+        CoverScreen(
+            query = query,
+            submittedQuery = submittedQuery,
+            onQueryChange = {},
+            onSearch = {},
+            tab = tab,
+            onTabChange = {},
+            savedIds = savedIds,
+            onToggleSaved = {},
+            onOpenAccount = {},
+            signedIn = signedIn,
+            onSignOut = {},
+            uiState = uiState,
+            onRetry = {},
+            onClearSearch = {},
+            products = products,
+        )
+    }
+}
+
+@Preview(name = "Home - weekly picks", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CoverHomePreview() = CoverMockup()
+
+@Preview(name = "Deals - exclusive", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CoverDealsPreview() = CoverMockup(tab = CoverTab.Deals)
+
+@Preview(name = "Saved - empty", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun SavedEmptyPreview() = CoverMockup(tab = CoverTab.Saved)
+
+@Preview(name = "Saved - selected deals", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun SavedDealsPreview() = CoverMockup(tab = CoverTab.Saved, savedIds = setOf("strawberries", "milk"))
+
+@Preview(name = "Settings - signed out", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CoverSettingsPreview() = CoverMockup(tab = CoverTab.Settings)
+
+@Preview(name = "Settings - signed in", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CoverSettingsSignedInPreview() = CoverMockup(tab = CoverTab.Settings, signedIn = true)
+
+@Preview(name = "Search - matching deals", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CoverSearchPreview() = CoverMockup(query = "milk", submittedQuery = "milk")
+
+@Preview(name = "Search - no results", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun NoSearchResultsPreview() = CoverMockup(query = "apples", submittedQuery = "apples")
+
+@Preview(name = "Deals - loading", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun LoadingDealsPreview() = CoverMockup(uiState = CoverUiState(status = CoverStatus.Loading))
+
+@Preview(name = "Deals - connection error", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun DealsErrorPreview() = CoverMockup(
+    uiState = CoverUiState(status = CoverStatus.Error, message = "Please try again in a moment."),
+)
+
+@Preview(name = "Deals - catalogue empty", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun NoCataloguePreview() = CoverMockup(products = emptyList())

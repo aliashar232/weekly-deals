@@ -1,0 +1,115 @@
+package ca.weeklydeals.app.ui.securityevents
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ca.weeklydeals.app.data.local.entity.NoteEntity
+import ca.weeklydeals.app.data.local.entity.NoteType
+import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.ui.dashboard.JournalEntryDraft
+import ca.weeklydeals.app.ui.dashboard.JournalEntryUiModel
+import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Lives only for the unlocked session; records persist in the encrypted Room store. */
+class SecurityEventsViewModel(private val noteRepository: NoteRepository) : ViewModel() {
+    private val notes = MutableStateFlow<List<NoteEntity>>(emptyList())
+    private val mutableState = MutableStateFlow(NotesIncidentsUiState(isLoading = true))
+    val state = mutableState.asStateFlow()
+    private var observation: Job? = null
+
+    val securityEvents: StateFlow<List<NoteEntity>> = notes
+        .map { entries ->
+            entries.filter { it.type == NoteType.SECURITY_EVENT }
+                .sortedByDescending(NoteEntity::createdAt)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init { retry() }
+
+    fun retry() {
+        observation?.cancel()
+        observation = viewModelScope.launch {
+            mutableState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                noteRepository.observeAll().collect { entries ->
+                    notes.value = entries
+                    mutableState.update {
+                        it.copy(
+                            entries = entries.map { entry ->
+                                JournalEntryUiModel(
+                                    entry.id, entry.type, entry.title, entry.body,
+                                    entry.createdAt, entry.updatedAt, entry.shared,
+                                )
+                            },
+                            isLoading = false, errorMessage = null,
+                        )
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                mutableState.update {
+                    it.copy(isLoading = false, errorMessage = "Could not load your entries. Try again.")
+                }
+            }
+        }
+    }
+
+    fun saveEntry(id: String?, draft: JournalEntryDraft) {
+        if (state.value.isSaving) return
+        if (draft.body.isBlank()) {
+            mutableState.update { it.copy(actionError = "Add some details before saving.") }
+            return
+        }
+        mutableState.update { it.copy(isSaving = true, actionError = null) }
+        viewModelScope.launch {
+            try {
+                if (id == null) {
+                    noteRepository.create(draft.type, draft.title.trim(), draft.body.trim())
+                } else {
+                    checkNotNull(noteRepository.edit(id, draft.title.trim(), draft.body.trim()))
+                }
+                mutableState.update {
+                    it.copy(isSaving = false, savedRevision = it.savedRevision + 1)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                mutableState.update {
+                    it.copy(isSaving = false, actionError = "Could not save this entry. Your draft is still here; try again.")
+                }
+            }
+        }
+    }
+
+    fun addSecurityEvent(title: String, body: String) =
+        saveEntry(null, JournalEntryDraft(NoteType.SECURITY_EVENT, title, body))
+
+    fun deleteSecurityEvent(id: String) = deleteEntry(id)
+
+    fun deleteEntry(id: String) {
+        if (state.value.isSaving) return
+        mutableState.update { it.copy(isSaving = true, actionError = null) }
+        viewModelScope.launch {
+            try {
+                noteRepository.delete(id)
+                mutableState.update { it.copy(isSaving = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                mutableState.update {
+                    it.copy(isSaving = false, actionError = "Could not delete this entry. Try again.")
+                }
+            }
+        }
+    }
+}

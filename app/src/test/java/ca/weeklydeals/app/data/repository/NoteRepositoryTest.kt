@@ -92,4 +92,22 @@ class NoteRepositoryTest {
         assertTrue(db.noteDao.get(created.id)!!.shared)
         assertEquals(1_000L, db.noteDao.get(created.id)!!.createdAt)
     }
+
+    @Test
+    fun `create security event stores it with security event type`() = runTest {
+        val event = repository.create(
+            type = NoteType.SECURITY_EVENT,
+            title = "Test incident",
+            body = "Security event test",
+        )
+
+        assertEquals(NoteType.SECURITY_EVENT, event.type)
+
+        val stored = db.noteDao.get(event.id)
+
+        assertNotNull(stored)
+        assertEquals(NoteType.SECURITY_EVENT, stored!!.type)
+        assertEquals("Test incident", stored.title)
+        assertEquals("Security event test", stored.body)
+    }
 }

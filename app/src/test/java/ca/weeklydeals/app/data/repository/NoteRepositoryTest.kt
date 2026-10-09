@@ -27,13 +27,9 @@ class NoteRepositoryTest {
 
     @Before
     fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(
-            RuntimeEnvironment.getApplication(),
-            DealsDatabase::class.java
-        )
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), DealsDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-
         repository = NoteRepository(db.noteDao) { now }
     }
 
@@ -44,33 +40,21 @@ class NoteRepositoryTest {
 
     @Test
     fun `create stamps createdAt and updatedAt from one clock read`() = runTest {
-        val note = repository.create(
-            title = "title",
-            body = "body"
-        )
+        val note = repository.create(title = "title", body = "body")
 
         assertEquals(1_000L, note.createdAt)
         assertEquals(1_000L, note.updatedAt)
         assertEquals(NoteType.NOTE, note.type)
-
         val stored = db.noteDao.get(note.id)
         assertEquals(note, stored)
     }
 
     @Test
     fun `edit updates title body and updatedAt but never createdAt`() = runTest {
-        val created = repository.create(
-            title = "old title",
-            body = "old body"
-        )
+        val created = repository.create(title = "old title", body = "old body")
 
         now = 5_000L
-
-        val edited = repository.edit(
-            created.id,
-            "new title",
-            "new body"
-        )
+        val edited = repository.edit(created.id, "new title", "new body")
 
         assertNotNull(edited)
         assertEquals("new title", edited!!.title)
@@ -89,12 +73,7 @@ class NoteRepositoryTest {
     @Test
     fun `edit on an unknown id returns null and creates no row`() = runTest {
         now = 5_000L
-
-        val edited = repository.edit(
-            "no-such-note",
-            "title",
-            "body"
-        )
+        val edited = repository.edit("no-such-note", "title", "body")
 
         assertNull(edited)
         assertNull(db.noteDao.get("no-such-note"))
@@ -103,27 +82,15 @@ class NoteRepositoryTest {
 
     @Test
     fun `edit keeps the shared flag the survivor set`() = runTest {
-        val created = repository.create(
-            title = "title",
-            body = "body"
-        )
-
+        val created = repository.create(title = "title", body = "body")
         repository.setShared(created.id, true)
 
         now = 5_000L
-
-        val edited = repository.edit(
-            created.id,
-            "new title",
-            "new body"
-        )
+        val edited = repository.edit(created.id, "new title", "new body")
 
         assertTrue(edited!!.shared)
         assertTrue(db.noteDao.get(created.id)!!.shared)
-        assertEquals(
-            1_000L,
-            db.noteDao.get(created.id)!!.createdAt
-        )
+        assertEquals(1_000L, db.noteDao.get(created.id)!!.createdAt)
     }
 
     @Test

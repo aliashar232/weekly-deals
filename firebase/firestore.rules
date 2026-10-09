@@ -31,6 +31,31 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow write: if false;
+
+      // Device push tokens (design doc 3.3.3.d), owner-only so admins never see them.
+      // Each document is keyed by a hash of its token and holds only the token and time.
+      match /devices/{deviceId} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && request.auth.token.role in ['survivor', 'trusted', 'admin']
+          && request.resource.data.keys().hasOnly(['token', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['token', 'updatedAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0
+          && request.resource.data.token.size() <= 4096
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      // In-app notifications shown after unlock (#7, design doc 3.3.6.a). Written only by the
+      // onMessageCreated function and hold no message text; the owner may only mark them read
+      // or delete them.
+      match /inbox/{entryId} {
+        allow read, delete: if isUser(uid);
+        allow create: if false;
+        allow update: if isUser(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true;
+      }
     }
 
     // Written only by Cloud Functions; readable by admins (design doc 3.3.3.d).

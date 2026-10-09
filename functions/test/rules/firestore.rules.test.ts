@@ -101,6 +101,95 @@ describe("users/{uid}", () => {
   });
 });
 
+describe("users/{uid}/devices", () => {
+  const token = { token: "fake-fcm-token", updatedAt: serverTimestamp() };
+
+  it("lets a user save, read and delete their own push token", async () => {
+    const db = asSurvivor(ALICE);
+    await assertSucceeds(db.doc(`users/${ALICE}/devices/d-1`).set(token));
+    await assertSucceeds(db.doc(`users/${ALICE}/devices/d-1`).get());
+    await assertSucceeds(db.doc(`users/${ALICE}/devices/d-1`).delete());
+  });
+
+  it("lets trusted and admin accounts save their own token", async () => {
+    await assertSucceeds(asTrusted(BOB).doc(`users/${BOB}/devices/d-1`).set(token));
+    await assertSucceeds(asAdmin().doc(`users/${ADMIN}/devices/d-1`).set(token));
+  });
+
+  it("stops anyone else reading or writing a user's tokens, admins included", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`users/${ALICE}/devices/d-1`).set({ token: "t", updatedAt: new Date(0) });
+    });
+    await assertFails(asTrusted(BOB).doc(`users/${ALICE}/devices/d-1`).get());
+    await assertFails(asAdmin().doc(`users/${ALICE}/devices/d-1`).get());
+    await assertFails(asAdmin().collection(`users/${ALICE}/devices`).get());
+    await assertFails(asTrusted(BOB).doc(`users/${ALICE}/devices/d-2`).set(token));
+    await assertFails(asAdmin().doc(`users/${ALICE}/devices/d-1`).delete());
+    await assertFails(asSignedOut().doc(`users/${ALICE}/devices/d-1`).get());
+  });
+
+  it("stops an account without a role saving a token", async () => {
+    const db = testEnv.authenticatedContext("new-uid").firestore();
+    await assertFails(db.doc("users/new-uid/devices/d-1").set(token));
+  });
+
+  it("accepts only a token and the server time", async () => {
+    const db = asSurvivor(ALICE);
+    await assertFails(db.doc(`users/${ALICE}/devices/d-1`).set({ ...token, email: "alice@example.test" }));
+    await assertFails(db.doc(`users/${ALICE}/devices/d-1`).set({ token: "fake-fcm-token" }));
+    await assertFails(db.doc(`users/${ALICE}/devices/d-1`).set({ token: "", updatedAt: serverTimestamp() }));
+    await assertFails(db.doc(`users/${ALICE}/devices/d-1`).set({ token: 42, updatedAt: serverTimestamp() }));
+    await assertFails(db.doc(`users/${ALICE}/devices/d-1`).set({ token: "t", updatedAt: new Date(0) }));
+  });
+});
+
+describe("users/{uid}/inbox", () => {
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`users/${ALICE}/inbox/conv-1_msg-1`).set({
+        type: "new_message",
+        conversationId: "conv-1",
+        createdAt: new Date(0),
+        read: false,
+      });
+    });
+  });
+
+  it("lets the owner read and list their inbox", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc(`users/${ALICE}/inbox/conv-1_msg-1`).get());
+    await assertSucceeds(asSurvivor(ALICE).collection(`users/${ALICE}/inbox`).get());
+  });
+
+  it("stops anyone else reading the inbox, admins included", async () => {
+    await assertFails(asTrusted(BOB).doc(`users/${ALICE}/inbox/conv-1_msg-1`).get());
+    await assertFails(asAdmin().collection(`users/${ALICE}/inbox`).get());
+    await assertFails(asSignedOut().collection(`users/${ALICE}/inbox`).get());
+  });
+
+  it("stops clients creating inbox entries, even for themselves", async () => {
+    const entry = { type: "new_message", conversationId: "conv-1", createdAt: serverTimestamp(), read: false };
+    await assertFails(asSurvivor(ALICE).doc(`users/${ALICE}/inbox/fake`).set(entry));
+    await assertFails(asTrusted(BOB).doc(`users/${ALICE}/inbox/fake`).set(entry));
+  });
+
+  it("lets the owner mark an entry read, and change nothing else", async () => {
+    const db = asSurvivor(ALICE);
+    await assertSucceeds(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ read: true }));
+    await assertFails(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ read: false }));
+    await assertFails(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ type: "alert_acknowledged" }));
+    await assertFails(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ read: true, conversationId: "conv-2" }));
+  });
+
+  it("stops another user marking the owner's entry read", async () => {
+    await assertFails(asTrusted(BOB).doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ read: true }));
+  });
+
+  it("lets only the owner delete an entry", async () => {
+    await assertFails(asAdmin().doc(`users/${ALICE}/inbox/conv-1_msg-1`).delete());
+    await assertSucceeds(asSurvivor(ALICE).doc(`users/${ALICE}/inbox/conv-1_msg-1`).delete());
+  });
+});
+
 describe("auditLog", () => {
   it("lets an admin read the audit log", async () => {
     await assertSucceeds(asAdmin().collection("auditLog").get());

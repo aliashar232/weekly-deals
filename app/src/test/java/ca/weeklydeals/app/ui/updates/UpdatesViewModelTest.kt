@@ -142,6 +142,53 @@ class UpdatesViewModelTest {
     }
 
     @Test
+    fun `opening a chat marks only that chat's unread updates read`() = runTest {
+        val updates = viewModel()
+        inbox.entries.emit(
+            listOf(
+                entry("e-1", conversation = "conv-1"),
+                entry("e-2", conversation = "conv-1", read = true),
+                entry("e-3", conversation = "conv-2"),
+            ),
+        )
+
+        updates.setOpenConversation("conv-1")
+
+        assertEquals(listOf("e-1"), inbox.markedRead)
+    }
+
+    @Test
+    fun `a message arriving while its chat is open is marked read`() = runTest {
+        val updates = viewModel()
+        inbox.entries.emit(emptyList())
+        updates.setOpenConversation("conv-1")
+
+        inbox.entries.emit(listOf(entry("e-1", conversation = "conv-1")))
+
+        assertEquals(listOf("e-1"), inbox.markedRead)
+    }
+
+    @Test
+    fun `nothing is marked read once the chat is closed`() = runTest {
+        val updates = viewModel()
+        inbox.entries.emit(emptyList())
+        updates.setOpenConversation("conv-1")
+        updates.setOpenConversation(null)
+
+        inbox.entries.emit(listOf(entry("e-1", conversation = "conv-1")))
+
+        assertTrue(inbox.markedRead.isEmpty())
+    }
+
+    @Test
+    fun `nothing is marked read while no chat is open`() = runTest {
+        viewModel()
+        inbox.entries.emit(listOf(entry("e-1", conversation = "conv-1")))
+
+        assertTrue(inbox.markedRead.isEmpty())
+    }
+
+    @Test
     fun `a failed mark-read is ignored`() = runTest {
         val updates = viewModel()
         inbox.failMarkRead = true

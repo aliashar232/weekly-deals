@@ -158,6 +158,7 @@ fun WeeklyDealsApp(
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
+    var viewingMessages by remember { mutableStateOf(false) }
 
     fun exitToCover() {
         query = ""
@@ -171,6 +172,7 @@ fun WeeklyDealsApp(
         chatThreads = emptyList()
         selectedChatThreadId = null
         chatState = ChatUiState()
+        viewingMessages = false
         screen = Screen.Cover
         authViewModel.clearMessage()
         onLock()
@@ -456,6 +458,10 @@ fun WeeklyDealsApp(
                     LaunchedEffect(updates, chatThreads) {
                         updates?.setThreadLabels(chatThreads.associate { it.id to it.label })
                     }
+                    // Reading a chat clears its updates, including ones that arrive while it is open.
+                    LaunchedEffect(updates, viewingMessages, chatRemoteConversationId) {
+                        updates?.setOpenConversation(chatRemoteConversationId.takeIf { viewingMessages })
+                    }
                     DashboardScreen(
                     resourcesState = resourcesState,
                     onRefreshResources = { resources?.refresh() },
@@ -673,6 +679,7 @@ fun WeeklyDealsApp(
                     onDeleteJournalEntry = { id -> journal?.deleteEntry(id) },
                     updatesState = updatesState,
                     onRetryUpdates = { updates?.retry() },
+                    onViewingMessagesChanged = { viewingMessages = it },
                     onOpenUpdate = { update ->
                         updates?.markRead(update.id)
                         val conversationId = update.conversationId

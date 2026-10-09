@@ -29,6 +29,12 @@ class UpdatesViewModel(private val inbox: InboxSource) : ViewModel() {
     private val error = MutableStateFlow<String?>(null)
     private var observation: Job? = null
 
+    /** The paired chat currently on screen, or null. */
+    private val openConversation = MutableStateFlow<String?>(null)
+
+    /** Entries with a mark-read request still running, so one entry is not sent twice. */
+    private val marking = mutableSetOf<String>()
+
     val state: StateFlow<UpdatesUiState> = combine(entries, labels, error) { entries, labels, error ->
         UpdatesUiState(
             items = entries.orEmpty().mapNotNull { it.toUiModel(labels) },
@@ -37,7 +43,15 @@ class UpdatesViewModel(private val inbox: InboxSource) : ViewModel() {
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, UpdatesUiState(isLoading = true))
 
-    init { retry() }
+    init {
+        retry()
+        // Anything unread in the open chat has been seen, so mark it read as it arrives.
+        viewModelScope.launch {
+            combine(entries, openConversation) { entries, open ->
+                if (open == null) emptyList() else entries.orEmpty().filter { !it.read && it.conversationId == open }
+            }.collect { unread -> unread.forEach { markRead(it.id) } }
+        }
+    }
 
     fun retry() {
         observation?.cancel()
@@ -58,9 +72,15 @@ class UpdatesViewModel(private val inbox: InboxSource) : ViewModel() {
         labels.value = threadLabels
     }
 
+    /** Marks the updates of [conversationId] read while that chat is on screen; null when none is. */
+    fun setOpenConversation(conversationId: String?) {
+        openConversation.value = conversationId
+    }
+
     /** Best effort: if it fails, the entry simply stays unread. */
     fun markRead(id: String) {
         if (entries.value?.any { it.id == id && !it.read } != true) return
+        if (!marking.add(id)) return
         viewModelScope.launch {
             try {
                 inbox.markRead(id)
@@ -68,6 +88,8 @@ class UpdatesViewModel(private val inbox: InboxSource) : ViewModel() {
                 throw cancelled
             } catch (_: Exception) {
                 // Offline or the entry is gone; nothing to tell the survivor.
+            } finally {
+                marking.remove(id)
             }
         }
     }

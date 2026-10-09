@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -129,8 +130,11 @@ fun DashboardScreen(
     updatesState: UpdatesUiState = UpdatesUiState(),
     onOpenUpdate: (UpdateUiModel) -> Unit = {},
     onRetryUpdates: () -> Unit = {},
+    onViewingMessagesChanged: (Boolean) -> Unit = {},
 ) {
     var destination by remember { mutableStateOf(DashboardDestination.Home) }
+    // Lets the caller mark a chat's updates read while it is actually on screen.
+    LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
         destination = DashboardDestination.Home
     }

@@ -23,6 +23,9 @@ import ca.weeklydeals.app.data.local.entity.ConversationKind
 import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
+import ca.weeklydeals.app.data.repository.ResourceRepository
+import ca.weeklydeals.app.ui.resources.ResourcesViewModel
+import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
                     getMessageRepository = { container.messageRepository },
                     getContactRepository = { container.contactRepository },
                     getNoteRepository = { container.noteRepository },
+                    getResourceRepository = { container.resourceRepository },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
                 )
@@ -112,6 +116,7 @@ fun WeeklyDealsApp(
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
+    getResourceRepository: () -> ResourceRepository? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
 ) {
@@ -395,7 +400,18 @@ fun WeeklyDealsApp(
                     } else null
                     val journalState = journal?.state?.collectAsStateWithLifecycle()?.value
                         ?: NotesIncidentsUiState(errorMessage = "Unlock your private store to load entries.")
+                    val resourceRepository = remember { getResourceRepository() }
+                    val resources = if (resourceRepository != null) {
+                        viewModel<ResourcesViewModel>(viewModelStoreOwner = journalOwner) {
+                            ResourcesViewModel(resourceRepository)
+                        }
+                    } else null
+                    val resourcesState = resources?.state?.collectAsStateWithLifecycle()?.value
+                        ?: ResourcesUiState(isLoading = false, loadError = "Unlock your private store to load services.")
                     DashboardScreen(
+                    resourcesState = resourcesState,
+                    onRefreshResources = { resources?.refresh() },
+                    onRetryResources = { resources?.retry() },
                     onQuickExit = ::exitToCover,
                     chatState = chatState,
                     onSelectChatThread = { id ->

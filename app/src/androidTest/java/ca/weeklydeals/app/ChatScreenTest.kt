@@ -1,6 +1,12 @@
 package ca.weeklydeals.app
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
+import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
+import ca.weeklydeals.app.ui.dashboard.ChatThreadUiModel
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -24,7 +30,7 @@ class ChatScreenTest {
         val sent = mutableListOf<String>()
         compose.setContent {
             WeeklyDealsTheme {
-                ChatScreen(state = ChatUiState(), onSendMessage = sent::add)
+                ChatScreen(state = ChatUiState(canSend = true), onSendMessage = sent::add)
             }
         }
 
@@ -32,5 +38,32 @@ class ChatScreenTest {
         compose.onNodeWithTag("chatSendButton").assertIsEnabled().performClick()
 
         compose.runOnIdle { assertEquals(listOf("Are you safe?"), sent) }
+    }
+
+    @Test fun unpairedContactsExplainPairingAndCannotSend() {
+        var opened = false
+        var refreshed = 0
+        compose.setContent {
+            WeeklyDealsTheme { ChatScreen(ChatUiState(unpairedContacts = listOf(
+                TrustedContactUiModel("local", "Morgan", "+17805551234", "Friend"))), {},
+                onRefreshPairings = { refreshed++ }, onOpenContacts = { opened = true }) }
+        }
+        compose.onNodeWithTag("unpairedMessageContacts").assertTextContains("Morgan", substring = true)
+        compose.onNodeWithTag("chatMessageInput").performTextInput("Cannot send yet")
+        compose.onNodeWithTag("chatSendButton").assertIsNotEnabled()
+        compose.onNodeWithTag("messageContacts").performClick()
+        compose.runOnIdle { assertEquals(true, opened); assertEquals(1, refreshed) }
+    }
+
+    @Test fun selectingAContactClearsThePreviousRecipientsDraft() {
+        var state by mutableStateOf(ChatUiState(canSend = true, selectedThreadId = "one",
+            threads = listOf(ChatThreadUiModel("one", "Morgan"), ChatThreadUiModel("two", "Alex"))))
+        compose.setContent {
+            WeeklyDealsTheme { ChatScreen(state, {}, onSelectThread = { state = state.copy(selectedThreadId = it) }) }
+        }
+        compose.onNodeWithTag("chatMessageInput").performTextInput("For Morgan only")
+        compose.onNodeWithTag("chatThread_two").performClick()
+        compose.onNodeWithTag("chatMessageInput").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        compose.onNodeWithTag("chatSendButton").assertIsNotEnabled()
     }
 }

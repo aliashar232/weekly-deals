@@ -24,6 +24,11 @@ import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
+import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.remote.ProfileSharing
+import ca.weeklydeals.app.data.auth.Role
+import ca.weeklydeals.app.ui.profile.ProfileViewModel
+import ca.weeklydeals.app.ui.profile.ProfileUiState
 import ca.weeklydeals.app.ui.resources.ResourcesViewModel
 import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.data.repository.NoteRepository
@@ -39,6 +44,7 @@ import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatThreadUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
+import ca.weeklydeals.app.ui.dashboard.messagingContact
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
 import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
@@ -78,6 +84,9 @@ class MainActivity : ComponentActivity() {
                     getContactRepository = { container.contactRepository },
                     getNoteRepository = { container.noteRepository },
                     getResourceRepository = { container.resourceRepository },
+                    getProfileRepository = { container.profileRepository },
+                    getProfileSharing = { container.profileSharing },
+                    getCurrentRole = { container.authManager.currentRole() },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
                 )
@@ -117,6 +126,9 @@ fun WeeklyDealsApp(
     getContactRepository: () -> ContactRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getResourceRepository: () -> ResourceRepository? = { null },
+    getProfileRepository: () -> ProfileRepository? = { null },
+    getProfileSharing: () -> ProfileSharing? = { null },
+    getCurrentRole: suspend () -> Role? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
 ) {
@@ -127,6 +139,8 @@ fun WeeklyDealsApp(
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
     var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
+    var chatPairingsVersion by remember { mutableStateOf(0) }
+    var chatOperationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var chatConversationId by remember { mutableStateOf<String?>(null) }
     var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
     var chatState by remember { mutableStateOf(ChatUiState()) }
@@ -140,10 +154,12 @@ fun WeeklyDealsApp(
     var pendingPin by remember { mutableStateOf<String?>(null) }
 
     fun exitToCover() {
+        chatOperationJob?.cancel()
+        chatOperationJob = null
         query = ""
         submittedQuery = ""
         tab = CoverTab.Home
-        // This mock UI stores contact entries only in memory until persistence is wired in.
+        // Clear private UI state while the encrypted repositories are locked.
         trustedContacts = emptyList()
         trustedContactsUiState = TrustedContactsUiState()
         chatConversationId = null
@@ -192,7 +208,7 @@ fun WeeklyDealsApp(
 
     suspend fun refreshPairings(): List<ChatThreadUiModel> {
         val repository = getMessageRepository() ?: return emptyList()
-        val pairings = getFirebasePairingDataSource()?.listPairings().orEmpty()
+        val pairings = requireNotNull(getFirebasePairingDataSource()) { "Pairing service unavailable" }.listPairings()
         val contacts = getContactRepository()?.observeAll()?.first().orEmpty()
         val contactsById = contacts.associateBy(ContactEntity::id)
         val threads = pairings.map { pairing ->
@@ -200,12 +216,16 @@ fun WeeklyDealsApp(
             if (pairing.contactId.isNotBlank() && contactsById.containsKey(pairing.contactId)) {
                 getContactRepository()?.setPaired(pairing.contactId, pairing.partnerUid)
             }
-            val localContact = contactsById[pairing.contactId]
+            val localContact = messagingContact(pairing, contacts)
             val label = localContact?.name?.takeIf(String::isNotBlank)
                 ?: "Contact · ${pairing.partnerUid.takeLast(4)}"
             ChatThreadUiModel(id = pairing.conversationId, label = label)
         }
         chatThreads = threads
+        chatPairingsVersion += 1
+        chatState = chatState.copy(threads = threads,
+            unpairedContacts = contacts.filter { contact -> pairings.none { it.contactId == contact.id || it.partnerUid == contact.pairedUid } }
+                .map(ContactEntity::toTrustedContactUiModel), errorMessage = null)
         val selected = threads.firstOrNull { it.id == selectedChatThreadId } ?: threads.firstOrNull()
         if (selected != null) {
             selectedChatThreadId = selected.id
@@ -267,7 +287,7 @@ fun WeeklyDealsApp(
         }
     }
 
-    LaunchedEffect(screen, chatConversationId, chatRemoteConversationId) {
+    LaunchedEffect(screen, chatConversationId, chatRemoteConversationId, chatThreads, chatPairingsVersion) {
         if (screen != Screen.Dashboard) return@LaunchedEffect
         val repository = getMessageRepository()
         val conversationId = chatConversationId
@@ -282,7 +302,7 @@ fun WeeklyDealsApp(
                 repository = repository,
                 scope = this,
                 onError = {
-                    chatState = chatState.copy(errorMessage = "New messages could not be received.")
+                    chatState = chatState.copy(canSend = false, errorMessage = "Messaging connection could not be verified. Refresh connections to retry.")
                 },
             )
         } else {
@@ -292,10 +312,13 @@ fun WeeklyDealsApp(
             isLoading = true,
             threads = chatThreads,
             selectedThreadId = selectedChatThreadId,
+            canSend = listener != null,
+            unpairedContacts = chatState.unpairedContacts,
+            errorMessage = chatState.errorMessage,
             connectionMessage = if (listener == null) {
-                "Pair with a trusted contact to deliver messages to their device."
+                "No verified messaging connection. Adding contact details does not pair accounts. Refresh connections or open Trusted contacts to pair. Existing local history is preserved."
             } else {
-                null
+                "Encrypted messaging is available. Sent to server confirms upload; recipient delivery/read receipts are not implemented."
             },
         )
         try {
@@ -408,14 +431,41 @@ fun WeeklyDealsApp(
                     } else null
                     val resourcesState = resources?.state?.collectAsStateWithLifecycle()?.value
                         ?: ResourcesUiState(isLoading = false, loadError = "Unlock your private store to load services.")
+                    val profileRepository = remember { getProfileRepository() }
+                    val profile = if (profileRepository != null) {
+                        viewModel<ProfileViewModel>(viewModelStoreOwner = journalOwner) {
+                            ProfileViewModel(profileRepository, getProfileSharing(), getCurrentRole)
+                        }
+                    } else null
+                    val profileState = profile?.state?.collectAsStateWithLifecycle()?.value
+                        ?: ProfileUiState(loading = false, error = "Unlock your private store to load your profile.")
                     DashboardScreen(
+                    profileState = profileState,
+                    onSaveProfile = { profile?.save(it) },
+                    onReloadProfile = { profile?.reload() },
+                    onRetryProfileSharing = { profile?.retryPublish() },
                     resourcesState = resourcesState,
                     onRefreshResources = { resources?.refresh() },
                     onRetryResources = { resources?.retry() },
                     onQuickExit = ::exitToCover,
+                    onRefreshMessagePairings = {
+                        if (!chatState.isRefreshingPairings && !chatState.isSending) {
+                            chatOperationJob = scope.launch {
+                                chatState = chatState.copy(isRefreshingPairings = true, canSend = false, errorMessage = null)
+                                try {
+                                    kotlinx.coroutines.withTimeout(15_000) { refreshPairings() }
+                                } catch (error: CancellationException) {
+                                    if (error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                                    chatState = chatState.copy(canSend = false, errorMessage = "Connections timed out. Check your connection and refresh again.")
+                                } catch (_: Exception) {
+                                    chatState = chatState.copy(canSend = false, errorMessage = "Could not verify paired contacts. Check your account and connection, then refresh.")
+                                } finally { chatState = chatState.copy(isRefreshingPairings = false) }
+                            }
+                        }
+                    },
                     chatState = chatState,
                     onSelectChatThread = { id ->
-                        chatThreads.firstOrNull { it.id == id }?.let { thread ->
+                        chatThreads.firstOrNull { it.id == id && !chatState.isSending && !chatState.isRefreshingPairings }?.let { thread ->
                             selectedChatThreadId = thread.id
                             chatConversationId = thread.id
                             chatRemoteConversationId = thread.id
@@ -424,27 +474,33 @@ fun WeeklyDealsApp(
                     onSendChatMessage = { body ->
                         val repository = getMessageRepository()
                         val conversationId = chatConversationId
-                        if (repository == null || conversationId == null) {
+                        // Capture the selected recipient before suspension; changing tabs must not reroute a message.
+                        val remoteId = chatRemoteConversationId
+                        val syncSource = getFirebaseMessageDataSource()
+                        if (repository == null || conversationId == null || remoteId == null || syncSource == null ||
+                            !chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) {
                             chatState = chatState.copy(
-                                errorMessage = "Private message storage is unavailable.",
+                                errorMessage = "Select a verified paired contact before sending. Refresh connections if needed.",
                             )
                         } else {
                             chatState = chatState.copy(isSending = true, errorMessage = null)
-                            scope.launch {
+                            chatOperationJob = scope.launch {
                                 try {
                                     val saved = withContext(Dispatchers.IO) {
                                         repository.send(conversationId, body)
                                     }
-                                    val remoteId = chatRemoteConversationId
-                                    val syncSource = getFirebaseMessageDataSource()
-                                    if (saved != null && remoteId != null && syncSource != null) {
+                                    if (saved != null) {
                                         try {
                                             withContext(Dispatchers.IO) {
-                                                syncSource.send(remoteId, saved)
+                                                kotlinx.coroutines.withTimeout(15_000) { syncSource.send(remoteId, saved) }
                                                 repository.markSent(saved.id)
                                             }
                                         } catch (cancelled: CancellationException) {
-                                            throw cancelled
+                                            if (cancelled !is kotlinx.coroutines.TimeoutCancellationException) throw cancelled
+                                            withContext(Dispatchers.IO) { repository.markFailed(saved.id) }
+                                            chatState = chatState.copy(isSending = false,
+                                                errorMessage = "Upload is not confirmed. Saved on this device; a queued upload may complete when connectivity returns.")
+                                            return@launch
                                         } catch (_: Exception) {
                                             withContext(Dispatchers.IO) {
                                                 repository.markFailed(saved.id)
@@ -499,9 +555,11 @@ fun WeeklyDealsApp(
                             trustedContactsUiState = trustedContactsUiState.copy(
                                 errorMessage = "Private contact storage is unavailable.",
                             )
-                        } else scope.launch {
+                        } else if (!trustedContactsUiState.isSaving) scope.launch {
+                            trustedContactsUiState = trustedContactsUiState.copy(isSaving = true, errorMessage = null)
                             try {
                                 val old = id?.let { contacts.get(it) }
+                                check(id == null || old != null) { "Contact no longer exists" }
                                 if (old == null) {
                                     contacts.add(
                                         name = draft.name,
@@ -510,6 +568,7 @@ fun WeeklyDealsApp(
                                         email = draft.email.takeIf(String::isNotBlank),
                                         privateNote = draft.privateNote,
                                         safeToStay = draft.safeToStay,
+                                        sosRecipient = draft.sosRecipient,
                                     )
                                 } else {
                                     contacts.update(
@@ -524,24 +583,41 @@ fun WeeklyDealsApp(
                                         ),
                                     )
                                 }
-                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null,
+                                    saveRevision = trustedContactsUiState.saveRevision + 1)
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
-                                    errorMessage = "Contact could not be saved. Check the phone number and try again.",
+                                    errorMessage = "Contact could not be saved. Check the name, relationship, phone and optional email, then try again.",
                                 )
+                            } finally {
+                                trustedContactsUiState = trustedContactsUiState.copy(isSaving = false)
                             }
                         }
                     },
                     onRemoveTrustedContact = { id ->
                         val contacts = getContactRepository()
-                        if (contacts != null) scope.launch { contacts.remove(id) }
+                        scope.launch {
+                            try {
+                                checkNotNull(contacts) { "Private storage unavailable" }.remove(id)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "Contact could not be removed. Try again.")
+                            }
+                        }
                     },
                     onSetSosRecipient = { id, selected ->
                         val contacts = getContactRepository()
                         if (contacts != null) scope.launch {
-                            contacts.get(id)?.let { contacts.update(it.copy(sosRecipient = selected)) }
+                            try {
+                                contacts.get(id)?.let { contacts.update(it.copy(sosRecipient = selected)) }
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "SOS selection could not be saved. Try again.")
+                            }
                         }
                     },
                     onInviteTrustedContact = { id ->

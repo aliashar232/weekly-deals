@@ -3,6 +3,7 @@
  * Test accounts use fake example.test addresses only (design doc 4.1).
  */
 import { getApps as getAdminApps, initializeApp as initializeAdminApp } from "firebase-admin/app";
+import { randomUUID } from "node:crypto";
 import { getFirestore as getAdminFirestore } from "firebase-admin/firestore";
 import { FirebaseApp, initializeApp } from "firebase/app";
 import { Auth, connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "firebase/auth";
@@ -56,7 +57,7 @@ export interface Client {
 }
 
 export function client(): Client {
-  const app = initializeApp({ projectId: PROJECT_ID, apiKey: "fake-api-key" }, `client-${Date.now()}`);
+  const app = initializeApp({ projectId: PROJECT_ID, apiKey: "fake-api-key" }, `client-${randomUUID()}`);
   const auth = getAuth(app);
   connectAuthEmulator(auth, `http://${AUTH_HOST}`, { disableWarnings: true });
   const functions = getFunctions(app, REGION);

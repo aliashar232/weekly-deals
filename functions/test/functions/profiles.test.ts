@@ -7,7 +7,15 @@ let owner: Client;
 let trusted: Client;
 let stranger: Client;
 let admin: Client;
-beforeAll(() => { owner = client(); trusted = client(); stranger = client(); admin = client(); });
+beforeAll(() => {
+  // Calls within one millisecond must still have independent Auth sessions.
+  const clock = jest.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+  try {
+    owner = client(); trusted = client(); stranger = client(); admin = client();
+    expect(new Set([owner, trusted, stranger, admin].map((c) => c.app.name)).size).toBe(4);
+    expect(new Set([owner, trusted, stranger, admin].map((c) => c.auth)).size).toBe(4);
+  } finally { clock.mockRestore(); }
+});
 beforeEach(async () => {
   await Promise.all([owner, trusted, stranger, admin].map((c) => signOut(c.auth)));
   await clearEmulators();

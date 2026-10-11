@@ -404,7 +404,7 @@ private fun TrustedContactCard(
                     Text(contact.relationship, color = DealsMuted, fontSize = 12.sp)
                 }
                 ContactStatusChip(
-                    label = if (contact.paired) "Connected" else "Not connected",
+                    label = if (contact.paired) "Paired" else "Not paired",
                     connected = contact.paired,
                 )
             }
@@ -504,7 +504,7 @@ private fun TrustedContactFormDialog(
                     phone,
                     { phone = it },
                     label = { Text("Phone number") },
-                    supportingText = { Text(if (showErrors && !phoneValid) "Use international format, e.g. +15555550123" else "International format, e.g. +15555550123") },
+                    supportingText = { Text(if (showErrors && !phoneValid) "Enter a complete number, e.g. (780) 555-1234" else "10 digits or country code, e.g. (780) 555-1234") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("trustedContactPhone"),
                 )

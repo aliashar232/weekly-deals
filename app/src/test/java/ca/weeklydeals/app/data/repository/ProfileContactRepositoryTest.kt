@@ -78,4 +78,19 @@ class ProfileContactRepositoryTest {
         assertNull(repository.get(removed.id))
         assertEquals(listOf(retained), repository.sosRecipients())
     }
+
+    @Test fun addAndEditNormalizeCommonPhoneFormatsToTheSameStoredNumber() = runTest {
+        val repository = ContactRepository(db.contactDao)
+        val forms = listOf("7805551234", "780-555-1234", "(780) 555-1234", "+17805551234", "+1 (780) 555-1234", "1-780-555-1234")
+        forms.forEach { phone ->
+            val contact = repository.add("Morgan", phone, "Friend")
+            assertEquals("+17805551234", contact.phoneE164)
+            repository.update(contact.copy(phoneE164 = phone))
+            assertEquals("+17805551234", repository.get(contact.id)!!.phoneE164)
+        }
+        listOf("780555123", "78055512345", "+1780555123", "1234567890", "7801551234", "780abc1234", "++17805551234").forEach {
+            assertFalse(it, ContactRepository.validPhone(it))
+        }
+        assertEquals("+442079460123", ContactRepository.normalizePhone("+44 20 7946 0123"))
+    }
 }

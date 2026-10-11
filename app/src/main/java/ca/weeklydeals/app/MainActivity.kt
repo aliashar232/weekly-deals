@@ -44,6 +44,7 @@ import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatThreadUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
+import ca.weeklydeals.app.ui.dashboard.messagingContact
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
 import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
@@ -138,6 +139,8 @@ fun WeeklyDealsApp(
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
     var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
+    var chatPairingsVersion by remember { mutableStateOf(0) }
+    var chatOperationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var chatConversationId by remember { mutableStateOf<String?>(null) }
     var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
     var chatState by remember { mutableStateOf(ChatUiState()) }
@@ -151,6 +154,8 @@ fun WeeklyDealsApp(
     var pendingPin by remember { mutableStateOf<String?>(null) }
 
     fun exitToCover() {
+        chatOperationJob?.cancel()
+        chatOperationJob = null
         query = ""
         submittedQuery = ""
         tab = CoverTab.Home
@@ -203,7 +208,7 @@ fun WeeklyDealsApp(
 
     suspend fun refreshPairings(): List<ChatThreadUiModel> {
         val repository = getMessageRepository() ?: return emptyList()
-        val pairings = getFirebasePairingDataSource()?.listPairings().orEmpty()
+        val pairings = requireNotNull(getFirebasePairingDataSource()) { "Pairing service unavailable" }.listPairings()
         val contacts = getContactRepository()?.observeAll()?.first().orEmpty()
         val contactsById = contacts.associateBy(ContactEntity::id)
         val threads = pairings.map { pairing ->
@@ -211,12 +216,16 @@ fun WeeklyDealsApp(
             if (pairing.contactId.isNotBlank() && contactsById.containsKey(pairing.contactId)) {
                 getContactRepository()?.setPaired(pairing.contactId, pairing.partnerUid)
             }
-            val localContact = contactsById[pairing.contactId]
+            val localContact = messagingContact(pairing, contacts)
             val label = localContact?.name?.takeIf(String::isNotBlank)
                 ?: "Contact · ${pairing.partnerUid.takeLast(4)}"
             ChatThreadUiModel(id = pairing.conversationId, label = label)
         }
         chatThreads = threads
+        chatPairingsVersion += 1
+        chatState = chatState.copy(threads = threads,
+            unpairedContacts = contacts.filter { contact -> pairings.none { it.contactId == contact.id || it.partnerUid == contact.pairedUid } }
+                .map(ContactEntity::toTrustedContactUiModel), errorMessage = null)
         val selected = threads.firstOrNull { it.id == selectedChatThreadId } ?: threads.firstOrNull()
         if (selected != null) {
             selectedChatThreadId = selected.id
@@ -278,7 +287,7 @@ fun WeeklyDealsApp(
         }
     }
 
-    LaunchedEffect(screen, chatConversationId, chatRemoteConversationId) {
+    LaunchedEffect(screen, chatConversationId, chatRemoteConversationId, chatThreads, chatPairingsVersion) {
         if (screen != Screen.Dashboard) return@LaunchedEffect
         val repository = getMessageRepository()
         val conversationId = chatConversationId
@@ -293,7 +302,7 @@ fun WeeklyDealsApp(
                 repository = repository,
                 scope = this,
                 onError = {
-                    chatState = chatState.copy(errorMessage = "New messages could not be received.")
+                    chatState = chatState.copy(canSend = false, errorMessage = "Messaging connection could not be verified. Refresh connections to retry.")
                 },
             )
         } else {
@@ -303,10 +312,13 @@ fun WeeklyDealsApp(
             isLoading = true,
             threads = chatThreads,
             selectedThreadId = selectedChatThreadId,
+            canSend = listener != null,
+            unpairedContacts = chatState.unpairedContacts,
+            errorMessage = chatState.errorMessage,
             connectionMessage = if (listener == null) {
-                "Pair with a trusted contact to deliver messages to their device."
+                "No verified messaging connection. Adding contact details does not pair accounts. Refresh connections or open Trusted contacts to pair. Existing local history is preserved."
             } else {
-                null
+                "Encrypted messaging is available. Sent to server confirms upload; recipient delivery/read receipts are not implemented."
             },
         )
         try {
@@ -436,9 +448,24 @@ fun WeeklyDealsApp(
                     onRefreshResources = { resources?.refresh() },
                     onRetryResources = { resources?.retry() },
                     onQuickExit = ::exitToCover,
+                    onRefreshMessagePairings = {
+                        if (!chatState.isRefreshingPairings && !chatState.isSending) {
+                            chatOperationJob = scope.launch {
+                                chatState = chatState.copy(isRefreshingPairings = true, canSend = false, errorMessage = null)
+                                try {
+                                    kotlinx.coroutines.withTimeout(15_000) { refreshPairings() }
+                                } catch (error: CancellationException) {
+                                    if (error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                                    chatState = chatState.copy(canSend = false, errorMessage = "Connections timed out. Check your connection and refresh again.")
+                                } catch (_: Exception) {
+                                    chatState = chatState.copy(canSend = false, errorMessage = "Could not verify paired contacts. Check your account and connection, then refresh.")
+                                } finally { chatState = chatState.copy(isRefreshingPairings = false) }
+                            }
+                        }
+                    },
                     chatState = chatState,
                     onSelectChatThread = { id ->
-                        chatThreads.firstOrNull { it.id == id }?.let { thread ->
+                        chatThreads.firstOrNull { it.id == id && !chatState.isSending && !chatState.isRefreshingPairings }?.let { thread ->
                             selectedChatThreadId = thread.id
                             chatConversationId = thread.id
                             chatRemoteConversationId = thread.id
@@ -447,27 +474,33 @@ fun WeeklyDealsApp(
                     onSendChatMessage = { body ->
                         val repository = getMessageRepository()
                         val conversationId = chatConversationId
-                        if (repository == null || conversationId == null) {
+                        // Capture the selected recipient before suspension; changing tabs must not reroute a message.
+                        val remoteId = chatRemoteConversationId
+                        val syncSource = getFirebaseMessageDataSource()
+                        if (repository == null || conversationId == null || remoteId == null || syncSource == null ||
+                            !chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) {
                             chatState = chatState.copy(
-                                errorMessage = "Private message storage is unavailable.",
+                                errorMessage = "Select a verified paired contact before sending. Refresh connections if needed.",
                             )
                         } else {
                             chatState = chatState.copy(isSending = true, errorMessage = null)
-                            scope.launch {
+                            chatOperationJob = scope.launch {
                                 try {
                                     val saved = withContext(Dispatchers.IO) {
                                         repository.send(conversationId, body)
                                     }
-                                    val remoteId = chatRemoteConversationId
-                                    val syncSource = getFirebaseMessageDataSource()
-                                    if (saved != null && remoteId != null && syncSource != null) {
+                                    if (saved != null) {
                                         try {
                                             withContext(Dispatchers.IO) {
-                                                syncSource.send(remoteId, saved)
+                                                kotlinx.coroutines.withTimeout(15_000) { syncSource.send(remoteId, saved) }
                                                 repository.markSent(saved.id)
                                             }
                                         } catch (cancelled: CancellationException) {
-                                            throw cancelled
+                                            if (cancelled !is kotlinx.coroutines.TimeoutCancellationException) throw cancelled
+                                            withContext(Dispatchers.IO) { repository.markFailed(saved.id) }
+                                            chatState = chatState.copy(isSending = false,
+                                                errorMessage = "Upload is not confirmed. Saved on this device; a queued upload may complete when connectivity returns.")
+                                            return@launch
                                         } catch (_: Exception) {
                                             withContext(Dispatchers.IO) {
                                                 repository.markFailed(saved.id)

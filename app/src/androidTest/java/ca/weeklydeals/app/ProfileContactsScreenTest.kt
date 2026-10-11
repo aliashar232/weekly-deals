@@ -72,10 +72,11 @@ class ProfileContactsScreenTest {
         }
         ui.onNodeWithTag("editTrustedContact_contact").performScrollTo().performClick()
         ui.onNodeWithTag("trustedContactName").assertTextContains("Morgan").performTextReplacement("Updated")
+        ui.onNodeWithTag("trustedContactPhone").assertTextContains(original.phoneE164)
         ui.onNodeWithTag("trustedContactPhone").performTextReplacement("invalid")
         ui.onNodeWithTag("saveTrustedContact").performClick()
         ui.onNodeWithText("Edit trusted contact").assertIsDisplayed()
-        ui.onNodeWithTag("trustedContactPhone").performTextReplacement("+15555550123")
+        ui.onNodeWithTag("trustedContactPhone").performTextReplacement("(780) 555-1234")
         ui.onNodeWithTag("saveTrustedContact").performClick()
         ui.onNodeWithText("Updated").assertIsDisplayed()
         ui.onNodeWithTag("removeTrustedContact_contact").performScrollTo().performClick()

@@ -127,6 +127,7 @@ fun DashboardScreen(
     chatState: ChatUiState = ChatUiState(),
     onSendChatMessage: (String) -> Unit = {},
     onSelectChatThread: (String) -> Unit = {},
+    onRefreshMessagePairings: () -> Unit = {},
     resourcesState: ResourcesUiState = ResourcesUiState(isLoading = false),
     onRefreshResources: () -> Unit = {},
     onRetryResources: () -> Unit = {},
@@ -290,6 +291,8 @@ fun DashboardScreen(
                     state = chatState,
                     onSendMessage = onSendChatMessage,
                     onSelectThread = onSelectChatThread,
+                    onRefreshPairings = onRefreshMessagePairings,
+                    onOpenContacts = { destination = DashboardDestination.TrustedContacts },
                     modifier = Modifier.weight(1f),
                 )
             }

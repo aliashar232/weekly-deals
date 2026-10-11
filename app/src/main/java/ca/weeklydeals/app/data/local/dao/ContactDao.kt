@@ -3,6 +3,7 @@ package ca.weeklydeals.app.data.local.dao
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.Update
 import ca.weeklydeals.app.data.local.entity.ContactEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -19,6 +20,9 @@ interface ContactDao {
 
     @Upsert
     suspend fun upsert(contact: ContactEntity)
+
+    @Update
+    suspend fun updateExisting(contact: ContactEntity): Int
 
     @Query("DELETE FROM contacts WHERE id = :id")
     suspend fun delete(id: String)

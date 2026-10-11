@@ -30,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.SafeToStay
+import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -76,6 +78,8 @@ data class TrustedContactsUiState(
     val pairingMessage: String? = null,
     val pairingErrorMessage: String? = null,
     val inviteCode: String? = null,
+    val isSaving: Boolean = false,
+    val saveRevision: Int = 0,
 )
 
 /** Data collected by the add/edit form. Phone, email, and privateNote are local contact data. */
@@ -108,6 +112,9 @@ fun TrustedContactsScreen(
     var showAddForm by remember { mutableStateOf(false) }
     var pendingRemoval by remember { mutableStateOf<TrustedContactUiModel?>(null) }
     val formContact = editing
+    LaunchedEffect(state.saveRevision) {
+        if (state.saveRevision > 0) { showAddForm = false; editing = null }
+    }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -151,10 +158,10 @@ fun TrustedContactsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-
+        state.errorMessage?.let { Text(it, color = Color(0xFFB3261E)) }
         when {
             state.isLoading -> TrustedContactsLoading()
-            state.errorMessage != null -> TrustedContactsError(state.errorMessage, onRetry)
+            state.errorMessage != null && state.contacts.isEmpty() && !showAddForm -> TrustedContactsError(state.errorMessage, onRetry)
             state.contacts.isEmpty() -> TrustedContactsEmpty(onAdd = { showAddForm = true })
             else -> state.contacts.sortedWith(compareBy(TrustedContactUiModel::priority, TrustedContactUiModel::name))
                 .forEach { contact ->
@@ -188,11 +195,11 @@ fun TrustedContactsScreen(
         TrustedContactFormDialog(
             title = if (formContact == null) "Add trusted contact" else "Edit trusted contact",
             initialDraft = initialDraft,
+            saving = state.isSaving,
+            error = state.errorMessage,
             onDismiss = { showAddForm = false; editing = null },
             onSave = { draft ->
                 onSaveContact(formContact?.id, draft)
-                showAddForm = false
-                editing = null
             },
         )
     }
@@ -201,7 +208,7 @@ fun TrustedContactsScreen(
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
             title = { Text("Remove ${contact.name}?") },
-            text = { Text("This removes the contact from your trusted contacts list.") },
+            text = { Text("This removes the contact from your trusted contacts and SOS recipient lists on this device. Existing chat history and account pairing are retained.") },
             confirmButton = {
                 TextButton(
                     onClick = { onRemoveContact(contact.id); pendingRemoval = null },
@@ -416,7 +423,7 @@ private fun TrustedContactCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Include in SOS contact list", color = DealsText, fontSize = 13.sp)
-                    Text("Preference only in this prototype", color = DealsMuted, fontSize = 11.sp)
+                    Text("Saved on this device", color = DealsMuted, fontSize = 11.sp)
                 }
                 Switch(
                     checked = contact.sosRecipient,
@@ -432,7 +439,7 @@ private fun TrustedContactCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }
+                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).testTag("editTrustedContact_${contact.id}")) { Text("Edit") }
                 if (!contact.paired) {
                     OutlinedButton(
                         onClick = onInvite,
@@ -465,6 +472,8 @@ private fun ContactStatusChip(label: String, connected: Boolean) {
 private fun TrustedContactFormDialog(
     title: String,
     initialDraft: TrustedContactDraft,
+    saving: Boolean,
+    error: String?,
     onDismiss: () -> Unit,
     onSave: (TrustedContactDraft) -> Unit,
 ) {
@@ -476,8 +485,9 @@ private fun TrustedContactFormDialog(
     var safeToStay by remember(initialDraft) { mutableStateOf(initialDraft.safeToStay) }
     var sosRecipient by remember(initialDraft) { mutableStateOf(initialDraft.sosRecipient) }
     var showErrors by remember { mutableStateOf(false) }
-    val phoneValid = Regex("^\\+[1-9][0-9]{7,14}$").matches(phone.trim())
-    val formValid = name.isNotBlank() && relationship.isNotBlank() && phoneValid
+    val phoneValid = ContactRepository.validPhone(phone)
+    val emailValid = ContactRepository.validEmail(email)
+    val formValid = name.isNotBlank() && relationship.isNotBlank() && phoneValid && emailValid
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -487,6 +497,7 @@ private fun TrustedContactFormDialog(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                error?.let { Text(it, color = Color(0xFFB3261E)) }
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("trustedContactName"))
                 OutlinedTextField(
@@ -498,9 +509,11 @@ private fun TrustedContactFormDialog(
                     modifier = Modifier.fillMaxWidth().testTag("trustedContactPhone"),
                 )
                 OutlinedTextField(relationship, { relationship = it }, label = { Text("Relationship") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                    singleLine = true, modifier = Modifier.fillMaxWidth().testTag("trustedContactRelationship"))
                 OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                    isError = showErrors && !emailValid,
+                    supportingText = { if (showErrors && !emailValid) Text("Enter a valid email address or leave it blank.") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth().testTag("trustedContactEmail"))
                 Text("Can this person offer a safe place to stay?", color = DealsText, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
@@ -550,6 +563,7 @@ private fun TrustedContactFormDialog(
                     }
                 },
                 modifier = Modifier.testTag("saveTrustedContact"),
+                enabled = !saving,
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) { Text("Save contact") }
         },

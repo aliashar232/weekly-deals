@@ -24,6 +24,11 @@ import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
+import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.remote.ProfileSharing
+import ca.weeklydeals.app.data.auth.Role
+import ca.weeklydeals.app.ui.profile.ProfileViewModel
+import ca.weeklydeals.app.ui.profile.ProfileUiState
 import ca.weeklydeals.app.ui.resources.ResourcesViewModel
 import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.data.repository.NoteRepository
@@ -78,6 +83,9 @@ class MainActivity : ComponentActivity() {
                     getContactRepository = { container.contactRepository },
                     getNoteRepository = { container.noteRepository },
                     getResourceRepository = { container.resourceRepository },
+                    getProfileRepository = { container.profileRepository },
+                    getProfileSharing = { container.profileSharing },
+                    getCurrentRole = { container.authManager.currentRole() },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
                 )
@@ -117,6 +125,9 @@ fun WeeklyDealsApp(
     getContactRepository: () -> ContactRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getResourceRepository: () -> ResourceRepository? = { null },
+    getProfileRepository: () -> ProfileRepository? = { null },
+    getProfileSharing: () -> ProfileSharing? = { null },
+    getCurrentRole: suspend () -> Role? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
 ) {
@@ -143,7 +154,7 @@ fun WeeklyDealsApp(
         query = ""
         submittedQuery = ""
         tab = CoverTab.Home
-        // This mock UI stores contact entries only in memory until persistence is wired in.
+        // Clear private UI state while the encrypted repositories are locked.
         trustedContacts = emptyList()
         trustedContactsUiState = TrustedContactsUiState()
         chatConversationId = null
@@ -408,7 +419,19 @@ fun WeeklyDealsApp(
                     } else null
                     val resourcesState = resources?.state?.collectAsStateWithLifecycle()?.value
                         ?: ResourcesUiState(isLoading = false, loadError = "Unlock your private store to load services.")
+                    val profileRepository = remember { getProfileRepository() }
+                    val profile = if (profileRepository != null) {
+                        viewModel<ProfileViewModel>(viewModelStoreOwner = journalOwner) {
+                            ProfileViewModel(profileRepository, getProfileSharing(), getCurrentRole)
+                        }
+                    } else null
+                    val profileState = profile?.state?.collectAsStateWithLifecycle()?.value
+                        ?: ProfileUiState(loading = false, error = "Unlock your private store to load your profile.")
                     DashboardScreen(
+                    profileState = profileState,
+                    onSaveProfile = { profile?.save(it) },
+                    onReloadProfile = { profile?.reload() },
+                    onRetryProfileSharing = { profile?.retryPublish() },
                     resourcesState = resourcesState,
                     onRefreshResources = { resources?.refresh() },
                     onRetryResources = { resources?.retry() },
@@ -499,9 +522,11 @@ fun WeeklyDealsApp(
                             trustedContactsUiState = trustedContactsUiState.copy(
                                 errorMessage = "Private contact storage is unavailable.",
                             )
-                        } else scope.launch {
+                        } else if (!trustedContactsUiState.isSaving) scope.launch {
+                            trustedContactsUiState = trustedContactsUiState.copy(isSaving = true, errorMessage = null)
                             try {
                                 val old = id?.let { contacts.get(it) }
+                                check(id == null || old != null) { "Contact no longer exists" }
                                 if (old == null) {
                                     contacts.add(
                                         name = draft.name,
@@ -510,6 +535,7 @@ fun WeeklyDealsApp(
                                         email = draft.email.takeIf(String::isNotBlank),
                                         privateNote = draft.privateNote,
                                         safeToStay = draft.safeToStay,
+                                        sosRecipient = draft.sosRecipient,
                                     )
                                 } else {
                                     contacts.update(
@@ -524,24 +550,41 @@ fun WeeklyDealsApp(
                                         ),
                                     )
                                 }
-                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null,
+                                    saveRevision = trustedContactsUiState.saveRevision + 1)
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
-                                    errorMessage = "Contact could not be saved. Check the phone number and try again.",
+                                    errorMessage = "Contact could not be saved. Check the name, relationship, phone and optional email, then try again.",
                                 )
+                            } finally {
+                                trustedContactsUiState = trustedContactsUiState.copy(isSaving = false)
                             }
                         }
                     },
                     onRemoveTrustedContact = { id ->
                         val contacts = getContactRepository()
-                        if (contacts != null) scope.launch { contacts.remove(id) }
+                        scope.launch {
+                            try {
+                                checkNotNull(contacts) { "Private storage unavailable" }.remove(id)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "Contact could not be removed. Try again.")
+                            }
+                        }
                     },
                     onSetSosRecipient = { id, selected ->
                         val contacts = getContactRepository()
                         if (contacts != null) scope.launch {
-                            contacts.get(id)?.let { contacts.update(it.copy(sosRecipient = selected)) }
+                            try {
+                                contacts.get(id)?.let { contacts.update(it.copy(sosRecipient = selected)) }
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "SOS selection could not be saved. Try again.")
+                            }
                         }
                     },
                     onInviteTrustedContact = { id ->

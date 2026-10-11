@@ -33,6 +33,9 @@ public class ProfileRepository(
         sharedFields: Set<String> = emptySet(),
     ): ProfileEntity {
         requireShareable(sharedFields)
+        require(listOf(situationSummary, documentsToGather, medicalInfo).all { it.length <= 4000 }) {
+            "Profile fields must be at most 4000 characters"
+        }
         return writeLock.withLock {
             val updated = (profileDao.get() ?: ProfileEntity()).copy(
                 situationSummary = situationSummary,
@@ -58,6 +61,13 @@ public class ProfileRepository(
     private fun requireShareable(fields: Set<String>) {
         require(SHAREABLE_FIELDS.containsAll(fields)) { "Unknown profile field" }
     }
+
+    /** The only data permitted in a profile upload; unselected values are absent entirely. */
+    public fun sharedProjection(profile: ProfileEntity): Map<String, String> = mapOf(
+        FIELD_SITUATION_SUMMARY to profile.situationSummary,
+        FIELD_DOCUMENTS_TO_GATHER to profile.documentsToGather,
+        FIELD_MEDICAL_INFO to profile.medicalInfo,
+    ).filterKeys { it in profile.sharedFields }
 
     public companion object {
         public const val FIELD_SITUATION_SUMMARY: String = "situationSummary"

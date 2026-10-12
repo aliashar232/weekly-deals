@@ -9,17 +9,17 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
-import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 
 class FirebaseClients(
     val auth: FirebaseAuth,
-    val functions: FirebaseFunctions,
     val firestore: FirebaseFirestore,
-    val storage: FirebaseStorage,
-    /** Null against the emulators or without a sender ID: the emulator suite cannot deliver pushes. */
     val messaging: FirebaseMessaging?,
+    // Used only by encrypted document support cases/sharing. Auth/pairing/profiles use Firestore.
+    val functions: FirebaseFunctions,
+    val storage: FirebaseStorage?,
 )
 
 /**
@@ -27,18 +27,15 @@ class FirebaseClients(
  * (design doc 1.6). Debug builds use the local emulators unless configured otherwise.
  */
 object FirebaseSetup {
-    /** Must match the region in functions/src/index.ts. */
-    const val FUNCTIONS_REGION = "northamerica-northeast1"
-
     private const val EMULATOR_PROJECT_ID = "demo-deals"
     private const val EMULATOR_API_KEY = "AIzaFakeKeyForTheLocalFirebaseEmulator0"
     private const val AUTH_EMULATOR_PORT = 9099
-    private const val FUNCTIONS_EMULATOR_PORT = 5001
     private const val FIRESTORE_EMULATOR_PORT = 8080
+    private const val FUNCTIONS_EMULATOR_PORT = 5001
     private const val STORAGE_EMULATOR_PORT = 9199
     private const val TAG = "FirebaseSetup"
 
-    // Firestore and Storage reject emulator and cache settings once started, so a second
+    // Firestore rejects emulator and cache settings once started, so a second
     // connect() must reuse the first result instead of configuring them again.
     @Volatile
     private var clients: FirebaseClients? = null
@@ -56,28 +53,33 @@ object FirebaseSetup {
     private fun connect(context: Context, options: FirebaseOptions): FirebaseClients {
         val app = FirebaseApp.getApps(context).firstOrNull() ?: FirebaseApp.initializeApp(context, options)
         val auth = FirebaseAuth.getInstance(app)
-        val functions = FirebaseFunctions.getInstance(app, FUNCTIONS_REGION)
         val firestore = FirebaseFirestore.getInstance(app)
+        val functions = FirebaseFunctions.getInstance(app, "northamerica-northeast1")
+        val storage = documentStorage(app)
         // Memory cache only: offline data belongs in the SQLCipher database, and a disk
         // cache would be plaintext outside it (design doc 3.3.3.e).
         firestore.firestoreSettings = FirebaseFirestoreSettings.Builder()
             .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
             .build()
-        val storage = FirebaseStorage.getInstance(app)
         if (BuildConfig.FIREBASE_USE_EMULATOR) {
             auth.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, AUTH_EMULATOR_PORT)
-            functions.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FUNCTIONS_EMULATOR_PORT)
             firestore.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FIRESTORE_EMULATOR_PORT)
-            storage.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, STORAGE_EMULATOR_PORT)
+            functions.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FUNCTIONS_EMULATOR_PORT)
+            storage?.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, STORAGE_EMULATOR_PORT)
         }
-        val messaging = if (!BuildConfig.FIREBASE_USE_EMULATOR && options.gcmSenderId != null) {
-            // The app above is the default one, which is the only one FCM supports.
+        // FCM is not emulated. Keep it disabled for demo-deals and when the project
+        // sender ID is not configured; push registration is best-effort in the app.
+        val messaging = if (!BuildConfig.FIREBASE_USE_EMULATOR && BuildConfig.FIREBASE_SENDER_ID.isNotBlank()) {
             FirebaseMessaging.getInstance()
         } else {
             null
         }
-        return FirebaseClients(auth, functions, firestore, storage, messaging)
+        return FirebaseClients(auth, firestore, messaging, functions, storage)
     }
+
+    /** A Spark client without a document bucket must still be able to authenticate and pair. */
+    internal fun documentStorage(app: FirebaseApp): FirebaseStorage? =
+        app.options.storageBucket?.takeIf(String::isNotBlank)?.let { FirebaseStorage.getInstance(app) }
 
     private fun options(): FirebaseOptions? {
         if (BuildConfig.FIREBASE_USE_EMULATOR) {
@@ -85,6 +87,7 @@ object FirebaseSetup {
             // reaches real servers.
             return FirebaseOptions.Builder()
                 .setProjectId(EMULATOR_PROJECT_ID)
+                .setStorageBucket("demo-deals.appspot.com")
                 .setApiKey(EMULATOR_API_KEY)
                 .setApplicationId("1:000000000000:android:0000000000000000")
                 .build()
@@ -93,11 +96,14 @@ object FirebaseSetup {
         val apiKey = BuildConfig.FIREBASE_API_KEY
         val appId = BuildConfig.FIREBASE_APP_ID
         if (projectId.isBlank() || apiKey.isBlank() || appId.isBlank()) return null
-        return FirebaseOptions.Builder()
+        val builder = FirebaseOptions.Builder()
+            .apply { if (BuildConfig.FIREBASE_STORAGE_BUCKET.isNotBlank()) setStorageBucket(BuildConfig.FIREBASE_STORAGE_BUCKET) }
             .setProjectId(projectId)
             .setApiKey(apiKey)
             .setApplicationId(appId)
-            .apply { BuildConfig.FIREBASE_SENDER_ID.takeIf(String::isNotBlank)?.let { setGcmSenderId(it) } }
-            .build()
+        if (BuildConfig.FIREBASE_SENDER_ID.isNotBlank()) {
+            builder.setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID)
+        }
+        return builder.build()
     }
 }

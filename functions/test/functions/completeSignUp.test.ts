@@ -193,6 +193,33 @@ describe("completeSignUp for a trusted person", () => {
     expect((await inviteDoc(code).get()).data()).toMatchObject({ status: "accepted", trustedUid: uid });
   });
 
+  it("writes the pairing in the client format keyed by survivor and trusted uid", async () => {
+    const { code, survivorUid } = await createInvite();
+    const uid = await signUpNewUser();
+
+    const result = await completeSignUp({ role: "trusted", inviteCode: code, publicKey: publicKey() });
+
+    const expectedId = `${survivorUid}:${uid}`;
+    const data = result.data as { pairing: { pairingId: string; conversationId: string } };
+    expect(data.pairing.pairingId).toBe(expectedId);
+    expect(data.pairing.conversationId).toBe(expectedId);
+    const pairing = await adminDb().collection("pairings").doc(expectedId).get();
+    expect(pairing.data()).toMatchObject({
+      survivorUid,
+      trustedUid: uid,
+      status: "accepted",
+      conversationId: expectedId,
+      inviteId: inviteDoc(code).id,
+    });
+    const conversation = await adminDb().collection("conversations").doc(expectedId).get();
+    expect(conversation.data()).toMatchObject({
+      members: [survivorUid, uid],
+      kind: "TRUSTED",
+      pairingId: expectedId,
+      archived: false,
+    });
+  });
+
   it.each([
     ["no invite code", () => ({ role: "trusted", publicKey: publicKey() })],
     ["a malformed invite code", () => ({ role: "trusted", inviteCode: "not a code", publicKey: publicKey() })],

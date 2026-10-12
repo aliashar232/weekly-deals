@@ -84,6 +84,7 @@ private enum class DashboardDestination(
     Profile("Your information"),
     ShareLocation("Share location"),
     Messages("Messages"),
+    Archive("Archived conversations"),
     Assistant("AI assistant"),
     Documents("Documents"),
     Notes("Notes & incidents"),
@@ -114,6 +115,25 @@ private val dashboardFeatures = listOf(
 @Composable
 fun DashboardScreen(
     onQuickExit: () -> Unit,
+    startInDocuments: Boolean = false,
+    documentsState: ca.weeklydeals.app.ui.documents.DocumentsUiState = ca.weeklydeals.app.ui.documents.DocumentsUiState(),
+    pendingDocumentUri: android.net.Uri? = null,
+    onPickDocument: (Boolean) -> Unit = {},
+    onImportDocument: (android.net.Uri, ca.weeklydeals.app.data.local.entity.DocCategory, Boolean) -> Unit = { _, _, _ -> },
+    onCreateDocumentInvite: () -> Unit = {},
+    onAcceptDocumentInvite: (String) -> Unit = {},
+    onRefreshDocuments: () -> Unit = {},
+    onShareDocument: (String, ca.weeklydeals.app.data.remote.DocumentCase) -> Unit = { _, _ -> },
+    onRevokeDocument: (String) -> Unit = {},
+    onPreviewDocument: (String) -> Unit = {},
+    onPreviewSharedDocument: (ca.weeklydeals.app.data.remote.SharedDocument) -> Unit = {},
+    onCloseDocumentPreview: () -> Unit = {},
+    archiveState: ca.weeklydeals.app.ui.archive.ArchiveUiState = ca.weeklydeals.app.ui.archive.ArchiveUiState(),
+    archiveLabels: Map<String, String> = emptyMap(),
+    onOpenArchive: (String) -> Unit = {},
+    onCloseArchive: () -> Unit = {},
+    onDeleteArchive: (String) -> Unit = {},
+    onArchiveConversation: () -> Unit = {},
     profileState: ProfileUiState = ProfileUiState(),
     onSaveProfile: (ProfileEntity) -> Unit = {},
     onReloadProfile: () -> Unit = {},
@@ -149,7 +169,7 @@ fun DashboardScreen(
     /** Last-seen sharing switch (#31.3) shown on Trusted contacts. */
     lastSeenSharingCard: (@Composable () -> Unit)? = null,
 ) {
-    var destination by remember { mutableStateOf(DashboardDestination.Home) }
+    var destination by remember { mutableStateOf(if (startInDocuments) DashboardDestination.Documents else DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
@@ -244,6 +264,19 @@ fun DashboardScreen(
                     }
                 }
             }
+        } else if (destination == DashboardDestination.Documents) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text("← Your space") }
+                ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
+                    onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
+                    onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.Archive) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Messages }) { Text("← Messages") }
+                ca.weeklydeals.app.ui.archive.ArchiveScreen(archiveState, archiveLabels,
+                    onOpenArchive, onCloseArchive, onDeleteArchive, Modifier.weight(1f))
+            }
         } else if (destination == DashboardDestination.Profile) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = DashboardDestination.Home }) { Text("← Your space") }
@@ -313,6 +346,8 @@ fun DashboardScreen(
                     onSelectThread = onSelectChatThread,
                     onRefreshPairings = onRefreshMessagePairings,
                     onOpenContacts = { destination = DashboardDestination.TrustedContacts },
+                    onOpenArchive = { destination = DashboardDestination.Archive },
+                    onArchiveConversation = onArchiveConversation,
                     modifier = Modifier.weight(1f),
                 )
             }

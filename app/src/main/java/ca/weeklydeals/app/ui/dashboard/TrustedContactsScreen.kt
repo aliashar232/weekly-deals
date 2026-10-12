@@ -268,10 +268,12 @@ private fun InviteCodePanel(
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = code,
-                onValueChange = { code = it.uppercase().filter { char -> char.isLetterOrDigit() }.take(8) },
+                onValueChange = {
+                    code = it.uppercase().filter { char -> char in "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" }.take(20)
+                },
                 modifier = Modifier.fillMaxWidth().testTag("trustedContactInviteCode"),
                 label = { Text("Invite code") },
-                placeholder = { Text("ABCD2345") },
+                placeholder = { Text("7K3M9Q2W4X6B8C5D2FHG") },
                 singleLine = true,
                 enabled = pairingAvailable && !state.isPairingBusy,
             )
@@ -281,7 +283,7 @@ private fun InviteCodePanel(
                     onAcceptInvite(code.trim())
                     code = ""
                 },
-                enabled = pairingAvailable && code.length == 8 && !state.isPairingBusy,
+                enabled = pairingAvailable && code.length == 20 && !state.isPairingBusy,
                 modifier = Modifier.fillMaxWidth().testTag("acceptTrustedContactInvite"),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) {
@@ -303,7 +305,7 @@ private fun InviteCodePanel(
                         invite,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag("trustedContactInviteResult"),
                         color = DealsGreen,
-                        fontSize = 24.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )

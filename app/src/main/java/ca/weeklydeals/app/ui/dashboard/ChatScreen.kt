@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +84,8 @@ fun ChatScreen(
     onSelectThread: (String) -> Unit = {},
     onRefreshPairings: () -> Unit = {},
     onOpenContacts: () -> Unit = {},
+    onOpenArchive: () -> Unit = {},
+    onArchiveConversation: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -95,6 +98,11 @@ fun ChatScreen(
     }
 
     Column(modifier.fillMaxSize().background(Color.White)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Button(onClick = onOpenArchive, modifier = Modifier.testTag("openArchives")) { Text("Archives") }
+            TextButton(onClick = onArchiveConversation, enabled = state.selectedThreadId != null && !state.isSending && !state.isRefreshingPairings,
+                modifier = Modifier.testTag("archiveConversation")) { Text("Archive conversation") }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onRefreshPairings, enabled = !state.isRefreshingPairings && !state.isSending,
                 modifier = Modifier.testTag("refreshMessageContacts")) { Text("Refresh connections") }

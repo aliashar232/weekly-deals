@@ -22,6 +22,7 @@ import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.remote.FirebasePushTokenRepository
 import ca.weeklydeals.app.data.remote.FirebaseProfileSharing
+import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.repository.ContactRepository
@@ -59,8 +60,9 @@ class AppContainer(private val context: Context) {
         firebaseClients
             ?.let { clients ->
                 FirebaseAuthRepository(
-                    clients.auth,
-                    clients.functions,
+                    auth = clients.auth,
+                    firestore = clients.firestore,
+                    functions = clients.functions,
                     // Trusted sign-up sends this device's public key; null without a cipher.
                     currentUserPublicKey = conversationCipher?.let { cipher -> { cipher.publicKeyForCurrentUser() } },
                 )
@@ -76,7 +78,10 @@ class AppContainer(private val context: Context) {
 
     val firebasePairingDataSource: FirebasePairingDataSource?
         get() = firebaseClients?.let { clients ->
-            conversationCipher?.let { cipher -> FirebasePairingDataSource(clients.functions, cipher) }
+            conversationCipher?.let { cipher ->
+                // Functions fills the trusted dashboard's partner last-seen (#10) via listTrustedContactPairings.
+                FirebasePairingDataSource(clients.firestore, clients.auth, cipher, clients.functions)
+            }
         }
 
     val firebaseMessageDataSource: FirebaseMessageDataSource?
@@ -121,7 +126,15 @@ class AppContainer(private val context: Context) {
         appScope.launch { registration.onNewToken(token) }
     }
     val profileSharing: FirebaseProfileSharing?
-        get() = firebaseClients?.let { FirebaseProfileSharing(it.functions) }
+        get() = firebaseClients?.let { FirebaseProfileSharing(it.firestore, it.auth) }
+
+    val documentSharing: FirebaseDocumentSharing?
+        get() = firebaseClients?.let { clients ->
+            val storage = clients.storage ?: return@let null
+            conversationCipher?.let { cipher ->
+                FirebaseDocumentSharing(clients.functions, clients.firestore, storage, clients.auth, cipher)
+            }
+        }
 
     /** One data source serves both the survivor and the staff side of support (#34). */
     private val supportDataSource: FirebaseSupportDataSource? by lazy {

@@ -16,4 +16,5 @@ data class DocumentEntity(
     val sizeBytes: Long,
     val shared: Boolean = false,
     val createdAt: Long,
+    @androidx.room.ColumnInfo(defaultValue = "0") val sensitive: Boolean = false,
 )

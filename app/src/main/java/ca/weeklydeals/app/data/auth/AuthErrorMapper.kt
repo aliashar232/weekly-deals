@@ -9,10 +9,11 @@ import com.google.firebase.auth.FirebaseAuthMultiFactorException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.MultiFactorResolver
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import java.io.IOException
 
-/** Maps Firebase Auth and Cloud Functions failures to [AuthError]. */
+/** Maps Firebase Authentication, Firestore and Cloud Functions failures to [AuthError]. */
 internal object AuthErrorMapper {
     private const val INVALID_EMAIL = "ERROR_INVALID_EMAIL"
     private const val EXPIRED = "expired"
@@ -33,6 +34,7 @@ internal object AuthErrorMapper {
         is FirebaseAuthMultiFactorException -> AuthError.MfaRequired(FirebaseMfaChallenge(error.resolver))
         is FirebaseTooManyRequestsException -> AuthError.TooManyRequests
         is FirebaseNetworkException -> AuthError.Network
+        is FirebaseFirestoreException -> mapFirestoreError(error)
         is FirebaseFunctionsException -> mapFunctionsError(error, inviteSignUp)
         is FirebaseException -> if (isConnectionFailure(error)) AuthError.Network else AuthError.Unknown
         else -> AuthError.Unknown
@@ -72,6 +74,17 @@ internal object AuthErrorMapper {
         // The SDK reports a dropped connection as INTERNAL with the IOException as cause.
         FirebaseFunctionsException.Code.INTERNAL ->
             if (error.cause is IOException) AuthError.Network else AuthError.Unknown
+        else -> AuthError.Unknown
+    }
+
+    private fun mapFirestoreError(error: FirebaseFirestoreException): AuthError = when (error.code) {
+        FirebaseFirestoreException.Code.ALREADY_EXISTS -> AuthError.RoleAlreadySet
+        FirebaseFirestoreException.Code.PERMISSION_DENIED -> AuthError.PermissionDenied
+        FirebaseFirestoreException.Code.UNAVAILABLE,
+        FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> AuthError.Network
+        FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED -> AuthError.TooManyRequests
+        FirebaseFirestoreException.Code.INTERNAL ->
+            if (isConnectionFailure(error)) AuthError.Network else AuthError.Unknown
         else -> AuthError.Unknown
     }
 

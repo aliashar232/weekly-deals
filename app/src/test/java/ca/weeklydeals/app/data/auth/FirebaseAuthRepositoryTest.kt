@@ -11,6 +11,12 @@ import com.google.firebase.auth.FirebaseAuthMultiFactorException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GetTokenResult
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableReference
@@ -32,13 +38,16 @@ import com.google.firebase.auth.AuthResult as FirebaseAuthResult
 class FirebaseAuthRepositoryTest {
 
     private val auth = mockk<FirebaseAuth>(relaxUnitFun = true)
+    private val firestore = mockk<FirebaseFirestore>()
+    private val users = mockk<CollectionReference>()
+    private val userDocument = mockk<DocumentReference>()
     private val functions = mockk<FirebaseFunctions>()
     private val completeSignUp = mockk<HttpsCallableReference>()
     private val user = mockk<FirebaseUser> { every { uid } returns UID }
     private val logs = mutableListOf<String>()
-    private val repository = FirebaseAuthRepository(auth, functions, log = { logs += it })
+    private val repository = FirebaseAuthRepository(auth, firestore, functions, log = { logs += it })
     private val inviteRepository =
-        FirebaseAuthRepository(auth, functions, log = { logs += it }, currentUserPublicKey = { PUBLIC_KEY })
+        FirebaseAuthRepository(auth, firestore, functions, log = { logs += it }, currentUserPublicKey = { PUBLIC_KEY })
 
     private fun <T> failed(error: Exception): Task<T> = Tasks.forException(error)
 
@@ -50,53 +59,62 @@ class FirebaseAuthRepositoryTest {
 
     private fun givenCreateUserSucceeds() {
         every { auth.createUserWithEmailAndPassword(EMAIL, PASSWORD) } returns signedIn()
-        every { functions.getHttpsCallable("completeSignUp") } returns completeSignUp
+        every { firestore.collection("users") } returns users
+        every { users.document(UID) } returns userDocument
+        every { userDocument.set(any()) } returns Tasks.forResult(null)
+    }
+
+    private fun givenRoleDocument(role: String?) {
+        every { firestore.collection("users") } returns users
+        every { users.document(UID) } returns userDocument
+        val snapshot = mockk<DocumentSnapshot>()
+        every { snapshot.get("role") } returns role
+        every { userDocument.get() } returns Tasks.forResult(snapshot)
     }
 
     private fun givenCompleteSignUpReturns(task: Task<HttpsCallableResult>) {
+        every { functions.getHttpsCallable("completeSignUp") } returns completeSignUp
         every { completeSignUp.call(any()) } returns task
     }
 
     // signUp
 
     @Test
-    fun `signUp creates the user, sets the role, then refreshes the token`() = runTest {
+    fun `signUp creates the user, saves the role in Firestore, then refreshes the token`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(Tasks.forResult(callableResult()))
-        every { user.getIdToken(true) } returns token("survivor")
+        every { user.getIdToken(true) } returns token(null)
 
         val result = repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR)
 
         assertEquals(AuthResult.Success(Role.SURVIVOR), result)
         verifyOrder {
             auth.createUserWithEmailAndPassword(EMAIL, PASSWORD)
-            completeSignUp.call(mapOf("role" to "survivor"))
+            userDocument.set(match<Map<String, Any>> { it["role"] == "survivor" && it["createdAt"] is FieldValue })
             user.getIdToken(true)
         }
         verify(exactly = 0) { user.delete() }
     }
 
     @Test
-    fun `signUp sends the trusted claim value`() = runTest {
+    fun `signUp saves the trusted role value`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(Tasks.forResult(callableResult()))
-        every { user.getIdToken(true) } returns token("trusted")
+        every { user.getIdToken(true) } returns token(null)
 
         assertEquals(AuthResult.Success(Role.TRUSTED), repository.signUp(EMAIL, PASSWORD, Role.TRUSTED))
-        verify { completeSignUp.call(mapOf("role" to "trusted")) }
+        verify { userDocument.set(match<Map<String, Any>> { it["role"] == "trusted" }) }
     }
 
     @Test
     fun `signUp refuses ADMIN without touching Firebase`() = runTest {
         assertEquals(AuthResult.Failure(AuthError.PermissionDenied), repository.signUp(EMAIL, PASSWORD, Role.ADMIN))
 
-        verify { listOf(auth, functions) wasNot Called }
+        verify { listOf(auth, firestore, functions) wasNot Called }
     }
 
     @Test
-    fun `signUp deletes the new user when completeSignUp fails`() = runTest {
+    fun `signUp deletes the new user when its Firestore role write fails`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(failed(functionsError(FirebaseFunctionsException.Code.UNAVAILABLE)))
+        every { userDocument.set(any()) } returns failed(FirebaseNetworkException("offline"))
         every { user.delete() } returns Tasks.forResult(null)
 
         val result = repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR)
@@ -110,9 +128,9 @@ class FirebaseAuthRepositoryTest {
     }
 
     @Test
-    fun `signUp still signs out and returns the original error when the delete also fails`() = runTest {
+    fun `signUp still signs out and returns the original error when cleanup also fails`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(failed(functionsError(FirebaseFunctionsException.Code.ALREADY_EXISTS)))
+        every { userDocument.set(any()) } returns failed(firestoreError(FirebaseFirestoreException.Code.ALREADY_EXISTS))
         every { user.delete() } returns failed(FirebaseNetworkException("offline"))
 
         val result = repository.signUp(EMAIL, PASSWORD, Role.TRUSTED)
@@ -122,18 +140,17 @@ class FirebaseAuthRepositoryTest {
     }
 
     @Test
-    fun `signUp maps a create-user failure and never calls the function`() = runTest {
+    fun `signUp maps a create-user failure and never touches Firestore`() = runTest {
         every { auth.createUserWithEmailAndPassword(EMAIL, PASSWORD) } returns
             failed(FirebaseAuthUserCollisionException("ERROR_EMAIL_ALREADY_IN_USE", "taken"))
 
         assertEquals(AuthResult.Failure(AuthError.EmailAlreadyInUse), repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR))
-        verify { functions wasNot Called }
+        verify { listOf(firestore, functions) wasNot Called }
     }
 
     @Test
     fun `signUp succeeds even if the token refresh fails, since the role is already set`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(Tasks.forResult(callableResult()))
         every { user.getIdToken(true) } returns failed(FirebaseNetworkException("offline"))
 
         assertEquals(AuthResult.Success(Role.SURVIVOR), repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR))
@@ -143,7 +160,7 @@ class FirebaseAuthRepositoryTest {
     @Test
     fun `logs name only the operation and error type`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(failed(functionsError(FirebaseFunctionsException.Code.UNAVAILABLE)))
+        every { userDocument.set(any()) } returns failed(FirebaseNetworkException("offline"))
         every { user.delete() } returns Tasks.forResult(null)
 
         repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR)
@@ -169,16 +186,17 @@ class FirebaseAuthRepositoryTest {
             user.getIdToken(true)
         }
         verify(exactly = 0) { user.delete() }
+        verify(exactly = 0) { userDocument.set(any()) }
     }
 
     @Test
     fun `a survivor sign-up never sends an invite code or key`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(Tasks.forResult(callableResult()))
-        every { user.getIdToken(true) } returns token("survivor")
+        every { user.getIdToken(true) } returns token(null)
 
         assertEquals(AuthResult.Success(Role.SURVIVOR), inviteRepository.signUp(EMAIL, PASSWORD, Role.SURVIVOR, "  "))
-        verify { completeSignUp.call(mapOf("role" to "survivor")) }
+        verify { userDocument.set(match<Map<String, Any>> { it.keys == setOf("role", "createdAt") && it["role"] == "survivor" }) }
+        verify { functions wasNot Called }
     }
 
     @Test
@@ -188,7 +206,7 @@ class FirebaseAuthRepositoryTest {
             inviteRepository.signUp(EMAIL, PASSWORD, Role.SURVIVOR, INVITE_CODE),
         )
 
-        verify { listOf(auth, functions) wasNot Called }
+        verify { listOf(auth, firestore, functions) wasNot Called }
     }
 
     @Test
@@ -243,7 +261,7 @@ class FirebaseAuthRepositoryTest {
         givenCreateUserSucceeds()
         every { user.delete() } returns Tasks.forResult(null)
         val failingKey = FirebaseAuthRepository(
-            auth, functions, log = { logs += it }, currentUserPublicKey = { error("keystore unavailable") },
+            auth, firestore, functions, log = { logs += it }, currentUserPublicKey = { error("keystore unavailable") },
         )
 
         assertEquals(AuthResult.Failure(AuthError.Unknown), failingKey.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE))
@@ -254,9 +272,9 @@ class FirebaseAuthRepositoryTest {
     // signIn
 
     @Test
-    fun `signIn returns the role from the token`() = runTest {
+    fun `signIn returns the role from the Firestore user document`() = runTest {
         every { auth.signInWithEmailAndPassword(EMAIL, PASSWORD) } returns signedIn()
-        every { user.getIdToken(false) } returns token("admin")
+        givenRoleDocument("admin")
 
         assertEquals(AuthResult.Success(Role.ADMIN), repository.signIn(EMAIL, PASSWORD))
     }
@@ -264,6 +282,7 @@ class FirebaseAuthRepositoryTest {
     @Test
     fun `signIn signs out an account without a role`() = runTest {
         every { auth.signInWithEmailAndPassword(EMAIL, PASSWORD) } returns signedIn()
+        givenRoleDocument(null)
         every { user.getIdToken(false) } returns token(null)
 
         assertEquals(AuthResult.Failure(AuthError.Unknown), repository.signIn(EMAIL, PASSWORD))
@@ -327,6 +346,7 @@ class FirebaseAuthRepositoryTest {
         assertEquals(null, repository.currentRole())
 
         every { auth.currentUser } returns user
+        givenRoleDocument(null)
         every { user.getIdToken(false) } returns token("trusted")
         assertEquals(Role.TRUSTED, repository.currentRole())
 
@@ -351,18 +371,19 @@ class FirebaseAuthRepositoryTest {
             assertEquals(AuthState.SignedOut, awaitItem())
 
             every { auth.currentUser } returns user
+            givenRoleDocument(null)
             every { user.getIdToken(false) } returns token(null)
             tokenChanged()
             assertEquals(AuthState.MissingRole(UID), awaitItem())
 
-            every { user.getIdToken(false) } returns token("survivor")
+            givenRoleDocument("survivor")
             tokenChanged()
             assertEquals(AuthState.SignedIn(UID, Role.SURVIVOR), awaitItem())
 
             tokenChanged()
             expectNoEvents()
 
-            every { user.getIdToken(false) } returns failed(FirebaseNetworkException("offline"))
+            every { userDocument.get() } returns failed(FirebaseNetworkException("offline"))
             tokenChanged()
             assertEquals(AuthState.RoleUnavailable(UID), awaitItem())
 

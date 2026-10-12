@@ -51,6 +51,7 @@ public class DocumentRepository(
         bytes: ByteArray,
         category: DocCategory = DocCategory.OTHER,
         shared: Boolean = false,
+        sensitive: Boolean = false,
     ): DocumentEntity = withContext(Dispatchers.IO) {
         try {
             val id = UUID.randomUUID().toString()
@@ -72,6 +73,7 @@ public class DocumentRepository(
                     sizeBytes = bytes.size.toLong(),
                     shared = shared,
                     createdAt = clock(),
+                    sensitive = sensitive,
                 )
                 documentDao.insert(document)
                 document
@@ -113,7 +115,12 @@ public class DocumentRepository(
     private suspend fun decrypt(document: DocumentEntity): ByteArray? {
         val file = File(document.encryptedPath)
         if (!file.isFile) return null
-        return cipher.decrypt(file.readBytes())
+        val bytes = cipher.decrypt(file.readBytes())
+        if (bytes.size.toLong() != document.sizeBytes || sha256Hex(bytes) != document.sha256) {
+            bytes.fill(0)
+            throw IOException("Document integrity check failed")
+        }
+        return bytes
     }
 
     private companion object {

@@ -36,7 +36,7 @@ class UiStateTest {
                         mode = AuthMode.Login,
                         onBack = {},
                         onSwitchMode = {},
-                        onCreateAccount = { _, _, _, _ -> },
+                        onCreateAccount = { _, _, _, _, _ -> },
                         onLogin = { _, _ -> },
                         onForgotPassword = {},
                         busy = true,
@@ -56,7 +56,7 @@ class UiStateTest {
             WeeklyDealsTheme {
                 AuthScreen(
                     mode = AuthMode.Login, onBack = {}, onSwitchMode = {},
-                    onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> attempts++ },
+                    onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> attempts++ },
                     onForgotPassword = {}, message = FormMessage("Please try again."),
                 )
             }

@@ -28,7 +28,7 @@ These accounts skip the grocery cover and the PIN (design doc 3.2.4):
 
 The survivor's private store is `data/local/`: ten Room entities with their DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. `app/schemas/` holds the exported schema so every schema change is reviewable. Six repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own `DocumentKeysetEntity` table inside the same encrypted database, with the encrypted files written to `filesDir/docs/`.
 
-`data/outbox/` is a second, separate SQLCipher database holding unsent SOS alerts and messages, drained by `OutboxWorker` on a `CONNECTED` constraint. Its sender is `NoopRetrySender`, which always retries: delivering an alert needs Cloud Functions that are not built yet.
+`data/outbox/` is a second, separate SQLCipher database holding unsent SOS alerts and messages, drained by `OutboxWorker` on a `CONNECTED` constraint. Its sender is `NoopRetrySender`, which always retries. Delivering SOS alerts needs a server sender and is not available in the free-plan app.
 
 On JVM unit tests the key is wrapped by an injected software AES key (`WrapKeyProvider`) rather than the AndroidKeyStore. Reading the real encrypted bytes off disk needs the native SQLCipher library, so `SqlCipherFileTest` is an instrumented test: it needs a device or emulator and `./gradlew.bat connectedDebugAndroidTest`.
 
@@ -42,24 +42,23 @@ The four screens receive UI state and action callbacks. `MainActivity.kt` curren
 
 ## Backend
 
-Cloud Functions, Security Rules and their emulator tests are in `functions/` and `firebase/`. See [functions/README.md](functions/README.md).
+The app's free-plan backend uses Firebase Authentication and Cloud Firestore directly. Security Rules and emulator tests are in `firebase/` and `functions/`. See [functions/README.md](functions/README.md) for the separate, optional Cloud Functions code.
 
-The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), wired in `core/AppContainer.kt`. There's no committed `google-services.json`:
+The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), wired in `core/AppContainer.kt`. Account roles are stored in `users/{uid}` in Firestore; account creation, trusted-contact invites, pairings, encrypted messages, and selected profile sharing do not call Cloud Functions. Shared Firebase client settings live in the tracked root `firebase.properties`, so teammates can run the app against the same project after pulling the branch. Machine-specific `local.properties` values and environment variables override the shared settings. The Firebase API key in this file is an Android client identifier; never put service-account credentials or other admin secrets in it.
 
-- **Debug builds** connect to the local Firebase emulators through `127.0.0.1` on the device, forwarded to your computer with `adb reverse`. Android 17 blocks apps from reaching LAN addresses such as `10.0.2.2` without a permission, but not loopback. To try it:
+- **Debug builds** use the shared Firebase project by default. To use local Firebase emulators instead, set `firebase.useEmulator=true` in the ignored `local.properties`; then connect through `127.0.0.1` on the device, forwarded to your computer with `adb reverse`. Android 17 blocks apps from reaching LAN addresses such as `10.0.2.2` without a permission, but not loopback. To try it:
   1. Start the Android emulator first.
   2. In `functions/`, run `npm run serve` and leave it running. It forwards the ports to the emulator (`adb reverse`) and opens the emulator dashboard at http://127.0.0.1:4000. If the emulator restarts, or Android Studio restarts adb, run `npm run android` in another terminal to forward the ports again.
   3. Run the app from Android Studio. Accounts you create appear on the dashboard and disappear when the emulators stop.
-- **A real Firebase project** is configured in the ignored `local.properties`, or in CI with `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_APP_ID` and `FIREBASE_SENDER_ID`. To point a debug build at it, also set `firebase.useEmulator=false`.
+- **A real Firebase project** is configured in the shared root `firebase.properties`. In CI, use `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` and `FIREBASE_APP_ID` instead. To point a debug build at a different project or override emulator mode, set the matching values in ignored `local.properties` or environment variables.
 
   ```properties
   firebase.projectId=...
   firebase.apiKey=...
   firebase.appId=...
-  firebase.senderId=...
   ```
 
-  Without these settings, release builds treat accounts as unavailable and the cover app still works. `firebase.senderId` is the project number (Project settings → General); without it, or against the emulators, push notifications are off because the emulator suite cannot deliver them. See [Notifications demo](docs/NOTIFICATIONS_DEMO.md).
+  For a real Firebase project, enable Email/Password sign-in and create its Firestore database in the Firebase console before using the app. To publish the app's access rules on the free Spark plan, run `firebase deploy --only firestore:rules --project <project-id>` from the repository root. This does not deploy Functions or enable billing. Without Firebase settings, release builds treat accounts as unavailable and the cover app still works.
 
 Android unit tests: `./gradlew.bat :app:testDebugUnitTest`.
 
@@ -67,6 +66,6 @@ Loading, error, empty, and success variants have named Android Studio previews. 
 
 ## Prototype scope
 
-Accounts use Firebase Authentication and the role functions in `functions/`. Local data is encrypted at rest with SQLCipher, but nothing is synced to the cloud yet: Firestore collections, Security Rules and their emulator tests exist (`firebase/firestore.rules`, `firebase/storage.rules`), and alert delivery, pairing and support need Cloud Functions that are not written. Saved-item choices are held only for the current session. The cover navigation is Home, Deals, Saved, and Settings; cart and add-to-cart controls are omitted for now. Settings provides account access and app information. The dashboard tiles are mockup demonstrations; the app does not send SOS alerts, share location, contact anyone, or provide operational emergency support. This prototype makes no safety guarantee and should use fictional information during review.
+Firebase Authentication and Firestore are used on the free Spark plan, subject to Firebase's free quotas. Cloud Functions and Cloud Storage are not used by the Android app. The optional Functions source in `functions/` can run in the local emulator, but deploying it requires a billing-enabled Firebase plan; server-side admin operations, support cases, and SOS delivery therefore remain unavailable on Spark. Local documents remain encrypted on the device and are not uploaded. Saved-item choices are held only for the current session. The cover navigation is Home, Deals, Saved, and Settings; cart and add-to-cart controls are omitted for now. Settings provides account access and app information. The dashboard tiles are mockup demonstrations; the app does not send SOS alerts, share live location, or provide operational emergency support. This prototype makes no safety guarantee and should use fictional information during review.
 
 Dependencies match the Android tooling already installed for this workspace: Android Gradle Plugin 9.4.0, Gradle 9.7.1, Compose compiler plugin 2.2.10, Compose BOM 2026.02.01, and Android SDK 37. The application ID is `ca.weeklydeals.app`.

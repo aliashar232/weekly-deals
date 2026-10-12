@@ -2,6 +2,13 @@ package ca.weeklydeals.app.data.remote
 
 import ca.weeklydeals.app.data.trusted.SupportedPerson
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.HttpsCallableReference
 import com.google.firebase.functions.HttpsCallableResult
@@ -58,11 +65,46 @@ class FirebaseTrustedDashboardSourceTest {
 
     @Test
     fun `pairing list parses partnerLastSeenAt as a number or null`() = runTest {
+        val me = "trusted-me"
         val functions = mockk<FirebaseFunctions>()
         val callable = mockk<HttpsCallableReference>()
-        val cipher = mockk<AndroidConversationMessageCipher>(relaxUnitFun = true)
+        val cipher = mockk<AndroidConversationMessageCipher>(relaxed = true)
+        val auth = mockk<FirebaseAuth>()
+        val user = mockk<FirebaseUser>()
+        every { auth.currentUser } returns user
+        every { user.uid } returns me
+        val ids = listOf("int", "long", "double", "null", "absent", "text")
+        fun pairingId(id: String) = "survivor-$id:$me"
+        val documents = ids.map { id ->
+            mockk<DocumentSnapshot>().also { document ->
+                every { document.id } returns pairingId(id)
+                every { document.getString("trustedUid") } returns me
+                every { document.data } returns mapOf(
+                    "survivorUid" to "survivor-$id",
+                    "trustedUid" to me,
+                    "status" to "active",
+                    "contactId" to "contact-$id",
+                    "conversationId" to "conv-$id",
+                    "survivorPublicKey" to "peer-key",
+                    "trustedPublicKey" to "my-key",
+                )
+            }
+        }
+        val firestore = mockk<FirebaseFirestore>()
+        val collection = mockk<CollectionReference>()
+        val survivorQuery = mockk<Query>()
+        val trustedQuery = mockk<Query>()
+        val emptySnapshot = mockk<QuerySnapshot>()
+        val trustedSnapshot = mockk<QuerySnapshot>()
+        every { firestore.collection("pairings") } returns collection
+        every { collection.whereEqualTo("survivorUid", me) } returns survivorQuery
+        every { collection.whereEqualTo("trustedUid", me) } returns trustedQuery
+        every { survivorQuery.get() } returns Tasks.forResult(emptySnapshot)
+        every { trustedQuery.get() } returns Tasks.forResult(trustedSnapshot)
+        every { emptySnapshot.documents } returns emptyList()
+        every { trustedSnapshot.documents } returns documents
         fun raw(id: String, vararg extra: Pair<String, Any?>) = mapOf<String, Any?>(
-            "pairingId" to id,
+            "pairingId" to pairingId(id),
             "conversationId" to "conv-$id",
             "partnerUid" to "survivor-$id",
             "partnerPublicKey" to "peer-key",
@@ -85,16 +127,16 @@ class FirebaseTrustedDashboardSourceTest {
         every { functions.getHttpsCallable("listTrustedContactPairings") } returns callable
         every { callable.call() } returns Tasks.forResult(result)
 
-        val pairings = FirebasePairingDataSource(functions, cipher).listPairings()
+        val pairings = FirebasePairingDataSource(firestore, auth, cipher, functions).listPairings()
 
         assertEquals(
             listOf(
-                "int" to 1_234L,
-                "long" to 1_700_000_000_000L,
-                "double" to 42L,
-                "null" to null,
-                "absent" to null,
-                "text" to null,
+                pairingId("int") to 1_234L,
+                pairingId("long") to 1_700_000_000_000L,
+                pairingId("double") to 42L,
+                pairingId("null") to null,
+                pairingId("absent") to null,
+                pairingId("text") to null,
             ),
             pairings.map { it.pairingId to it.partnerLastSeenAt },
         )

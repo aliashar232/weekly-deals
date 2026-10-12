@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -64,15 +66,17 @@ enum class AuthMode { Login, CreateAccount }
 
 /**
  * Account forms. Passwords, PIN and invite code inputs are never persisted; [AuthViewModel] does the work.
- * Create Account takes an optional invite code (#10); with one, the PIN fields are hidden and
- * [onCreateAccount] gets an empty pin. Without one, it gets an empty invite code.
+ * Create Account picks an account type and takes an optional invite code (#10); an invite code
+ * always makes a trusted account. Only a survivor account sets a Privacy PIN, so for a trusted
+ * account the PIN fields are hidden and [onCreateAccount] gets an empty pin. Without an invite
+ * code, it gets an empty invite code.
  */
 @Composable
 fun AuthScreen(
     mode: AuthMode,
     onBack: () -> Unit,
     onSwitchMode: (AuthMode) -> Unit,
-    onCreateAccount: (email: String, password: String, pin: String, inviteCode: String) -> Unit,
+    onCreateAccount: (email: String, password: String, pin: String, role: Role, inviteCode: String) -> Unit,
     onLogin: (email: String, password: String) -> Unit,
     onForgotPassword: (email: String) -> Unit,
     busy: Boolean = false,
@@ -85,11 +89,14 @@ fun AuthScreen(
     var confirmedPassword by remember(mode) { mutableStateOf("") }
     var pin by remember(mode) { mutableStateOf("") }
     var confirmedPin by remember(mode) { mutableStateOf("") }
+    var accountRole by remember(mode) { mutableStateOf(Role.SURVIVOR) }
     var inviteCodeShown by remember(mode) { mutableStateOf(false) }
     var inviteCode by remember(mode) { mutableStateOf("") }
     var submitted by remember(mode) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val usingInvite = creatingAccount && inviteCode.isNotEmpty()
+    val effectiveRole = if (usingInvite) Role.TRUSTED else accountRole
+    val needsPin = creatingAccount && effectiveRole == Role.SURVIVOR
 
     val emailError = if (!AuthManager.isValidEmail(email)) {
         "Enter a valid email address."
@@ -118,11 +125,17 @@ fun AuthScreen(
         submitted = true
         val valid = emailError == null && passwordError == null &&
             (!creatingAccount || (passwordConfirmationError == null && inviteCodeError == null &&
-                (usingInvite || (pinError == null && pinConfirmationError == null))))
+                (!needsPin || (pinError == null && pinConfirmationError == null))))
         if (valid) {
             focusManager.clearFocus()
             if (creatingAccount) {
-                onCreateAccount(email.trim(), password, if (usingInvite) "" else pin, if (usingInvite) inviteCode else "")
+                onCreateAccount(
+                    email.trim(),
+                    password,
+                    if (needsPin) pin else "",
+                    effectiveRole,
+                    if (usingInvite) inviteCode else "",
+                )
             } else {
                 onLogin(email.trim(), password)
             }
@@ -156,6 +169,29 @@ fun AuthScreen(
                 color = DealsMuted,
                 modifier = Modifier.padding(top = 4.dp),
             )
+            if (creatingAccount) {
+                Spacer(Modifier.height(16.dp))
+                Text("Account type", color = DealsText, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = effectiveRole == Role.SURVIVOR,
+                        onClick = { accountRole = Role.SURVIVOR },
+                        label = { Text("I need support") },
+                        enabled = !usingInvite,
+                        modifier = Modifier.weight(1f).testTag("survivorAccountType"),
+                    )
+                    FilterChip(
+                        selected = effectiveRole == Role.TRUSTED,
+                        onClick = { accountRole = Role.TRUSTED },
+                        label = { Text("Trusted contact") },
+                        enabled = !usingInvite,
+                        modifier = Modifier.weight(1f).testTag("trustedAccountType"),
+                    )
+                }
+            }
             Spacer(Modifier.height(if (creatingAccount) 24.dp else 32.dp))
             AuthField(
                 label = "Email address",
@@ -207,7 +243,7 @@ fun AuthScreen(
                         },
                         placeholder = "${AuthManager.INVITE_CODE_LENGTH}-character code (optional)",
                         error = inviteCodeError.takeIf { submitted },
-                        imeAction = if (usingInvite) ImeAction.Done else ImeAction.Next,
+                        imeAction = if (needsPin) ImeAction.Next else ImeAction.Done,
                         onDone = submit,
                     )
                 } else {
@@ -220,7 +256,7 @@ fun AuthScreen(
                     }
                 }
             }
-            if (creatingAccount && !usingInvite) {
+            if (needsPin) {
                 Spacer(Modifier.height(16.dp))
                 AuthField(
                     label = "Privacy PIN",
@@ -482,7 +518,7 @@ private fun CreateAccountPreview() {
     WeeklyDealsTheme {
         AuthScreen(
             AuthMode.CreateAccount, onBack = {}, onSwitchMode = {},
-            onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
         )
     }
 }
@@ -493,7 +529,7 @@ private fun LoginPreview() {
     WeeklyDealsTheme {
         AuthScreen(
             AuthMode.Login, onBack = {}, onSwitchMode = {},
-            onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
             message = FormMessage("Email or password is incorrect."),
         )
     }

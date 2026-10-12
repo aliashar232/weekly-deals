@@ -63,6 +63,8 @@ describe("trusted-contact pairing", () => {
     const accepted = await acceptInvite({ code: `${code.slice(0, 4)}-${code.slice(4)}`, publicKey: publicKey() });
     const result = accepted.data as { pairingId: string; conversationId: string; partnerUid: string; partnerPublicKey: string };
     expect(result.partnerUid).toBe(survivorUid);
+    expect(result.pairingId).toBe(`${survivorUid}:${trustedUid}`);
+    expect(result.conversationId).toBe(result.pairingId);
     expect(result.partnerPublicKey).toBeTruthy();
 
     const pairing = await adminDb().collection("pairings").doc(result.pairingId).get();

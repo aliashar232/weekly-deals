@@ -159,8 +159,8 @@ export async function prepareInviteRedemption(
     survivorUid,
     survivorPublicKey: inviteData.survivorPublicKey,
     inviteRef,
-    pairingRef: db.collection(PAIRINGS).doc(hash(`pairing:${survivorUid}:${trustedUid}`)),
-    conversationRef: db.collection(CONVERSATIONS).doc(hash(`conversation:${survivorUid}:${trustedUid}`)),
+    pairingRef: db.collection(PAIRINGS).doc(`${survivorUid}:${trustedUid}`),
+    conversationRef: db.collection(CONVERSATIONS).doc(`${survivorUid}:${trustedUid}`),
   };
 }
 
@@ -244,6 +244,7 @@ export async function redeemInvite(
     status: "accepted",
     contactId,
     conversationId,
+    inviteId: inviteRef.id,
     survivorPublicKey,
     trustedPublicKey,
     createdAt: FieldValue.serverTimestamp(),

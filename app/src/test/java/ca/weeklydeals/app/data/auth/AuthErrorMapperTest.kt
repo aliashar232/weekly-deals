@@ -12,6 +12,7 @@ import com.google.firebase.auth.MultiFactorInfo
 import com.google.firebase.auth.MultiFactorResolver
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.FirebaseFunctionsException.Code
+import com.google.firebase.firestore.FirebaseFirestoreException.Code as FirestoreCode
 import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
@@ -100,6 +101,27 @@ class AuthErrorMapperTest {
     fun `other functions codes are Unknown`() {
         listOf(Code.INVALID_ARGUMENT, Code.UNAUTHENTICATED, Code.NOT_FOUND, Code.FAILED_PRECONDITION, Code.UNKNOWN)
             .forEach { assertEquals(it.name, AuthError.Unknown, map(functionsError(it))) }
+    }
+
+    @Test
+    fun `Firestore error codes`() {
+        assertEquals(AuthError.RoleAlreadySet, map(firestoreError(FirestoreCode.ALREADY_EXISTS)))
+        assertEquals(AuthError.PermissionDenied, map(firestoreError(FirestoreCode.PERMISSION_DENIED)))
+        assertEquals(AuthError.Network, map(firestoreError(FirestoreCode.UNAVAILABLE)))
+        assertEquals(AuthError.Network, map(firestoreError(FirestoreCode.DEADLINE_EXCEEDED)))
+        assertEquals(AuthError.TooManyRequests, map(firestoreError(FirestoreCode.RESOURCE_EXHAUSTED)))
+    }
+
+    @Test
+    fun `Firestore INTERNAL is a network failure only when caused by IO`() {
+        assertEquals(AuthError.Network, map(firestoreError(FirestoreCode.INTERNAL, IOException("reset"))))
+        assertEquals(AuthError.Unknown, map(firestoreError(FirestoreCode.INTERNAL)))
+    }
+
+    @Test
+    fun `other Firestore codes are Unknown`() {
+        listOf(FirestoreCode.INVALID_ARGUMENT, FirestoreCode.UNAUTHENTICATED, FirestoreCode.NOT_FOUND, FirestoreCode.UNKNOWN)
+            .forEach { assertEquals(it.name, AuthError.Unknown, map(firestoreError(it))) }
     }
 
     // Trusted sign-up with an invite code (#10)

@@ -5,6 +5,8 @@ import ca.weeklydeals.app.BuildConfig
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,14 +20,17 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 /**
- * [AuthRepository] backed by Firebase Authentication and the role callables in functions/.
+ * [AuthRepository] backed by Firebase Authentication and Firestore. A plain sign-up saves its
+ * role in users/{uid} directly, which works on Firebase's free Spark plan without Cloud Functions.
  * Logs only the operation and error type, never emails, passwords, invite codes or messages.
  *
- * [currentUserPublicKey] returns this device's message public key; a trusted sign-up with an
- * invite code (#10) sends it so the server can pair the accounts in the same step.
+ * A trusted sign-up with an invite code (#10) instead calls the completeSignUp callable in
+ * functions/, which redeems the code, pairs the accounts and saves the role in one step.
+ * [currentUserPublicKey] returns this device's message public key, which that call sends.
  */
 class FirebaseAuthRepository(
     private val auth: FirebaseAuth,
+    private val firestore: FirebaseFirestore,
     private val functions: FirebaseFunctions,
     private val log: (String) -> Unit = ::debugLog,
     private val currentUserPublicKey: (() -> String)? = null,
@@ -44,9 +49,7 @@ class FirebaseAuthRepository(
                 return@withContext failed("signUp", e)
             } ?: return@withContext failed("signUp", AuthError.Unknown)
 
-            val request = if (code == null) {
-                mapOf("role" to role.claim)
-            } else {
+            val inviteRequest = code?.let { redeemed ->
                 val publicKey = try {
                     currentUserPublicKey?.invoke()?.takeIf { it.isNotBlank() }
                 } catch (_: Exception) {
@@ -57,11 +60,17 @@ class FirebaseAuthRepository(
                     discardAccount(user)
                     return@withContext failed("signUp", AuthError.Unknown)
                 }
-                mapOf("role" to role.claim, "inviteCode" to code, "publicKey" to publicKey)
+                mapOf("role" to role.claim, "inviteCode" to redeemed, "publicKey" to publicKey)
             }
 
             try {
-                functions.getHttpsCallable(COMPLETE_SIGN_UP).call(request).await()
+                if (inviteRequest == null) {
+                    firestore.collection(USERS).document(user.uid).set(
+                        mapOf("role" to role.claim, "createdAt" to FieldValue.serverTimestamp()),
+                    ).await()
+                } else {
+                    functions.getHttpsCallable(COMPLETE_SIGN_UP).call(inviteRequest).await()
+                }
             } catch (e: Exception) {
                 discardAccount(user)
                 return@withContext failed("signUp", AuthErrorMapper.map(e, inviteSignUp = code != null))
@@ -70,7 +79,8 @@ class FirebaseAuthRepository(
             try {
                 user.getIdToken(true).await()
             } catch (e: Exception) {
-                // The role is set on the server; the claim arrives with the next token refresh.
+                // The role is already in Firestore (the callable also sets the claim);
+                // refresh prompts authState to read it.
                 log("signUp token refresh failed: ${AuthErrorMapper.map(e).name}")
             }
             AuthResult.Success(role)
@@ -79,7 +89,7 @@ class FirebaseAuthRepository(
     override suspend fun signIn(email: String, password: String): AuthResult<Role> = runCatchingAuth("signIn") {
         val user = auth.signInWithEmailAndPassword(email, password).await().user
             ?: return@runCatchingAuth failed("signIn", AuthError.Unknown)
-        val role = Role.fromClaim(user.getIdToken(false).await().claims[ROLE_CLAIM])
+        val role = roleFor(user)
         if (role == null) {
             // Only possible if a failed sign-up could not delete its account.
             auth.signOut()
@@ -110,7 +120,7 @@ class FirebaseAuthRepository(
         }
     }
 
-    // ID-token changes cover sign-in, sign-out and the role claim arriving after a refresh.
+    // Token changes cover sign-in and sign-out. Role data is read from Firestore.
     @OptIn(ExperimentalCoroutinesApi::class)
     override val authState: Flow<AuthState> = callbackFlow {
         val listener = FirebaseAuth.IdTokenListener { trySend(it.currentUser) }
@@ -120,16 +130,23 @@ class FirebaseAuthRepository(
         .distinctUntilChanged()
 
     private suspend fun stateOf(user: FirebaseUser): AuthState {
-        val claims = try {
-            user.getIdToken(false).await().claims
+        val role = try {
+            roleFor(user)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             log("token read failed: ${AuthErrorMapper.map(e).name}")
             return AuthState.RoleUnavailable(user.uid)
         }
-        val role = Role.fromClaim(claims[ROLE_CLAIM]) ?: return AuthState.MissingRole(user.uid)
+        if (role == null) return AuthState.MissingRole(user.uid)
         return AuthState.SignedIn(user.uid, role)
+    }
+
+    /** Firestore is authoritative; the custom claim remains a fallback for older accounts. */
+    private suspend fun roleFor(user: FirebaseUser): Role? {
+        val saved = firestore.collection(USERS).document(user.uid).get().await()
+        Role.fromClaim(saved.get("role"))?.let { return it }
+        return Role.fromClaim(user.getIdToken(false).await().claims[ROLE_CLAIM])
     }
 
     /** Deletes an account whose role could not be set; signs out if even that fails. */
@@ -160,6 +177,7 @@ class FirebaseAuthRepository(
     }
 
     private companion object {
+        const val USERS = "users"
         const val COMPLETE_SIGN_UP = "completeSignUp"
         const val ROLE_CLAIM = "role"
         const val TAG = "AuthRepository"

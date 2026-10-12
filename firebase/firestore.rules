@@ -24,20 +24,88 @@ service cloud.firestore {
       return isListed(get(/databases/$(database)/documents/conversations/$(conversationId)).data.members);
     }
 
-    // Written only by Cloud Functions (completeSignUp, setAdminRole).
-    // Holds only role and createdAt. Design doc 3.3.3.d says admins see status only:
+    function hasRole(uid, role) {
+      let user = get(/databases/$(database)/documents/users/$(uid)).data;
+      return signedIn() && user.role == role;
+    }
+
+    function currentRole(role) {
+      return signedIn() && hasRole(request.auth.uid, role);
+    }
+
+    // New accounts store their immutable role in Firestore. Claims are only a legacy
+    // fallback when that document does not exist; stale claims cannot override it.
+    function documentRole(role) {
+      return signedIn() && (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == role
+        : request.auth.token.get('role', '') == role);
+    }
+
+    function validPublicKey(value) {
+      return value is string
+        && value.size() >= 80
+        && value.size() <= 1024
+        && value.matches('^[A-Za-z0-9+/]+={0,2}$');
+    }
+
+    function validSharedFields(fields) {
+      return fields is map
+        && fields.keys().hasOnly(['situationSummary', 'documentsToGather', 'medicalInfo'])
+        && (!('situationSummary' in fields.keys())
+          || (fields.situationSummary is string && fields.situationSummary.size() <= 4000))
+        && (!('documentsToGather' in fields.keys())
+          || (fields.documentsToGather is string && fields.documentsToGather.size() <= 4000))
+        && (!('medicalInfo' in fields.keys())
+          || (fields.medicalInfo is string && fields.medicalInfo.size() <= 4000));
+    }
+
+    function inviteCanBePaired(inviteId, pairing) {
+      let invite = get(/databases/$(database)/documents/invites/$(inviteId)).data;
+      return inviteId is string
+        && inviteId.matches('^[a-f0-9]{64}$')
+        && invite.status == 'accepted'
+        && invite.survivorUid == pairing.survivorUid
+        && invite.trustedUid == pairing.trustedUid
+        && invite.contactId == pairing.contactId
+        && invite.survivorPublicKey == pairing.survivorPublicKey
+        && invite.trustedPublicKey == pairing.trustedPublicKey;
+    }
+
+    function pairingAfterMatches(conversationId, conversation) {
+      let pairing = getAfter(/databases/$(database)/documents/pairings/$(conversationId)).data;
+      return pairing.status == 'accepted'
+        && pairing.conversationId == conversationId
+        && conversation.members == [pairing.survivorUid, pairing.trustedUid]
+        && conversation.kind == 'TRUSTED'
+        && conversation.pairingId == conversationId;
+    }
+
+    function isTrustedPair(ownerUid, trustedUid) {
+      let pairingId = ownerUid + ':' + trustedUid;
+      let pairing = get(/databases/$(database)/documents/pairings/$(pairingId)).data;
+      return pairing.survivorUid == ownerUid
+        && pairing.trustedUid == trustedUid
+        && pairing.status == 'accepted';
+    }
+
+    // Users choose only a self-service role during account creation. Admin role cannot be
+    // created or changed from the client. Holds only role and createdAt. Design doc 3.3.3.d says admins see status only:
     // rules cannot hide single fields, so private fields added later (display name,
     // push tokens) must go in a separate owner-only document, not here.
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow write: if false;
+      allow create: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['role', 'createdAt'])
+        && request.resource.data.keys().hasAll(['role', 'createdAt'])
+        && request.resource.data.role in ['survivor', 'trusted']
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
 
-      // Device push tokens (design doc 3.3.3.d), owner-only so admins never see them.
-      // Each document is keyed by a hash of its token and holds only the token and time.
+      // Restore owner-only notification storage alongside self-service account creation.
       match /devices/{deviceId} {
         allow read, delete: if isUser(uid);
         allow create, update: if isUser(uid)
-          && request.auth.token.role in ['survivor', 'trusted', 'admin']
+          && (documentRole('survivor') || documentRole('trusted') || documentRole('admin'))
           && request.resource.data.keys().hasOnly(['token', 'updatedAt'])
           && request.resource.data.keys().hasAll(['token', 'updatedAt'])
           && request.resource.data.token is string
@@ -46,9 +114,6 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
       }
 
-      // In-app notifications shown after unlock (#7, design doc 3.3.6.a). Written only by the
-      // onMessageCreated function and hold no message text; the owner may only mark them read
-      // or delete them.
       match /inbox/{entryId} {
         allow read, delete: if isUser(uid);
         allow create: if false;
@@ -66,16 +131,25 @@ service cloud.firestore {
 
     // Documents a survivor shares with trusted contacts; owner plus allowedUids only (design doc 3.3.3.d).
     match /sharedDocs/{docId} {
-      allow read: if isUser(resource.data.ownerUid) || isListed(resource.data.allowedUids);
-      allow create: if signedIn() && request.auth.token.role == 'survivor' && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if isUser(resource.data.ownerUid) && request.resource.data.ownerUid == resource.data.ownerUid;
-      allow delete: if isUser(resource.data.ownerUid);
+      allow read: if isUser(resource.data.ownerUid) ||
+        (isListed(resource.data.allowedUids) && (!("caseId" in resource.data) || documentRole('admin')));
+      // The callable verifies support-case authorization and wrapped keys before publishing.
+      allow write: if false;
     }
 
-    // Conversation headers are created by Cloud Functions; members read only (design doc 3.3.3.d).
+    // A conversation can only be created in the same transaction as its invite-backed pairing.
     match /conversations/{conversationId} {
       allow read: if isListed(resource.data.members);
-      allow write: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'kind', 'pairingId', 'archived', 'createdAt'])
+        && request.resource.data.keys().hasAll(['members', 'kind', 'pairingId', 'archived', 'createdAt'])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.archived == false
+        && request.resource.data.createdAt == request.time
+        && pairingAfterMatches(conversationId, request.resource.data);
+      allow update, delete: if false;
 
       // Messages are append-only: an archived thread is evidence, so no update or delete (design doc 3.3.3.d).
       match /messages/{messageId} {
@@ -105,14 +179,108 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Pairings are created and accepted only through Cloud Functions (design doc 3.3.3.d).
+    // Pairings are created only from an accepted, high-entropy invite.
     match /pairings/{pairingId} {
-      allow read, write: if false;
+      allow get: if signedIn() && (
+        (currentRole('trusted') && pairingId.matches('^[^:]+:' + request.auth.uid + '$'))
+        || resource.data.survivorUid == request.auth.uid
+        || resource.data.trustedUid == request.auth.uid
+      );
+      allow list: if signedIn()
+        && (resource.data.survivorUid == request.auth.uid || resource.data.trustedUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'survivorUid', 'trustedUid', 'status', 'contactId', 'conversationId', 'inviteId',
+          'survivorPublicKey', 'trustedPublicKey', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'survivorUid', 'trustedUid', 'status', 'contactId', 'conversationId', 'inviteId',
+          'survivorPublicKey', 'trustedPublicKey', 'createdAt'
+        ])
+        && request.resource.data.survivorUid is string
+        && request.resource.data.trustedUid == request.auth.uid
+        && request.resource.data.survivorUid != request.auth.uid
+        && currentRole('trusted')
+        && hasRole(request.resource.data.survivorUid, 'survivor')
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.contactId is string
+        && request.resource.data.conversationId == pairingId
+        && pairingId == request.resource.data.survivorUid + ':' + request.auth.uid
+        && validPublicKey(request.resource.data.survivorPublicKey)
+        && validPublicKey(request.resource.data.trustedPublicKey)
+        && request.resource.data.createdAt == request.time
+        && inviteCanBePaired(request.resource.data.inviteId, request.resource.data);
+      allow update, delete: if false;
     }
 
-    // Invite codes are issued and redeemed only through Cloud Functions (design doc 3.3.3.d).
+    // Only an invite-code holder can get a pending invite; invites cannot be listed.
     match /invites/{inviteId} {
-      allow read, write: if false;
+      allow get: if signedIn() && (
+        (resource.data.status == 'pending'
+          && resource.data.expiresAt > request.time
+          && request.auth.uid != resource.data.survivorUid)
+        || (resource.data.status == 'accepted' && request.auth.uid == resource.data.trustedUid)
+      );
+      allow list: if false;
+      allow create: if currentRole('survivor')
+        && inviteId.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly([
+          'survivorUid', 'trustedUid', 'status', 'contactId', 'survivorPublicKey',
+          'trustedPublicKey', 'createdAt', 'expiresAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'survivorUid', 'trustedUid', 'status', 'contactId', 'survivorPublicKey',
+          'trustedPublicKey', 'createdAt', 'expiresAt'
+        ])
+        && request.resource.data.survivorUid == request.auth.uid
+        && request.resource.data.trustedUid == ''
+        && request.resource.data.status == 'pending'
+        && request.resource.data.contactId is string
+        && request.resource.data.contactId.size() >= 1
+        && request.resource.data.contactId.size() <= 64
+        && validPublicKey(request.resource.data.survivorPublicKey)
+        && request.resource.data.trustedPublicKey == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time;
+      allow update: if currentRole('trusted')
+        && resource.data.status == 'pending'
+        && resource.data.expiresAt > request.time
+        && request.auth.uid != resource.data.survivorUid
+        && request.resource.data.keys().hasOnly([
+          'survivorUid', 'trustedUid', 'status', 'contactId', 'survivorPublicKey',
+          'trustedPublicKey', 'createdAt', 'expiresAt', 'acceptedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'survivorUid', 'trustedUid', 'status', 'contactId', 'survivorPublicKey',
+          'trustedPublicKey', 'createdAt', 'expiresAt', 'acceptedAt'
+        ])
+        && request.resource.data.survivorUid == resource.data.survivorUid
+        && request.resource.data.contactId == resource.data.contactId
+        && request.resource.data.survivorPublicKey == resource.data.survivorPublicKey
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && request.resource.data.trustedUid == request.auth.uid
+        && validPublicKey(request.resource.data.trustedPublicKey)
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.acceptedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Profile projections contain only fields the survivor chose to share.
+    match /sharedProfiles/{ownerUid} {
+      allow get: if signedIn() && (
+        (isUser(ownerUid) && currentRole('survivor'))
+        || (currentRole('trusted') && isTrustedPair(ownerUid, request.auth.uid))
+      );
+      allow list: if false;
+      allow create, update: if isUser(ownerUid)
+        && currentRole('survivor')
+        && request.resource.data.keys().hasOnly(['fields', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['fields', 'updatedAt'])
+        && validSharedFields(request.resource.data.fields)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isUser(ownerUid) && currentRole('survivor');
     }
 
     // Support cases hold only a case number and status (design doc 3.3.3.d). The survivor is found through

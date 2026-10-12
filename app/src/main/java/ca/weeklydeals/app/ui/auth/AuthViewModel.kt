@@ -24,7 +24,7 @@ data class AuthFormState(
 )
 
 sealed interface AuthCompletion {
-    /** The new account's [role]: survivor, or trusted when an invite code was used. */
+    /** The new account's [role]: the chosen account type, or trusted when an invite code was used. */
     data class AccountCreated(val role: Role) : AuthCompletion
     data class SignedIn(val role: Role) : AuthCompletion
 }
@@ -41,13 +41,18 @@ class AuthViewModel(private val manager: AuthManager) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /**
-     * The Create Account form (design doc 3.3.1.b): a survivor sign-up, or a trusted sign-up
-     * when [inviteCode] is not blank (#10).
+     * The Create Account form (design doc 3.3.1.b): a sign-up with the chosen [role] (survivor
+     * by default), or a trusted sign-up redeeming [inviteCode] when it is not blank (#10).
      */
-    fun createAccount(email: String, password: String, inviteCode: String? = null) = runOperation {
+    fun createAccount(
+        email: String,
+        password: String,
+        inviteCode: String? = null,
+        role: Role = Role.SURVIVOR,
+    ) = runOperation {
         val code = inviteCode?.takeIf { it.isNotBlank() }
-        val role = if (code == null) Role.SURVIVOR else Role.TRUSTED
-        when (val result = manager.signUp(email, password, role, code)) {
+        val accountRole = if (code == null) role else Role.TRUSTED
+        when (val result = manager.signUp(email, password, accountRole, code)) {
             is AuthResult.Success -> _state.update { it.copy(completed = AuthCompletion.AccountCreated(result.value)) }
             is AuthResult.Failure -> showError(result.error)
         }

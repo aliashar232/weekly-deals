@@ -7,17 +7,21 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// Firebase settings stay out of the repository (design doc 1.6): they come from the
-// ignored local.properties or, in CI, from environment variables. Without them,
-// debug builds use the local Firebase emulators and the demo-deals project.
+// Shared Firebase client settings are committed in firebase.properties. A machine's
+// ignored local.properties or environment variables can override them when needed.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+val sharedFirebaseProperties = Properties().apply {
+    val file = rootProject.file("firebase.properties")
     if (file.exists()) file.inputStream().use(::load)
 }
 
 fun firebaseSetting(key: String, envName: String, default: String = ""): String =
     localProperties.getProperty("firebase.$key")
         ?: providers.environmentVariable(envName).orNull
+        ?: sharedFirebaseProperties.getProperty("firebase.$key")
         ?: default
 
 fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -39,6 +43,7 @@ android {
         buildConfigField("String", "FIREBASE_PROJECT_ID", quoted(firebaseSetting("projectId", "FIREBASE_PROJECT_ID")))
         buildConfigField("String", "FIREBASE_API_KEY", quoted(firebaseSetting("apiKey", "FIREBASE_API_KEY")))
         buildConfigField("String", "FIREBASE_APP_ID", quoted(firebaseSetting("appId", "FIREBASE_APP_ID")))
+        buildConfigField("String", "FIREBASE_STORAGE_BUCKET", quoted(firebaseSetting("storageBucket", "FIREBASE_STORAGE_BUCKET")))
         // The project number; push notifications (FCM) stay off without it.
         buildConfigField("String", "FIREBASE_SENDER_ID", quoted(firebaseSetting("senderId", "FIREBASE_SENDER_ID")))
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", quoted(firebaseSetting("emulatorHost", "FIREBASE_EMULATOR_HOST", "127.0.0.1")))
@@ -119,10 +124,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    // Only encrypted document sharing uses Functions and Storage.
     implementation(libs.firebase.functions)
+    implementation(libs.firebase.storage)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.firebase.firestore)
-    implementation(libs.firebase.storage)
     implementation(libs.firebase.messaging)
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.room.runtime)

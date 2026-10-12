@@ -11,9 +11,10 @@ const CONVERSATIONS = "conversations";
 
 /**
  * Stores an inbox entry for [uid] and reports whether it is new. The entry ID comes from the
- * message, so a retried trigger cannot create a second entry or a second push.
+ * message, so a retried trigger or callable cannot create a second entry or a second push.
+ * Also used by support replies, with the case id as [conversationId] (#34).
  */
-async function addInboxEntry(uid: string, conversationId: string, messageId: string): Promise<boolean> {
+export async function addInboxEntry(uid: string, conversationId: string, messageId: string): Promise<boolean> {
   const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`${conversationId}_${messageId}`);
   try {
     await ref.create({
@@ -29,7 +30,8 @@ async function addInboxEntry(uid: string, conversationId: string, messageId: str
   }
 }
 
-async function pushTo(uids: string[], type: string): Promise<void> {
+/** Sends a data-only push of [type] to every device of [uids] and removes dead tokens. */
+export async function pushTo(uids: string[], type: string): Promise<void> {
   // FCM is not emulated; the local emulator suite has no device to deliver to.
   if (uids.length === 0 || process.env.FUNCTIONS_EMULATOR === "true") return;
   const db = getFirestore();

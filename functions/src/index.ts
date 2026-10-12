@@ -11,3 +11,5 @@ export { completeSignUp, setAdminRole } from "./roles";
 export { acceptTrustedContactInvite, createTrustedContactInvite, listTrustedContactPairings } from "./messaging";
 export { onMessageCreated } from "./notifications";
 export { publishSharedProfile, listSharedProfiles } from "./profiles";
+export { replySupportMessage, sendSupportMessage } from "./support";
+export { lastSeenSharing, recordLastSeen } from "./presence";

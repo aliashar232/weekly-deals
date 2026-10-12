@@ -120,10 +120,27 @@ service cloud.firestore {
     match /supportCases/{caseId} {
       allow read: if isAdmin() || isUser(get(/databases/$(database)/documents/caseLinks/$(caseId)).data.survivorUid);
       allow write: if false;
+
+      // Support messages are plaintext readable only by admins and the case's survivor; only Cloud Functions
+      // (sendSupportMessage, replySupportMessage) write them (design doc 3.3.3.d, backlog #34).
+      match /messages/{messageId} {
+        allow read: if isAdmin() || isUser(get(/databases/$(database)/documents/caseLinks/$(caseId)).data.survivorUid);
+        allow write: if false;
+      }
     }
 
     // Linking a survivor to a support case is a privacy-critical join, so only Cloud Functions touch it (design doc 3.3.3.d).
     match /caseLinks/{linkId} {
+      allow read, write: if false;
+    }
+
+    // Last-seen sharing state is read and written only by Cloud Functions (design doc 3.3.3.d, backlog #10).
+    match /presence/{uid} {
+      allow read, write: if false;
+    }
+
+    // Case-number uniqueness reservations are written only by Cloud Functions (design doc 3.3.3.d, backlog #34).
+    match /supportCaseNumbers/{number} {
       allow read, write: if false;
     }
 

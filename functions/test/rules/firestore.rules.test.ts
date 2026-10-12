@@ -41,6 +41,11 @@ beforeEach(async () => {
     await db.doc("conversations/conv-1/messages/msg-1").set({ senderUid: ALICE, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: new Date(0) });
     await db.doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 53.5, lng: -113.5, at: new Date(0) });
     await db.doc("alerts/alert-1").set({ survivorUid: ALICE, recipientUids: [BOB], at: new Date(0) });
+    await db.doc("supportCases/case-alice").set({ caseNumber: "CASE-ABC234", status: "open", displayName: null, createdAt: new Date(0), lastMessageAt: new Date(0) });
+    await db.doc("supportCases/case-alice/messages/smsg-1").set({ body: "hello", fromStaff: false, sentAt: new Date(0) });
+    await db.doc("caseLinks/case-alice").set({ survivorUid: ALICE, createdAt: new Date(0) });
+    await db.doc("supportCaseNumbers/CASE-ABC234").set({ caseId: "case-alice" });
+    await db.doc(`presence/${ALICE}`).set({ shareLastSeen: true, lastSeenAt: new Date(0) });
   });
 });
 
@@ -375,6 +380,73 @@ describe("caseLinks", () => {
     for (const db of [asSurvivor(ALICE), asAdmin()]) {
       await assertFails(db.doc("caseLinks/case-1").get());
       await assertFails(db.doc("caseLinks/case-2").set({ survivorUid: ALICE }));
+    }
+  });
+});
+
+describe("supportCases/{caseId}/messages", () => {
+  it("lets the linked survivor read the case and its messages", async () => {
+    const db = asSurvivor(ALICE);
+    await assertSucceeds(db.doc("supportCases/case-alice").get());
+    await assertSucceeds(db.doc("supportCases/case-alice/messages/smsg-1").get());
+    await assertSucceeds(db.collection("supportCases/case-alice/messages").get());
+  });
+
+  it("stops another survivor reading the case or its messages", async () => {
+    await assertFails(asSurvivor(CAROL).doc("supportCases/case-alice").get());
+    await assertFails(asSurvivor(CAROL).doc("supportCases/case-alice/messages/smsg-1").get());
+    await assertFails(asSurvivor(CAROL).collection("supportCases/case-alice/messages").get());
+  });
+
+  it("stops a trusted account or signed-out caller reading the case or its messages", async () => {
+    await assertFails(asTrusted(BOB).doc("supportCases/case-alice").get());
+    await assertFails(asTrusted(BOB).doc("supportCases/case-alice/messages/smsg-1").get());
+    await assertFails(asTrusted(BOB).collection("supportCases/case-alice/messages").get());
+    await assertFails(asSignedOut().doc("supportCases/case-alice/messages/smsg-1").get());
+  });
+
+  it("lets an admin read cases and their messages", async () => {
+    await assertSucceeds(asAdmin().doc("supportCases/case-alice").get());
+    await assertSucceeds(asAdmin().collection("supportCases").get());
+    await assertSucceeds(asAdmin().doc("supportCases/case-alice/messages/smsg-1").get());
+    await assertSucceeds(asAdmin().collection("supportCases/case-alice/messages").get());
+  });
+
+  it("stops every client creating, updating or deleting case messages", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.doc("supportCases/case-alice/messages/smsg-2").set({ body: "hi", fromStaff: false, sentAt: serverTimestamp() }));
+      await assertFails(db.doc("supportCases/case-alice/messages/smsg-1").update({ body: "edit" }));
+      await assertFails(db.doc("supportCases/case-alice/messages/smsg-1").delete());
+    }
+  });
+});
+
+describe("presence and supportCaseNumbers", () => {
+  it("stops survivor, trusted and admin reading presence", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.doc(`presence/${ALICE}`).get());
+    }
+  });
+
+  it("stops survivor, trusted and admin writing presence", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.doc(`presence/${ALICE}`).set({ shareLastSeen: false }));
+      await assertFails(db.doc(`presence/${ALICE}`).update({ lastSeenAt: serverTimestamp() }));
+      await assertFails(db.doc(`presence/${ALICE}`).delete());
+    }
+  });
+
+  it("stops survivor, trusted and admin reading case-number reservations", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.doc("supportCaseNumbers/CASE-ABC234").get());
+    }
+  });
+
+  it("stops survivor, trusted and admin writing case-number reservations", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.doc("supportCaseNumbers/CASE-XYZ789").set({ caseId: "case-alice" }));
+      await assertFails(db.doc("supportCaseNumbers/CASE-ABC234").update({ caseId: "other" }));
+      await assertFails(db.doc("supportCaseNumbers/CASE-ABC234").delete());
     }
   });
 });

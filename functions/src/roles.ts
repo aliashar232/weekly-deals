@@ -2,6 +2,16 @@ import { getAuth, UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
 import * as logger from "firebase-functions/logger";
+import {
+  consumePairingAttempt,
+  InviteRedemption,
+  normalizeCode,
+  prepareInviteRedemption,
+  redeemInvite,
+  requirePublicKey,
+  TrustedPairing,
+  undoInviteRedemption,
+} from "./messaging";
 
 /**
  * Account roles (design doc 3.2.4). Every account has exactly one, stored as the
@@ -30,7 +40,7 @@ function requireSignedIn(request: CallableRequest): string {
 
 // Every admin-only callable goes through here, so the admin TOTP check
 // (design doc 3.2.4) can be added in one place with the admin sign-in story.
-function requireAdmin(request: CallableRequest): string {
+export function requireAdmin(request: CallableRequest): string {
   const uid = requireSignedIn(request);
   if (request.auth?.token.role !== "admin") {
     throw new HttpsError("permission-denied", "Not allowed.");
@@ -49,12 +59,23 @@ function isSelfServiceRole(value: unknown): value is SelfServiceRole {
 /**
  * Gives a newly signed-up account its role. Identity comes only from the verified
  * token (design doc 3.3.6); the users doc holds no email or other personal data.
+ *
+ * A trusted account signs up with a survivor's invite code (#10, #31.3): the invite is
+ * redeemed and the users doc created in one transaction, so a bad code leaves no role,
+ * users doc, pairing or invite change behind. Survivor sign-up takes no invite code.
  */
-export const completeSignUp = onCall(async (request): Promise<{ role: SelfServiceRole }> => {
+export const completeSignUp = onCall(async (request): Promise<{ role: SelfServiceRole; pairing?: TrustedPairing }> => {
   const uid = requireSignedIn(request);
   const role = field(request.data, "role");
   if (!isSelfServiceRole(role)) {
     throw new HttpsError("invalid-argument", "Role must be survivor or trusted.");
+  }
+  const rawCode = field(request.data, "inviteCode");
+  let invite: { code: string; publicKey: string } | undefined;
+  if (role === "trusted") {
+    invite = { code: normalizeCode(rawCode), publicKey: requirePublicKey(field(request.data, "publicKey")) };
+  } else if (rawCode !== undefined && rawCode !== null) {
+    throw new HttpsError("invalid-argument", "Survivor sign-up does not take an invite code.");
   }
   // The token can be stale, so check the stored claims too.
   if (request.auth?.token.role !== undefined) {
@@ -66,26 +87,45 @@ export const completeSignUp = onCall(async (request): Promise<{ role: SelfServic
     throw new HttpsError("already-exists", "Account already has a role.");
   }
 
-  // create() fails if the doc exists, so concurrent calls cannot both succeed.
-  const userRef = getFirestore().collection(USERS).doc(uid);
-  try {
-    await userRef.create({ role, createdAt: FieldValue.serverTimestamp() });
-  } catch (error) {
-    if ((error as { code?: unknown }).code === GRPC_ALREADY_EXISTS) {
-      throw new HttpsError("already-exists", "Account already has a role.");
+  const db = getFirestore();
+  const userRef = db.collection(USERS).doc(uid);
+  let redemption: InviteRedemption | undefined;
+  let redeemed: { pairing: TrustedPairing; created: boolean } | undefined;
+  if (invite) {
+    await consumePairingAttempt(uid);
+    const prepared = await prepareInviteRedemption(invite.code, uid, invite.publicKey);
+    redemption = prepared;
+    redeemed = await db.runTransaction(async (transaction) => {
+      if ((await transaction.get(userRef)).exists) {
+        throw new HttpsError("already-exists", "Account already has a role.");
+      }
+      const result = await redeemInvite(transaction, prepared);
+      transaction.create(userRef, { role, createdAt: FieldValue.serverTimestamp() });
+      return result;
+    });
+  } else {
+    // create() fails if the doc exists, so concurrent calls cannot both succeed.
+    try {
+      await userRef.create({ role, createdAt: FieldValue.serverTimestamp() });
+    } catch (error) {
+      if ((error as { code?: unknown }).code === GRPC_ALREADY_EXISTS) {
+        throw new HttpsError("already-exists", "Account already has a role.");
+      }
+      throw error;
     }
-    throw error;
   }
 
   try {
     await auth.setCustomUserClaims(uid, { ...user.customClaims, role });
   } catch (error) {
-    // Roll back so the user can retry sign-up.
-    await userRef.delete().catch(() => undefined);
+    // Roll back so the user can retry sign-up, with the invite usable again.
+    const rollback = db.batch().delete(userRef);
+    if (redemption && redeemed?.created) undoInviteRedemption(rollback, redemption);
+    await rollback.commit().catch(() => undefined);
     logger.error("completeSignUp: setting the role claim failed", { code: (error as { code?: unknown }).code });
     throw new HttpsError("internal", "Could not complete sign-up.");
   }
-  return { role };
+  return redeemed ? { role, pairing: redeemed.pairing } : { role };
 });
 
 /**

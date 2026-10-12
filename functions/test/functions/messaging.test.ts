@@ -2,7 +2,7 @@ import { generateKeyPairSync, createHash } from "node:crypto";
 import { deleteApp } from "firebase/app";
 import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
-import { Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
   adminDb,
   clearEmulators,
@@ -10,6 +10,7 @@ import {
   client,
   expectCallableError,
   fakeEmail,
+  signInAs,
   TEST_PASSWORD,
 } from "../support/emulator";
 
@@ -22,6 +23,9 @@ function publicKey(): string {
 }
 
 async function createAccountWithRole(c: Client, role: "survivor" | "trusted"): Promise<string> {
+  // A trusted person now signs up with an invite code (completeSignUp.test.ts), so here the
+  // trusted account gets its claim directly and redeems invites through acceptTrustedContactInvite.
+  if (role === "trusted") return signInAs(c, "trusted", "trusted");
   const result = await createUserWithEmailAndPassword(c.auth, fakeEmail(role), TEST_PASSWORD);
   await httpsCallable(c.functions, "completeSignUp")({ role });
   await result.user.getIdToken(true);
@@ -79,7 +83,11 @@ describe("trusted-contact pairing", () => {
     ]);
     const trustedListed = await httpsCallable(trusted.functions, "listTrustedContactPairings")();
     expect((trustedListed.data as { pairings: Array<{ partnerUid: string; conversationId: string }> }).pairings)
-      .toEqual([expect.objectContaining({ partnerUid: survivorUid, conversationId: result.conversationId })]);
+      .toEqual([expect.objectContaining({
+        partnerUid: survivorUid,
+        conversationId: result.conversationId,
+        partnerLastSeenAt: null,
+      })]);
 
     const inviteId = createHash("sha256").update(code).digest("hex");
     expect((await adminDb().collection("invites").doc(inviteId).get()).data()?.status).toBe("accepted");
@@ -158,5 +166,42 @@ describe("trusted-contact pairing", () => {
       await expectCallableError(accept({ code: "ABCDEFGH", publicKey: publicKey() }), "not-found");
     }
     await expectCallableError(accept({ code: "ABCDEFGH", publicKey: publicKey() }), "resource-exhausted");
+  });
+
+  it("shows the trusted account the survivor's last-seen time only while the survivor shares it", async () => {
+    const survivorUid = await createAccountWithRole(survivor, "survivor");
+    await createAccountWithRole(trusted, "trusted");
+    const invite = await httpsCallable(survivor.functions, "createTrustedContactInvite")({
+      contactId: "contact-seen",
+      publicKey: publicKey(),
+    });
+    const code = (invite.data as { code: string }).code;
+    await httpsCallable(trusted.functions, "acceptTrustedContactInvite")({ code, publicKey: publicKey() });
+    type Listed = { pairings: Array<{ partnerUid: string; partnerLastSeenAt: number | null }> };
+    const trustedSees = async () =>
+      ((await httpsCallable(trusted.functions, "listTrustedContactPairings")()).data as Listed).pairings;
+    const presence = adminDb().collection("presence").doc(survivorUid);
+
+    expect(await trustedSees()).toEqual([expect.objectContaining({ partnerUid: survivorUid, partnerLastSeenAt: null })]);
+
+    // A stored time is ignored while sharing is off.
+    await presence.set({ shareLastSeen: false, lastSeenAt: Timestamp.fromMillis(1_700_000_000_000) });
+    expect((await trustedSees())[0].partnerLastSeenAt).toBeNull();
+
+    // Sharing on but nothing recorded yet.
+    await httpsCallable(survivor.functions, "lastSeenSharing")({ enabled: true });
+    await presence.update({ lastSeenAt: FieldValue.delete() });
+    expect((await trustedSees())[0].partnerLastSeenAt).toBeNull();
+
+    const before = Date.now() - 60_000;
+    await httpsCallable(survivor.functions, "recordLastSeen")({});
+    const seen = (await trustedSees())[0].partnerLastSeenAt;
+    expect(typeof seen).toBe("number");
+    expect(seen).toBeGreaterThan(before);
+    const survivorListed = (await httpsCallable(survivor.functions, "listTrustedContactPairings")()).data as Listed;
+    expect(survivorListed.pairings[0].partnerLastSeenAt).toBeNull();
+
+    await httpsCallable(survivor.functions, "lastSeenSharing")({ enabled: false });
+    expect((await trustedSees())[0].partnerLastSeenAt).toBeNull();
   });
 });

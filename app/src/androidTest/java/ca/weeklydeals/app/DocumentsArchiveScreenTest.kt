@@ -19,6 +19,21 @@ import org.junit.runner.RunWith
 class DocumentsArchiveScreenTest {
     @get:Rule val ui = createComposeRule()
     private val document = DocumentEntity("document", DocCategory.LEGAL, "fictional.txt", "text/plain", "encrypted-path", "checksum", 100, false, 1, sensitive = true)
+    @Test fun importAndSavedDocumentsOfferAnExplicitPrivateChoiceWithoutSharing() {
+        var shared = false
+        var revoked = false
+        ui.setContent { WeeklyDealsTheme {
+            DocumentsScreen(DocumentsUiState(documents = listOf(document), role = Role.SURVIVOR,
+                verifiedIds = setOf(document.id), cases = listOf(DocumentCase("case", "authorized-admin"))),
+                android.net.Uri.parse("content://fictional/document"), {}, { _, _, _ -> }, {}, {}, {},
+                onShare = { _, _ -> shared = true }, onRevoke = { revoked = true },
+                onPreview = {}, onPreviewShared = {}, onClosePreview = {})
+        } }
+        ui.onNodeWithTag("privateDocumentImport").performScrollTo().assertIsSelected().performClick()
+        ui.onNodeWithTag("keepPrivate-document").performScrollTo().assertIsSelected().performClick()
+        ui.onNodeWithTag("shareDocument-document").performScrollTo().assertIsOff()
+        ui.runOnIdle { assertFalse(shared); assertFalse(revoked) }
+    }
     @Test fun sharingRequiresTheOwnersExplicitConfirmationForTheSelectedAdmin() {
         var shared = false
         ui.setContent { WeeklyDealsTheme {

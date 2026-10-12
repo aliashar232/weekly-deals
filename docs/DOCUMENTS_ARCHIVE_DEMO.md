@@ -30,6 +30,16 @@ organization-admin bootstrap/grant workflow described in functions/README.md, no
 
 ## Story 20 — upload, encryption and explicit sharing
 
+Preview/privacy regression checks: import a PNG/JPEG photo and a PDF with multiple pages.
+The import form explicitly selects **Private — no remote access**. Save without enabling
+sharing, open/close the photo repeatedly, and use Next/Previous page on the PDF. Neither should
+crash. Try a damaged photo/PDF or unsupported file: a closable preview error should appear.
+The saved document's Sharing switch must remain OFF; selecting its Private chip must not upload
+anything. Verify no new Storage object appears and the paired admin cannot see the private file.
+An offline/unverified row explicitly asks you to refresh before relying on remote access status.
+For an already shared file, selecting Private requests revocation; wait for confirmation before
+assuming remote access has ended.
+
 1. Unlock and open **Documents**. Choose file or Choose photo. The system picker backgrounds
    the private app, so the vault locks as before. After selecting, unlock again; Documents opens
    with the pending selection. This preserves the background-lock policy and does not leave the

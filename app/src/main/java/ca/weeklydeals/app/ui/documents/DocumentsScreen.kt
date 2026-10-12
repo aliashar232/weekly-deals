@@ -72,6 +72,10 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
             if (pendingUri != null) {
                 Text(selectedInfo)
                 Text("A file is selected. Choose its category and save it to your vault.")
+                FilterChip(selected = true, onClick = {}, enabled = !state.busy,
+                    modifier = Modifier.testTag("privateDocumentImport"),
+                    label = { Text("Private — no remote access") })
+                Text("Sharing is OFF. Save on this device only; nothing is uploaded. You can authorize sharing separately after saving.")
                 DocCategory.entries.forEach { value -> FilterChip(selected = category == value,
                     onClick = { category = value }, label = { Text(value.name) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,13 +96,23 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
                     Text(document.fileName, style = MaterialTheme.typography.titleMedium)
                     Text("${document.category} · ${document.mimeType} · ${document.sizeBytes} bytes")
                     Text(if (document.sensitive) "Sensitive · encrypted" else "Encrypted")
+                    FilterChip(selected = !document.shared,
+                        onClick = { if (document.shared) onRevoke(document.id) },
+                        enabled = !state.busy && (!document.shared || state.role == Role.SURVIVOR),
+                        modifier = Modifier.testTag("keepPrivate-${document.id}"),
+                        label = { Text("Private — no remote access") })
+                    if (!document.shared && document.id !in state.verifiedIds)
+                        Text("Sharing is OFF locally. Refresh to confirm remote access; a pending remote change may need verification.")
                     Button(onClick = { onPreview(document.id) }, enabled = !state.busy) { Text("Open document") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (document.id !in state.verifiedIds) "Local setting; refresh to verify remote access" else if (document.id in state.confirmedShared) "Shared with authorized admin" else "Private — no remote access", Modifier.weight(1f))
+                        Text("Share encrypted copy with authorized admin", Modifier.weight(1f))
                         Switch(document.shared, { enabled -> if (enabled) pendingShare = document.id else onRevoke(document.id) },
                             enabled = !state.busy && state.role == Role.SURVIVOR && (document.shared || selectedCase != null),
                             modifier = Modifier.testTag("shareDocument-${document.id}"))
                     }
+                    Text(if (document.id !in state.verifiedIds) "Remote access not verified. Refresh to check."
+                        else if (document.id in state.confirmedShared) "Shared with authorized admin"
+                        else "Confirmed private: no remote access. Nothing uploaded by importing this document.")
                 }
             } }
         } else Text("Document sharing is available to the owner and explicitly authorized admins.")

@@ -49,6 +49,18 @@ class DocumentsArchiveTest {
         try { DocumentTransferCipher.decrypt("document-id", encrypted, key); fail("Tampering must be rejected") }
         catch (_: java.security.GeneralSecurityException) { }
     }
+    @Test fun missingAndCorruptedEncryptedDocumentsNeverReturnPlaintext() = runTest {
+        val repo = DocumentRepository(db.documentDao, db.documentKeysetDao, directory)
+        val document = repo.add("photo.png", "image/png", byteArrayOf(1, 2, 3))
+        val encryptedFile = File(document.encryptedPath)
+        encryptedFile.writeBytes(byteArrayOf(1, 2, 3))
+        try { repo.read(document.id); fail("Corrupt encrypted file must be rejected") }
+        catch (_: java.security.GeneralSecurityException) { }
+        encryptedFile.delete()
+        assertNull(repo.read(document.id))
+        assertNull(repo.read("missing-document"))
+        assertFalse(repo.get(document.id)!!.shared)
+    }
     @Test fun archiveIsReadOnlyAndDeletionCascadesAndBlocksSyncRecreation() = runTest {
         val repo = MessageRepository(db.conversationDao, db.messageDao)
         val conversation = repo.remoteThread("accepted-remote")!!

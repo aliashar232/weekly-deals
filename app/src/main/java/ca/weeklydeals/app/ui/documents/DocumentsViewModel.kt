@@ -107,7 +107,8 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         repository.setShared(id, false)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = "Future remote access revoked. Previously downloaded copies cannot be recalled.") }
     }
-    fun preview(id: String) = operation("Opening encrypted document…") {
+    fun preview(id: String) = operation("Opening encrypted document…",
+        "Cannot preview this document. Its encrypted file may be missing or damaged. Close the preview and try another file.") {
         val row = requireNotNull(repository.get(id))
         require(row.sizeBytes <= DocumentTransferCipher.MAX_BYTES) { "Document exceeds the preview size limit" }
         val bytes = requireNotNull(repository.read(id))
@@ -123,7 +124,9 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
     }
     fun closePreview() { state.value.preview?.bytes?.fill(0); mutable.update { it.copy(preview = null) } }
     override fun onCleared() { state.value.preview?.bytes?.fill(0) }
-    private fun operation(status: String, block: suspend () -> Unit) {
+    private fun operation(status: String,
+        failureMessage: String = "Operation could not be completed. Check the file (maximum 8 MiB), signed-in account, connection and paired admin, then retry. Refresh before relying on remote sharing changes.",
+        block: suspend () -> Unit) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true, status = status, error = null) }
         viewModelScope.launch {
@@ -132,7 +135,7 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
                 if (error !is TimeoutCancellationException) throw error
                 mutable.update { it.copy(error = "Operation timed out. Remote sharing changes are not confirmed; refresh or retry before relying on them.", status = null) }
             } catch (_: Exception) {
-                mutable.update { it.copy(error = "Operation could not be completed. Check the file (maximum 8 MiB), signed-in account, connection and paired admin, then retry. Refresh before relying on remote sharing changes.", status = null) }
+                mutable.update { it.copy(error = failureMessage, status = null) }
             } finally { mutable.update { it.copy(busy = false) } }
         }
     }

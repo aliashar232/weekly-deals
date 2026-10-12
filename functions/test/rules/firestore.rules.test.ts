@@ -388,6 +388,38 @@ describe("config", () => {
       await assertFails(db.doc("config/adminSecurity").delete());
     }
   });
+
+  // config/adminSecurity.mfaRequired == false turns the admin second-factor check off, so no
+  // client may ever write it: not a signed-in user, and not an admin, with or without MFA.
+  it("denies a signed-in user and a signed-in admin writing mfaRequired, even when the doc is missing", async () => {
+    const writers = {
+      survivor: asSurvivor(ALICE),
+      trusted: asTrusted(BOB),
+      adminWithMfa: asAdmin(),
+      adminWithoutMfa: asAdminWithoutMfa(),
+    };
+    for (const db of Object.values(writers)) {
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }));
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }, { merge: true }));
+      await assertFails(db.doc("config/adminSecurity").update({ mfaRequired: false }));
+    }
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const stored = await context.firestore().doc("config/adminSecurity").get();
+      expect(stored.data()).toEqual({ mfaRequired: true });
+    });
+
+    // A missing doc means MFA is required; a client must not be able to create it as false.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("config/adminSecurity").delete();
+    });
+    for (const db of Object.values(writers)) {
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }));
+    }
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const stored = await context.firestore().doc("config/adminSecurity").get();
+      expect(stored.exists).toBe(false);
+    });
+  });
 });
 
 describe("admin dashboard queries", () => {

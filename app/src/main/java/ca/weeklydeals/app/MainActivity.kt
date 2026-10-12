@@ -298,7 +298,16 @@ fun WeeklyDealsApp(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            val local = withContext(Dispatchers.IO) { repository.thread(ConversationKind.TRUSTED) }
+            val local = try {
+                withContext(Dispatchers.IO) { repository.thread(ConversationKind.TRUSTED) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Quick Exit closes the database before this effect is cancelled; a query caught
+                // in between fails, and must not crash the cover app (design doc 3.1.1).
+                chatState = ChatUiState(errorMessage = "Private message storage is unavailable.")
+                return@LaunchedEffect
+            }
             chatThreads = emptyList()
             selectedChatThreadId = local.id
             chatConversationId = local.id
@@ -374,9 +383,16 @@ fun WeeklyDealsApp(
             return@LaunchedEffect
         }
         val repository = getContactRepository() ?: return@LaunchedEffect
-        repository.observeAll().collect { contacts ->
-            trustedContacts = contacts.map(ContactEntity::toTrustedContactUiModel)
-            trustedContactsUiState = trustedContactsUiState.copy(contacts = trustedContacts, isLoading = false)
+        try {
+            repository.observeAll().collect { contacts ->
+                trustedContacts = contacts.map(ContactEntity::toTrustedContactUiModel)
+                trustedContactsUiState = trustedContactsUiState.copy(contacts = trustedContacts, isLoading = false)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Same Quick Exit race as the chat fallback above: the database closed mid-query.
+            trustedContactsUiState = trustedContactsUiState.copy(isLoading = false, errorMessage = "Contacts could not be loaded. Try again.")
         }
     }
 

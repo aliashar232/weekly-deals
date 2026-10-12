@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.AuthState
+import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
@@ -30,6 +32,8 @@ import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
 import ca.weeklydeals.app.ui.auth.AuthViewModel
+import ca.weeklydeals.app.ui.admin.AdminRoute
+import ca.weeklydeals.app.ui.location.ShareLocationRoute
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
@@ -38,6 +42,7 @@ import ca.weeklydeals.app.ui.dashboard.ChatThreadUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
+import ca.weeklydeals.app.ui.dashboard.saveTrustedContact
 import ca.weeklydeals.app.ui.dashboard.JournalEntryDraft
 import ca.weeklydeals.app.ui.dashboard.JournalEntryUiModel
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
@@ -57,7 +62,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val authViewModel: AuthViewModel = viewModel { AuthViewModel(container.authManager) }
+            val authViewModel: AuthViewModel = viewModel {
+                AuthViewModel(container.authManager, container.adminMfaRepository)
+            }
             WeeklyDealsTheme {
                 WeeklyDealsApp(
                     authViewModel = authViewModel,
@@ -74,6 +81,22 @@ class MainActivity : ComponentActivity() {
                     getContactRepository = { container.contactRepository },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
+                    shareLocationContent = { modifier ->
+                        ShareLocationRoute(
+                            getLocationRepository = { container.locationRepository },
+                            getLiveLocationPublisher = { container.liveLocationPublisher },
+                            getDistressAlertSender = { container.distressAlertSender },
+                            modifier = modifier,
+                        )
+                    },
+                    adminContent = { authState, onExit ->
+                        AdminRoute(
+                            authState = authState,
+                            repository = container.adminRepository,
+                            mfa = container.adminMfaRepository,
+                            onExit = onExit,
+                        )
+                    },
                 )
             }
         }
@@ -88,7 +111,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Cover, Login, CreateAccount, Dashboard }
+private enum class Screen { Cover, Login, CreateAccount, Dashboard, Admin }
 
 /**
  * Accounts are real (through [authViewModel]). The Privacy PIN chosen on Create Account is not
@@ -111,6 +134,8 @@ fun WeeklyDealsApp(
     getContactRepository: () -> ContactRepository? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
+    shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
+    adminContent: (@Composable (authState: AuthState, onExit: () -> Unit) -> Unit)? = null,
 ) {
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
@@ -128,11 +153,15 @@ fun WeeklyDealsApp(
     var trustedContactsUiState by remember { mutableStateOf(TrustedContactsUiState()) }
     val authUi by authViewModel.state.collectAsStateWithLifecycle()
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
+    val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
 
     fun exitToCover() {
+        // Admin sessions never linger on a phone that looks like a deals app: Back, backgrounding
+        // and the Exit button all end the admin's sign-in, not only the database lock.
+        if (screen == Screen.Admin) authViewModel.signOut()
         query = ""
         submittedQuery = ""
         tab = CoverTab.Home
@@ -223,7 +252,12 @@ fun WeeklyDealsApp(
                 pendingPin = null
                 exitToCover()
             }
-            is AuthCompletion.SignedIn -> exitToCover()
+            is AuthCompletion.SignedIn -> {
+                // Admins go to their dashboard (backlog 35.1). AdminRoute re-checks the role and
+                // second factor, and Security Rules enforce both on the server.
+                val completion = authUi.completed as AuthCompletion.SignedIn
+                if (completion.role == Role.ADMIN && adminContent != null) screen = Screen.Admin else exitToCover()
+            }
             null -> return@LaunchedEffect
         }
         authViewModel.completionHandled()
@@ -377,6 +411,9 @@ fun WeeklyDealsApp(
                     onForgotPassword = authViewModel::sendPasswordReset,
                     busy = authUi.busy,
                     message = authUi.message,
+                    mfaPending = authUi.mfaPending,
+                    onSubmitMfaCode = authViewModel::submitMfaCode,
+                    onCancelMfa = authViewModel::cancelMfa,
                 )
                 Screen.Dashboard -> DashboardScreen(
                     onQuickExit = ::exitToCover,
@@ -468,29 +505,7 @@ fun WeeklyDealsApp(
                             )
                         } else scope.launch {
                             try {
-                                val old = id?.let { contacts.get(it) }
-                                if (old == null) {
-                                    contacts.add(
-                                        name = draft.name,
-                                        phoneE164 = draft.phoneE164,
-                                        relationship = draft.relationship,
-                                        email = draft.email.takeIf(String::isNotBlank),
-                                        privateNote = draft.privateNote,
-                                        safeToStay = draft.safeToStay,
-                                    )
-                                } else {
-                                    contacts.update(
-                                        old.copy(
-                                            name = draft.name,
-                                            phoneE164 = draft.phoneE164,
-                                            relationship = draft.relationship,
-                                            email = draft.email.takeIf(String::isNotBlank),
-                                            privateNote = draft.privateNote,
-                                            safeToStay = draft.safeToStay,
-                                            sosRecipient = draft.sosRecipient,
-                                        ),
-                                    )
-                                }
+                                saveTrustedContact(contacts, id, draft)
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
                             } catch (error: CancellationException) {
                                 throw error
@@ -586,6 +601,7 @@ fun WeeklyDealsApp(
                             }
                         }
                     },
+                    shareLocationContent = shareLocationContent,
                     notesIncidentsState = NotesIncidentsUiState(entries = journalEntries),
                     onSaveJournalEntry = { id, draft ->
                         val existing = journalEntries.firstOrNull { it.id == id }
@@ -609,6 +625,7 @@ fun WeeklyDealsApp(
                         journalEntries = journalEntries.filterNot { it.id == id }
                     },
                 )
+                Screen.Admin -> adminContent?.invoke(authState, ::exitToCover)
             }
         }
     }

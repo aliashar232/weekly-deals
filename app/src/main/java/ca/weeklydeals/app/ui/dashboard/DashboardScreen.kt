@@ -119,6 +119,7 @@ fun DashboardScreen(
     onRetryNotes: () -> Unit = {},
     onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
     onDeleteJournalEntry: (id: String) -> Unit = {},
+    shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf(DashboardDestination.Home) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
@@ -243,6 +244,16 @@ fun DashboardScreen(
                     onDeleteEntry = onDeleteJournalEntry,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        } else if (destination == DashboardDestination.ShareLocation && shareLocationContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("shareLocationBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                shareLocationContent(Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Messages) {
             Column(Modifier.fillMaxSize().padding(padding)) {

@@ -10,6 +10,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.MultiFactorInfo
 import com.google.firebase.auth.MultiFactorResolver
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.FirebaseFunctionsException.Code
 import io.mockk.every
 import io.mockk.mockk
@@ -97,8 +98,39 @@ class AuthErrorMapperTest {
 
     @Test
     fun `other functions codes are Unknown`() {
-        listOf(Code.INVALID_ARGUMENT, Code.UNAUTHENTICATED, Code.NOT_FOUND, Code.UNKNOWN)
+        listOf(Code.INVALID_ARGUMENT, Code.UNAUTHENTICATED, Code.NOT_FOUND, Code.FAILED_PRECONDITION, Code.UNKNOWN)
             .forEach { assertEquals(it.name, AuthError.Unknown, map(functionsError(it))) }
+    }
+
+    // Trusted sign-up with an invite code (#10)
+
+    private fun mapInvite(error: Throwable) = AuthErrorMapper.map(error, inviteSignUp = true)
+
+    private fun functionsErrorSaying(errorCode: Code, errorMessage: String): FirebaseFunctionsException =
+        mockk(relaxed = true) {
+            every { code } returns errorCode
+            every { message } returns errorMessage
+        }
+
+    @Test
+    fun `a rejected invite code maps to InvalidInvite`() {
+        listOf(Code.NOT_FOUND, Code.INVALID_ARGUMENT, Code.FAILED_PRECONDITION)
+            .forEach { assertEquals(it.name, AuthError.InvalidInvite, mapInvite(functionsError(it))) }
+    }
+
+    @Test
+    fun `only the server expired message maps to InviteExpired, other deadlines stay Network`() {
+        assertEquals(AuthError.InviteExpired, mapInvite(functionsErrorSaying(Code.DEADLINE_EXCEEDED, "That invite code has expired.")))
+        assertEquals(AuthError.Network, mapInvite(functionsErrorSaying(Code.DEADLINE_EXCEEDED, "DEADLINE_EXCEEDED")))
+        assertEquals(AuthError.Network, map(functionsErrorSaying(Code.DEADLINE_EXCEEDED, "That invite code has expired.")))
+    }
+
+    @Test
+    fun `other errors map the same during an invite sign-up`() {
+        assertEquals(AuthError.RoleAlreadySet, mapInvite(functionsError(Code.ALREADY_EXISTS)))
+        assertEquals(AuthError.TooManyRequests, mapInvite(functionsError(Code.RESOURCE_EXHAUSTED)))
+        assertEquals(AuthError.Network, mapInvite(functionsError(Code.UNAVAILABLE)))
+        assertEquals(AuthError.Unknown, mapInvite(functionsError(Code.UNAUTHENTICATED)))
     }
 
     @Test

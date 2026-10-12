@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeAuthRepository : AuthRepository {
 
     sealed interface Call {
-        data class SignUp(val email: String, val password: String, val role: Role) : Call
+        data class SignUp(val email: String, val password: String, val role: Role, val inviteCode: String? = null) : Call
         data class SignIn(val email: String, val password: String) : Call
         data class SendPasswordReset(val email: String) : Call
         data object SignOut : Call
@@ -27,8 +27,8 @@ class FakeAuthRepository : AuthRepository {
     /** When set, sign-up and sign-in wait for it, so tests can observe the busy state. */
     var pause: CompletableDeferred<Unit>? = null
 
-    override suspend fun signUp(email: String, password: String, role: Role): AuthResult<Role> {
-        calls += Call.SignUp(email, password, role)
+    override suspend fun signUp(email: String, password: String, role: Role, inviteCode: String?): AuthResult<Role> {
+        calls += Call.SignUp(email, password, role, inviteCode)
         pause?.await()
         val result = signUpResult ?: AuthResult.Success(role)
         if (result is AuthResult.Success) state.value = AuthState.SignedIn(FAKE_UID, result.value)

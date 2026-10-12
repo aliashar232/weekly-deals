@@ -18,6 +18,8 @@ class AuthMessagesTest {
         AuthError.MfaRequired(object : MfaChallenge { override val factorIds = listOf("totp") }),
         AuthError.RoleAlreadySet,
         AuthError.PermissionDenied,
+        AuthError.InvalidInvite,
+        AuthError.InviteExpired,
         AuthError.Unknown,
     )
 
@@ -35,8 +37,17 @@ class AuthMessagesTest {
     }
 
     @Test
+    fun `invite code errors read like an ordinary code`() {
+        assertEquals("That code isn't valid. Check it and try again.", AuthMessages.forError(AuthError.InvalidInvite))
+        assertEquals("That code has expired. Ask for a new one.", AuthMessages.forError(AuthError.InviteExpired))
+    }
+
+    @Test
     fun `no message hints at the hidden app`() {
-        val giveaways = listOf("safety", "survivor", "trusted", "admin", "pin", "role", "abuse", "hidden", "private space")
+        val giveaways = listOf(
+            "safety", "safe", "survivor", "trusted", "trust", "support", "pairing", "admin", "pin", "role", "abuse", "hidden",
+            "private space",
+        )
         val messages = allErrors.map(AuthMessages::forError) + AuthMessages.RESET_SENT + AuthMessages.RESET_NEEDS_EMAIL
         for (message in messages) {
             for (word in giveaways) {

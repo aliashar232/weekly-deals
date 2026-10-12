@@ -66,6 +66,9 @@ abstract class DealsDatabase : RoomDatabase() {
     companion object {
         const val FILE_NAME = "deals.db"
 
+        /** The trusted person's store (#10): same schema, Keystore-only key (`TrustedVaultKeyStore`). */
+        const val TRUSTED_FILE_NAME = "trusted.db"
+
         /**
          * Opens the encrypted database with the raw 32-byte [key] and immediately performs the
          * SQLCipher handshake, so a wrong key fails here instead of silently creating a fresh
@@ -73,11 +76,12 @@ abstract class DealsDatabase : RoomDatabase() {
          * long after the caller had zero-filled [key].
          *
          * The handshake is blocking: call this off the main thread. [key] is not copied, so the
-         * caller keeps ownership and must not modify it until [close].
+         * caller keeps ownership and must not modify it until [close]. [fileName] selects the
+         * survivor's [FILE_NAME] (default) or the trusted person's [TRUSTED_FILE_NAME].
          */
-        fun open(context: Context, key: ByteArray): DealsDatabase {
+        fun open(context: Context, key: ByteArray, fileName: String = FILE_NAME): DealsDatabase {
             System.loadLibrary("sqlcipher")
-            return Room.databaseBuilder(context, DealsDatabase::class.java, FILE_NAME)
+            return Room.databaseBuilder(context, DealsDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(key))
                 .build()
                 .also { it.openHelper.writableDatabase }

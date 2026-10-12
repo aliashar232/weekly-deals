@@ -15,6 +15,12 @@ sealed interface AuthError {
     data class MfaRequired(val challenge: MfaChallenge) : AuthError
     data object RoleAlreadySet : AuthError
     data object PermissionDenied : AuthError
+
+    /** The sign-up invite code is unknown, malformed or already used (#10). */
+    data object InvalidInvite : AuthError
+
+    /** The sign-up invite code was real but has expired (#10). */
+    data object InviteExpired : AuthError
     data object Unknown : AuthError
 }
 

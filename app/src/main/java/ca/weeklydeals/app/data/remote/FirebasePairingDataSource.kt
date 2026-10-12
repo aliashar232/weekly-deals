@@ -3,6 +3,10 @@ package ca.weeklydeals.app.data.remote
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.tasks.await
 
+/**
+ * [partnerLastSeenAt] is the survivor's last unlock in UTC epoch millis (#10). The server sends it
+ * only to the trusted side and only while the survivor shares last-seen; otherwise it is null.
+ */
 data class TrustedContactPairing(
     val pairingId: String,
     val conversationId: String,
@@ -10,6 +14,7 @@ data class TrustedContactPairing(
     val partnerUid: String,
     val partnerPublicKey: String,
     val myPublicKey: String,
+    val partnerLastSeenAt: Long? = null,
 )
 
 /** Callable-only access to invite codes and accepted pairings; contact PII stays on device. */
@@ -61,6 +66,7 @@ class FirebasePairingDataSource(
         partnerUid = this["partnerUid"] as? String ?: error("Missing contact account id."),
         partnerPublicKey = this["partnerPublicKey"] as? String ?: error("Missing peer message key."),
         myPublicKey = this["myPublicKey"] as? String ?: error("Missing this device’s message key."),
+        partnerLastSeenAt = (this["partnerLastSeenAt"] as? Number)?.toLong(),
     )
 
     private fun Map<String, Any?>.toPairingOrNull(): TrustedContactPairing? = runCatching {

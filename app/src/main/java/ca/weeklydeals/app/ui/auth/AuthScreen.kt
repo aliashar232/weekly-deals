@@ -62,13 +62,17 @@ import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 
 enum class AuthMode { Login, CreateAccount }
 
-/** Account forms. Passwords and PIN inputs are never persisted; [AuthViewModel] does the work. */
+/**
+ * Account forms. Passwords, PIN and invite code inputs are never persisted; [AuthViewModel] does the work.
+ * Create Account takes an optional invite code (#10); with one, the PIN fields are hidden and
+ * [onCreateAccount] gets an empty pin. Without one, it gets an empty invite code.
+ */
 @Composable
 fun AuthScreen(
     mode: AuthMode,
     onBack: () -> Unit,
     onSwitchMode: (AuthMode) -> Unit,
-    onCreateAccount: (email: String, password: String, pin: String) -> Unit,
+    onCreateAccount: (email: String, password: String, pin: String, inviteCode: String) -> Unit,
     onLogin: (email: String, password: String) -> Unit,
     onForgotPassword: (email: String) -> Unit,
     busy: Boolean = false,
@@ -81,8 +85,11 @@ fun AuthScreen(
     var confirmedPassword by remember(mode) { mutableStateOf("") }
     var pin by remember(mode) { mutableStateOf("") }
     var confirmedPin by remember(mode) { mutableStateOf("") }
+    var inviteCodeShown by remember(mode) { mutableStateOf(false) }
+    var inviteCode by remember(mode) { mutableStateOf("") }
     var submitted by remember(mode) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val usingInvite = creatingAccount && inviteCode.isNotEmpty()
 
     val emailError = if (!AuthManager.isValidEmail(email)) {
         "Enter a valid email address."
@@ -101,17 +108,24 @@ fun AuthScreen(
     val pinConfirmationError = if (confirmedPin != pin || confirmedPin.isEmpty()) {
         "PINs must match."
     } else null
+    val inviteCodeError = if (usingInvite && !AuthManager.isValidInviteCode(inviteCode)) {
+        "Enter the ${AuthManager.INVITE_CODE_LENGTH}-character code."
+    } else null
 
     // Inputs stay filled after a failed attempt so they can be corrected; leaving the screen clears them.
     val submit: () -> Unit = submit@{
         if (busy) return@submit
         submitted = true
         val valid = emailError == null && passwordError == null &&
-            (!creatingAccount || (passwordConfirmationError == null &&
-                pinError == null && pinConfirmationError == null))
+            (!creatingAccount || (passwordConfirmationError == null && inviteCodeError == null &&
+                (usingInvite || (pinError == null && pinConfirmationError == null))))
         if (valid) {
             focusManager.clearFocus()
-            if (creatingAccount) onCreateAccount(email.trim(), password, pin) else onLogin(email.trim(), password)
+            if (creatingAccount) {
+                onCreateAccount(email.trim(), password, if (usingInvite) "" else pin, if (usingInvite) inviteCode else "")
+            } else {
+                onLogin(email.trim(), password)
+            }
         }
     }
 
@@ -181,6 +195,33 @@ fun AuthScreen(
                     keyboardType = KeyboardType.Password,
                 )
                 Spacer(Modifier.height(16.dp))
+                if (inviteCodeShown) {
+                    AuthField(
+                        label = "Invite code",
+                        tag = "inviteCode",
+                        value = inviteCode,
+                        onValueChange = { value ->
+                            inviteCode = value.uppercase()
+                                .filter { character -> character in 'A'..'Z' || character in '2'..'9' }
+                                .take(AuthManager.INVITE_CODE_LENGTH)
+                        },
+                        placeholder = "${AuthManager.INVITE_CODE_LENGTH}-character code (optional)",
+                        error = inviteCodeError.takeIf { submitted },
+                        imeAction = if (usingInvite) ImeAction.Done else ImeAction.Next,
+                        onDone = submit,
+                    )
+                } else {
+                    TextButton(
+                        onClick = { inviteCodeShown = true },
+                        modifier = Modifier.testTag("inviteCodeToggle"),
+                        colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
+                    ) {
+                        Text("Have an invite code?", fontSize = 12.sp)
+                    }
+                }
+            }
+            if (creatingAccount && !usingInvite) {
+                Spacer(Modifier.height(16.dp))
                 AuthField(
                     label = "Privacy PIN",
                     value = pin,
@@ -202,6 +243,8 @@ fun AuthScreen(
                     imeAction = ImeAction.Done,
                     onDone = submit,
                 )
+            }
+            if (creatingAccount) {
                 Spacer(Modifier.height(18.dp))
             } else {
                 TextButton(
@@ -277,6 +320,7 @@ private fun AuthField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
+    tag: String = label,
     error: String? = null,
     secret: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
@@ -299,7 +343,7 @@ private fun AuthField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag(label)
+                .testTag(tag)
                 .semantics { contentDescription = label },
             textStyle = MaterialTheme.typography.bodyMedium,
             placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
@@ -438,7 +482,7 @@ private fun CreateAccountPreview() {
     WeeklyDealsTheme {
         AuthScreen(
             AuthMode.CreateAccount, onBack = {}, onSwitchMode = {},
-            onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
         )
     }
 }
@@ -449,7 +493,7 @@ private fun LoginPreview() {
     WeeklyDealsTheme {
         AuthScreen(
             AuthMode.Login, onBack = {}, onSwitchMode = {},
-            onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
             message = FormMessage("Email or password is incorrect."),
         )
     }

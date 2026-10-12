@@ -107,6 +107,8 @@ fun TrustedContactsScreen(
     onAcceptInvite: (code: String) -> Unit = {},
     onRefreshPairings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** The survivor's last-seen sharing switch (#31.3), shown just below the pairing panel. */
+    lastSeenSharingCard: (@Composable () -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf<TrustedContactUiModel?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
@@ -134,6 +136,10 @@ fun TrustedContactsScreen(
             onAcceptInvite = onAcceptInvite,
             onRefreshPairings = onRefreshPairings,
         )
+        if (lastSeenSharingCard != null) {
+            Spacer(Modifier.height(12.dp))
+            lastSeenSharingCard()
+        }
         Spacer(Modifier.height(18.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),

@@ -15,18 +15,26 @@ import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
 import ca.weeklydeals.app.data.remote.FirebaseResourceDataSource
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.remote.FirebasePushTokenRepository
 import ca.weeklydeals.app.data.remote.FirebaseProfileSharing
+import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
+import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
+import ca.weeklydeals.app.data.support.SupportGateway
+import ca.weeklydeals.app.data.support.SupportStaffGateway
+import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
+import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
+import ca.weeklydeals.app.data.trusted.TrustedVaultKeyStore
 import java.io.File
 import java.util.Arrays
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +57,14 @@ class AppContainer(private val context: Context) {
 
     private val authRepository: AuthRepository by lazy {
         firebaseClients
-            ?.let { FirebaseAuthRepository(it.auth, it.functions) }
+            ?.let { clients ->
+                FirebaseAuthRepository(
+                    clients.auth,
+                    clients.functions,
+                    // Trusted sign-up sends this device's public key; null without a cipher.
+                    currentUserPublicKey = conversationCipher?.let { cipher -> { cipher.publicKeyForCurrentUser() } },
+                )
+            }
             ?: UnavailableAuthRepository
     }
 
@@ -107,6 +122,27 @@ class AppContainer(private val context: Context) {
     }
     val profileSharing: FirebaseProfileSharing?
         get() = firebaseClients?.let { FirebaseProfileSharing(it.functions) }
+
+    /** One data source serves both the survivor and the staff side of support (#34). */
+    private val supportDataSource: FirebaseSupportDataSource? by lazy {
+        firebaseClients?.let { clients -> FirebaseSupportDataSource(clients.firestore, clients.functions) }
+    }
+
+    /** The survivor's anonymous support chat (#34); null when Firebase is unavailable. */
+    val supportGateway: SupportGateway? get() = supportDataSource
+
+    /** The admin support inbox (#34); null when Firebase is unavailable. */
+    val supportStaffGateway: SupportStaffGateway? get() = supportDataSource
+
+    /** The trusted person's dashboard (#10, #31.3). */
+    val trustedDashboardGateway: TrustedDashboardGateway?
+        get() = firebasePairingDataSource?.let { pairing ->
+            profileSharing?.let { sharing -> FirebaseTrustedDashboardSource(pairing, sharing) }
+        }
+
+    /** The survivor's opt-in last-seen sharing (#31.3); off by default on the server. */
+    val lastSeenSharing: LastSeenSharingGateway?
+        get() = firebaseClients?.let { FirebaseLastSeenSharing(it.functions) }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }
@@ -209,6 +245,39 @@ class AppContainer(private val context: Context) {
                 // lock() zero-filled the key before SQLCipher's lazy open read it; same as above.
             }
         }
+        val sharing = lastSeenSharing
+        if (sharing != null) {
+            appScope.launch {
+                try {
+                    sharing.recordUnlock()
+                } catch (e: Exception) {
+                    // Last-seen is best effort and must never affect unlocking.
+                }
+            }
+        }
+    }
+
+    /**
+     * Opens the trusted person's store (`trusted.db`, #10) with the Keystore-only key from
+     * [TrustedVaultKeyStore]; trusted accounts skip the PIN gate (design doc 3.2.4). Only the
+     * message, profile and contact repositories are built: no resources, notes or documents.
+     * Like [unlock], the key is kept until [lock] closes the database and zero-fills it.
+     * Blocking: call off the main thread.
+     */
+    fun unlockTrustedVault() {
+        lock()
+        val key = TrustedVaultKeyStore.key(context)
+        val db = try {
+            DealsDatabase.open(context, key, DealsDatabase.TRUSTED_FILE_NAME)
+        } catch (e: Exception) {
+            Arrays.fill(key, 0)
+            throw e
+        }
+        database = db
+        databaseKey = key
+        contacts = ContactRepository(db.contactDao)
+        profiles = ProfileRepository(db.profileDao)
+        messages = MessageRepository(db.conversationDao, db.messageDao)
     }
 
     /**

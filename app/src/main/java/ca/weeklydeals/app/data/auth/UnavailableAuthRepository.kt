@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.flowOf
 object UnavailableAuthRepository : AuthRepository {
     private val unavailable = AuthResult.Failure(AuthError.Network)
 
-    override suspend fun signUp(email: String, password: String, role: Role): AuthResult<Role> = unavailable
+    override suspend fun signUp(email: String, password: String, role: Role, inviteCode: String?): AuthResult<Role> =
+        unavailable
     override suspend fun signIn(email: String, password: String): AuthResult<Role> = unavailable
     override suspend fun sendPasswordReset(email: String): AuthResult<Unit> = unavailable
     override fun signOut() = Unit

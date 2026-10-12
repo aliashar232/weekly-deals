@@ -49,7 +49,38 @@ class AuthViewModelTest {
         runCurrent()
 
         assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.SURVIVOR)), repository.calls)
-        assertEquals(AuthFormState(completed = AuthCompletion.AccountCreated), viewModel.state.value)
+        assertEquals(AuthFormState(completed = AuthCompletion.AccountCreated(Role.SURVIVOR)), viewModel.state.value)
+    }
+
+    @Test
+    fun `a blank invite code is still a survivor sign-up`() = runTest(dispatcher) {
+        viewModel.createAccount("sam@example.test", "password1", "  ")
+        runCurrent()
+
+        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.SURVIVOR, null)), repository.calls)
+        assertEquals(AuthCompletion.AccountCreated(Role.SURVIVOR), viewModel.state.value.completed)
+    }
+
+    @Test
+    fun `an invite code signs up a trusted account with the code`() = runTest(dispatcher) {
+        viewModel.createAccount("sam@example.test", "password1", "abcd2345")
+        runCurrent()
+
+        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.TRUSTED, "ABCD2345")), repository.calls)
+        assertEquals(AuthFormState(completed = AuthCompletion.AccountCreated(Role.TRUSTED)), viewModel.state.value)
+    }
+
+    @Test
+    fun `a rejected invite code shows the cover-safe message`() = runTest(dispatcher) {
+        repository.signUpResult = AuthResult.Failure(AuthError.InvalidInvite)
+
+        viewModel.createAccount("sam@example.test", "password1", "ABCD2345")
+        runCurrent()
+
+        assertEquals(
+            AuthFormState(message = FormMessage("That code isn't valid. Check it and try again.")),
+            viewModel.state.value,
+        )
     }
 
     @Test

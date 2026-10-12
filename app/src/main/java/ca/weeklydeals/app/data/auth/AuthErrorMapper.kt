@@ -15,8 +15,14 @@ import java.io.IOException
 /** Maps Firebase Auth and Cloud Functions failures to [AuthError]. */
 internal object AuthErrorMapper {
     private const val INVALID_EMAIL = "ERROR_INVALID_EMAIL"
+    private const val EXPIRED = "expired"
 
-    fun map(error: Throwable): AuthError = when (error) {
+    /**
+     * [inviteSignUp] is true for a trusted sign-up that redeems an invite code (#10). Then the
+     * callable's not-found, invalid-argument and failed-precondition mean a bad code, and its
+     * deadline-exceeded whose message says "expired" means an expired code.
+     */
+    fun map(error: Throwable, inviteSignUp: Boolean = false): AuthError = when (error) {
         // Before its parent, FirebaseAuthInvalidCredentialsException.
         is FirebaseAuthWeakPasswordException -> AuthError.WeakPassword
         is FirebaseAuthInvalidCredentialsException ->
@@ -27,7 +33,7 @@ internal object AuthErrorMapper {
         is FirebaseAuthMultiFactorException -> AuthError.MfaRequired(FirebaseMfaChallenge(error.resolver))
         is FirebaseTooManyRequestsException -> AuthError.TooManyRequests
         is FirebaseNetworkException -> AuthError.Network
-        is FirebaseFunctionsException -> mapFunctionsError(error)
+        is FirebaseFunctionsException -> mapFunctionsError(error, inviteSignUp)
         is FirebaseException -> if (isConnectionFailure(error)) AuthError.Network else AuthError.Unknown
         else -> AuthError.Unknown
     }
@@ -51,18 +57,26 @@ internal object AuthErrorMapper {
         return error.cause is IOException || CONNECTION_FAILURE_HINTS.any { it in message }
     }
 
-    private fun mapFunctionsError(error: FirebaseFunctionsException): AuthError = when (error.code) {
+    private fun mapFunctionsError(error: FirebaseFunctionsException, inviteSignUp: Boolean): AuthError = when (error.code) {
         FirebaseFunctionsException.Code.ALREADY_EXISTS -> AuthError.RoleAlreadySet
         FirebaseFunctionsException.Code.PERMISSION_DENIED -> AuthError.PermissionDenied
-        FirebaseFunctionsException.Code.UNAVAILABLE,
-        FirebaseFunctionsException.Code.DEADLINE_EXCEEDED,
-        -> AuthError.Network
+        FirebaseFunctionsException.Code.NOT_FOUND,
+        FirebaseFunctionsException.Code.INVALID_ARGUMENT,
+        FirebaseFunctionsException.Code.FAILED_PRECONDITION,
+        -> if (inviteSignUp) AuthError.InvalidInvite else AuthError.Unknown
+        // The server's expired-invite error says "expired"; a client-side timeout does not.
+        FirebaseFunctionsException.Code.DEADLINE_EXCEEDED ->
+            if (inviteSignUp && isExpiredInvite(error)) AuthError.InviteExpired else AuthError.Network
+        FirebaseFunctionsException.Code.UNAVAILABLE -> AuthError.Network
         FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED -> AuthError.TooManyRequests
         // The SDK reports a dropped connection as INTERNAL with the IOException as cause.
         FirebaseFunctionsException.Code.INTERNAL ->
             if (error.cause is IOException) AuthError.Network else AuthError.Unknown
         else -> AuthError.Unknown
     }
+
+    private fun isExpiredInvite(error: FirebaseFunctionsException): Boolean =
+        EXPIRED in error.message.orEmpty().lowercase()
 }
 
 /** Keeps Firebase's resolver for the admin MFA step without exposing it to ViewModels. */

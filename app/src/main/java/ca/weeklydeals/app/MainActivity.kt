@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.auth.AuthManager
@@ -30,6 +33,10 @@ import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.remote.ProfileSharing
 import ca.weeklydeals.app.data.auth.Role
+import ca.weeklydeals.app.data.support.SupportGateway
+import ca.weeklydeals.app.data.support.SupportStaffGateway
+import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
+import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
 import ca.weeklydeals.app.ui.profile.ProfileViewModel
 import ca.weeklydeals.app.ui.profile.ProfileUiState
 import ca.weeklydeals.app.ui.resources.ResourcesViewModel
@@ -45,6 +52,7 @@ import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
+import ca.weeklydeals.app.ui.dashboard.ChatScreen
 import ca.weeklydeals.app.ui.dashboard.ChatThreadUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
 import ca.weeklydeals.app.ui.dashboard.messagingContact
@@ -54,6 +62,18 @@ import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
 import ca.weeklydeals.app.ui.dashboard.UpdatesUiState
 import ca.weeklydeals.app.ui.updates.UpdatesViewModel
+import ca.weeklydeals.app.ui.navigation.Landing
+import ca.weeklydeals.app.ui.navigation.landingFor
+import ca.weeklydeals.app.ui.support.SupportInboxScreen
+import ca.weeklydeals.app.ui.support.SupportInboxUiState
+import ca.weeklydeals.app.ui.support.SupportInboxViewModel
+import ca.weeklydeals.app.ui.support.SupportScreen
+import ca.weeklydeals.app.ui.support.SupportViewModel
+import ca.weeklydeals.app.ui.trusted.LastSeenSharingCard
+import ca.weeklydeals.app.ui.trusted.LastSeenSharingViewModel
+import ca.weeklydeals.app.ui.trusted.TrustedDashboardScreen
+import ca.weeklydeals.app.ui.trusted.TrustedDashboardUiState
+import ca.weeklydeals.app.ui.trusted.TrustedDashboardViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -62,6 +82,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.NonCancellable
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -100,6 +123,11 @@ class MainActivity : ComponentActivity() {
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
                     getFirebasePairingDataSource = { container.firebasePairingDataSource },
                     getInboxSource = { container.inboxSource },
+                    getSupportGateway = { container.supportGateway },
+                    getSupportStaffGateway = { container.supportStaffGateway },
+                    getTrustedDashboardGateway = { container.trustedDashboardGateway },
+                    getLastSeenSharing = { container.lastSeenSharing },
+                    onUnlockTrustedVault = container::unlockTrustedVault,
                     offerNotifications = notificationOffer::shouldOffer,
                     onNotificationOfferAnswered = { allow ->
                         notificationOffer.markOffered()
@@ -119,7 +147,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Cover, Login, CreateAccount, Dashboard }
+private enum class Screen { Cover, Login, CreateAccount, Dashboard, TrustedDashboard, SupportInbox }
 
 /**
  * Accounts are real (through [authViewModel]). The Privacy PIN chosen on Create Account is not
@@ -128,6 +156,10 @@ private enum class Screen { Cover, Login, CreateAccount, Dashboard }
  *
  * [passcodeGate], [onSetUpPin], [onUnlock] and [onLock] come from `AppContainer`; they default to
  * null / no-ops so previews can run without a Context, in which case every code is rejected.
+ *
+ * Trusted and admin accounts skip the cover and the PIN gate (design doc 3.2.4): a trusted person
+ * lands on their dashboard once [onUnlockTrustedVault] has opened their Keystore-keyed store, and
+ * support staff land on the support inbox. Survivors are never routed off the cover.
  */
 @Composable
 fun WeeklyDealsApp(
@@ -148,6 +180,11 @@ fun WeeklyDealsApp(
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
     getInboxSource: () -> InboxSource? = { null },
+    getSupportGateway: () -> SupportGateway? = { null },
+    getSupportStaffGateway: () -> SupportStaffGateway? = { null },
+    getTrustedDashboardGateway: () -> TrustedDashboardGateway? = { null },
+    getLastSeenSharing: () -> LastSeenSharingGateway? = { null },
+    onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
 ) {
@@ -173,6 +210,11 @@ fun WeeklyDealsApp(
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
     var viewingMessages by remember { mutableStateOf(false) }
+    // The trusted dashboard's chat with one supported person is open (#10).
+    var trustedChatOpen by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Sign-in and the signed-in check below may both route; only one may open the store.
+    val routingLock = remember { Mutex() }
 
     fun exitToCover() {
         chatOperationJob?.cancel()
@@ -189,9 +231,38 @@ fun WeeklyDealsApp(
         selectedChatThreadId = null
         chatState = ChatUiState()
         viewingMessages = false
+        trustedChatOpen = false
         screen = Screen.Cover
         authViewModel.clearMessage()
         onLock()
+    }
+
+    /**
+     * Leaves the cover for [landing] (design doc 3.2.4). A trusted person's store is opened first,
+     * off the main thread and never while the app is in the background (backgrounding locks it).
+     * If opening fails the app simply stays on the cover, showing nothing that reveals it.
+     */
+    suspend fun openLanding(landing: Landing) {
+        if (landing == Landing.Cover) return
+        routingLock.withLock {
+            if (screen != Screen.Cover) return
+            if (landing == Landing.SupportInbox) {
+                screen = Screen.SupportInbox
+                return
+            }
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+            // Not cancellable: a store opened here must reach the check below, which locks it
+            // again if the app went to the background or left the cover meanwhile.
+            val opened = withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { onUnlockTrustedVault() }
+            }.isSuccess
+            if (!opened) return
+            if (screen == Screen.Cover && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                screen = Screen.TrustedDashboard
+            } else {
+                onLock()
+            }
+        }
     }
 
     /**
@@ -228,6 +299,9 @@ fun WeeklyDealsApp(
         }
     }
 
+    // Both the survivor dashboard and the trusted dashboard use the paired encrypted chat.
+    fun chatScreenActive() = screen == Screen.Dashboard || screen == Screen.TrustedDashboard
+
     suspend fun refreshPairings(): List<ChatThreadUiModel> {
         val repository = getMessageRepository() ?: return emptyList()
         val pairings = requireNotNull(getFirebasePairingDataSource()) { "Pairing service unavailable" }.listPairings()
@@ -239,8 +313,13 @@ fun WeeklyDealsApp(
                 getContactRepository()?.setPaired(pairing.contactId, pairing.partnerUid)
             }
             val localContact = messagingContact(pairing, contacts)
-            val label = localContact?.name?.takeIf(String::isNotBlank)
-                ?: "Contact · ${pairing.partnerUid.takeLast(4)}"
+            // A trusted person sees the same "Person" label as on their dashboard cards.
+            val label = if (screen == Screen.TrustedDashboard) {
+                "Person · ${pairing.partnerUid.takeLast(4)}"
+            } else {
+                localContact?.name?.takeIf(String::isNotBlank)
+                    ?: "Contact · ${pairing.partnerUid.takeLast(4)}"
+            }
             ChatThreadUiModel(id = pairing.conversationId, label = label)
         }
         chatThreads = threads
@@ -262,22 +341,132 @@ fun WeeklyDealsApp(
         return threads
     }
 
+    fun refreshMessagePairings() {
+        if (!chatState.isRefreshingPairings && !chatState.isSending) {
+            chatOperationJob = scope.launch {
+                chatState = chatState.copy(isRefreshingPairings = true, canSend = false, errorMessage = null)
+                try {
+                    kotlinx.coroutines.withTimeout(15_000) { refreshPairings() }
+                } catch (error: CancellationException) {
+                    if (error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                    chatState = chatState.copy(canSend = false, errorMessage = "Connections timed out. Check your connection and refresh again.")
+                } catch (_: Exception) {
+                    chatState = chatState.copy(canSend = false, errorMessage = "Could not verify paired contacts. Check your account and connection, then refresh.")
+                } finally { chatState = chatState.copy(isRefreshingPairings = false) }
+            }
+        }
+    }
+
+    fun selectChatThread(id: String) {
+        chatThreads.firstOrNull { it.id == id && !chatState.isSending && !chatState.isRefreshingPairings }?.let { thread ->
+            selectedChatThreadId = thread.id
+            chatConversationId = thread.id
+            chatRemoteConversationId = thread.id
+        }
+    }
+
+    /** Opens [conversationId]'s paired chat, refreshing the pairings first if the thread is new. */
+    suspend fun openChatThread(conversationId: String) {
+        val threads = chatThreads.takeIf { list -> list.any { it.id == conversationId } }
+            ?: try {
+                refreshPairings()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                chatThreads
+            }
+        threads.firstOrNull { it.id == conversationId }?.let { thread ->
+            selectedChatThreadId = thread.id
+            chatConversationId = thread.id
+            chatRemoteConversationId = thread.id
+        }
+    }
+
+    fun sendChatMessage(body: String) {
+        val repository = getMessageRepository()
+        val conversationId = chatConversationId
+        // Capture the selected recipient before suspension; changing tabs must not reroute a message.
+        val remoteId = chatRemoteConversationId
+        val syncSource = getFirebaseMessageDataSource()
+        if (repository == null || conversationId == null || remoteId == null || syncSource == null ||
+            !chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) {
+            chatState = chatState.copy(
+                errorMessage = "Select a verified paired contact before sending. Refresh connections if needed.",
+            )
+            return
+        }
+        chatState = chatState.copy(isSending = true, errorMessage = null)
+        chatOperationJob = scope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    repository.send(conversationId, body)
+                }
+                if (saved != null) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            kotlinx.coroutines.withTimeout(15_000) { syncSource.send(remoteId, saved) }
+                            repository.markSent(saved.id)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        if (cancelled !is kotlinx.coroutines.TimeoutCancellationException) throw cancelled
+                        withContext(Dispatchers.IO) { repository.markFailed(saved.id) }
+                        chatState = chatState.copy(isSending = false,
+                            errorMessage = "Upload is not confirmed. Saved on this device; a queued upload may complete when connectivity returns.")
+                        return@launch
+                    } catch (_: Exception) {
+                        withContext(Dispatchers.IO) {
+                            repository.markFailed(saved.id)
+                        }
+                        chatState = chatState.copy(
+                            isSending = false,
+                            errorMessage = "Saved on this device, but it could not be sent.",
+                        )
+                        return@launch
+                    }
+                }
+                chatState = chatState.copy(
+                    isSending = false,
+                    errorMessage = if (saved == null) {
+                        "This conversation is read-only."
+                    } else {
+                        null
+                    },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                chatState = chatState.copy(
+                    isSending = false,
+                    errorMessage = "Message could not be saved. Please try again.",
+                )
+            }
+        }
+    }
+
     LaunchedEffect(authUi.completed) {
-        when (authUi.completed) {
-            AuthCompletion.AccountCreated -> {
+        when (val completed = authUi.completed) {
+            is AuthCompletion.AccountCreated -> if (completed.role == Role.SURVIVOR) {
                 // PBKDF2 with 600 000 rounds: keep it off the main thread.
                 pendingPin?.let { pin -> withContext(Dispatchers.Default) { onSetUpPin(pin) } }
                 pendingPin = null
                 exitToCover()
+            } else {
+                // Trusted accounts have no Privacy PIN and skip the cover (design doc 3.2.4).
+                pendingPin = null
+                exitToCover()
+                openLanding(landingFor(completed.role))
             }
-            is AuthCompletion.SignedIn -> exitToCover()
+            is AuthCompletion.SignedIn -> {
+                exitToCover()
+                openLanding(landingFor(completed.role))
+            }
             null -> return@LaunchedEffect
         }
         authViewModel.completionHandled()
     }
 
     LaunchedEffect(screen) {
-        if (screen != Screen.Dashboard) {
+        if (!chatScreenActive()) {
             chatConversationId = null
             chatRemoteConversationId = null
             chatThreads = emptyList()
@@ -319,7 +508,7 @@ fun WeeklyDealsApp(
     }
 
     LaunchedEffect(screen, chatConversationId, chatRemoteConversationId, chatThreads, chatPairingsVersion) {
-        if (screen != Screen.Dashboard) return@LaunchedEffect
+        if (!chatScreenActive()) return@LaunchedEffect
         val repository = getMessageRepository()
         val conversationId = chatConversationId
         if (repository == null || conversationId == null) return@LaunchedEffect
@@ -401,6 +590,20 @@ fun WeeklyDealsApp(
         if (signedIn && screen == Screen.Cover && offerNotifications()) showNotificationOffer = true
     }
 
+    // A signed-in trusted person or support worker never stays on the cover: returning to it (after
+    // backgrounding or a lock) opens their own screen again. Survivors are never routed off it.
+    LaunchedEffect(signedIn, screen) {
+        if (!signedIn || screen != Screen.Cover) return@LaunchedEffect
+        val role = try {
+            getCurrentRole()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        openLanding(landingFor(role))
+    }
+
     DisposableEffect(screen) {
         onPrivacyChanged(screen != Screen.Cover)
         onDispose { }
@@ -411,7 +614,14 @@ fun WeeklyDealsApp(
         }
         onDispose { registerBackgroundExit(null) }
     }
-    BackHandler(enabled = screen != Screen.Cover || tab != CoverTab.Home) { exitToCover() }
+    // Trusted and admin screens have no cover behind them: Back leaves the app, which locks it.
+    BackHandler(
+        enabled = when (screen) {
+            Screen.Cover -> tab != CoverTab.Home
+            Screen.TrustedDashboard, Screen.SupportInbox -> false
+            else -> true
+        },
+    ) { exitToCover() }
 
     if (showNotificationOffer) {
         val answer = { allow: Boolean ->
@@ -454,9 +664,10 @@ fun WeeklyDealsApp(
                         authViewModel.clearMessage()
                         screen = if (it == AuthMode.Login) Screen.Login else Screen.CreateAccount
                     },
-                    onCreateAccount = { email, password, pin ->
-                        pendingPin = pin
-                        authViewModel.createAccount(email, password)
+                    onCreateAccount = { email, password, pin, inviteCode ->
+                        // Only a survivor sets a Privacy PIN; a trusted sign-up must not keep one.
+                        pendingPin = if (inviteCode.isBlank()) pin else null
+                        authViewModel.createAccount(email, password, inviteCode)
                     },
                     onLogin = authViewModel::logIn,
                     onForgotPassword = authViewModel::sendPasswordReset,
@@ -494,9 +705,38 @@ fun WeeklyDealsApp(
                         viewModel<UpdatesViewModel>(viewModelStoreOwner = journalOwner) { UpdatesViewModel(inbox) }
                     } else null
                     val updatesState = updates?.state?.collectAsStateWithLifecycle()?.value ?: UpdatesUiState()
-                    LaunchedEffect(updates, chatThreads) {
-                        updates?.setThreadLabels(chatThreads.associate { it.id to it.label })
+                    // Anonymous support (#34), kept with the survivor's other private screens.
+                    val supportGateway = remember { getSupportGateway() }
+                    val supportMessages = remember { getMessageRepository() }
+                    val support = if (supportGateway != null && supportMessages != null) {
+                        viewModel<SupportViewModel>(viewModelStoreOwner = journalOwner) {
+                            SupportViewModel(supportGateway, supportMessages)
+                        }
+                    } else null
+                    val supportState = support?.state?.collectAsStateWithLifecycle()?.value
+                    // The support case id, known once the first message has opened a case; staff
+                    // replies arrive as updates for it. Re-read as messages change until it is known.
+                    val supportCaseId by produceState<String?>(null, support, supportState?.caseNumber, supportState?.messages) {
+                        if (value != null || support == null || supportMessages == null) return@produceState
+                        value = try {
+                            withContext(Dispatchers.IO) { supportMessages.supportThread().remoteId }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
+                    LaunchedEffect(updates, chatThreads, supportCaseId) {
+                        val labels = chatThreads.associate { it.id to it.label }
+                        updates?.setThreadLabels(supportCaseId?.let { labels + (it to "Support") } ?: labels)
+                    }
+                    // Off by default (#31.3); asked only for a signed-in survivor with Firebase available.
+                    val lastSeenGateway = remember(signedIn) { if (signedIn) getLastSeenSharing() else null }
+                    val lastSeen = if (lastSeenGateway != null) {
+                        viewModel<LastSeenSharingViewModel>(viewModelStoreOwner = journalOwner) {
+                            LastSeenSharingViewModel(lastSeenGateway)
+                        }
+                    } else null
                     // Reading a chat clears its updates, including ones that arrive while it is open.
                     LaunchedEffect(updates, viewingMessages, chatRemoteConversationId) {
                         updates?.setOpenConversation(chatRemoteConversationId.takeIf { viewingMessages })
@@ -518,89 +758,10 @@ fun WeeklyDealsApp(
                     onRefreshResources = { resources?.refresh() },
                     onRetryResources = { resources?.retry() },
                     onQuickExit = ::exitToCover,
-                    onRefreshMessagePairings = {
-                        if (!chatState.isRefreshingPairings && !chatState.isSending) {
-                            chatOperationJob = scope.launch {
-                                chatState = chatState.copy(isRefreshingPairings = true, canSend = false, errorMessage = null)
-                                try {
-                                    kotlinx.coroutines.withTimeout(15_000) { refreshPairings() }
-                                } catch (error: CancellationException) {
-                                    if (error !is kotlinx.coroutines.TimeoutCancellationException) throw error
-                                    chatState = chatState.copy(canSend = false, errorMessage = "Connections timed out. Check your connection and refresh again.")
-                                } catch (_: Exception) {
-                                    chatState = chatState.copy(canSend = false, errorMessage = "Could not verify paired contacts. Check your account and connection, then refresh.")
-                                } finally { chatState = chatState.copy(isRefreshingPairings = false) }
-                            }
-                        }
-                    },
+                    onRefreshMessagePairings = ::refreshMessagePairings,
                     chatState = chatState,
-                    onSelectChatThread = { id ->
-                        chatThreads.firstOrNull { it.id == id && !chatState.isSending && !chatState.isRefreshingPairings }?.let { thread ->
-                            selectedChatThreadId = thread.id
-                            chatConversationId = thread.id
-                            chatRemoteConversationId = thread.id
-                        }
-                    },
-                    onSendChatMessage = { body ->
-                        val repository = getMessageRepository()
-                        val conversationId = chatConversationId
-                        // Capture the selected recipient before suspension; changing tabs must not reroute a message.
-                        val remoteId = chatRemoteConversationId
-                        val syncSource = getFirebaseMessageDataSource()
-                        if (repository == null || conversationId == null || remoteId == null || syncSource == null ||
-                            !chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) {
-                            chatState = chatState.copy(
-                                errorMessage = "Select a verified paired contact before sending. Refresh connections if needed.",
-                            )
-                        } else {
-                            chatState = chatState.copy(isSending = true, errorMessage = null)
-                            chatOperationJob = scope.launch {
-                                try {
-                                    val saved = withContext(Dispatchers.IO) {
-                                        repository.send(conversationId, body)
-                                    }
-                                    if (saved != null) {
-                                        try {
-                                            withContext(Dispatchers.IO) {
-                                                kotlinx.coroutines.withTimeout(15_000) { syncSource.send(remoteId, saved) }
-                                                repository.markSent(saved.id)
-                                            }
-                                        } catch (cancelled: CancellationException) {
-                                            if (cancelled !is kotlinx.coroutines.TimeoutCancellationException) throw cancelled
-                                            withContext(Dispatchers.IO) { repository.markFailed(saved.id) }
-                                            chatState = chatState.copy(isSending = false,
-                                                errorMessage = "Upload is not confirmed. Saved on this device; a queued upload may complete when connectivity returns.")
-                                            return@launch
-                                        } catch (_: Exception) {
-                                            withContext(Dispatchers.IO) {
-                                                repository.markFailed(saved.id)
-                                            }
-                                            chatState = chatState.copy(
-                                                isSending = false,
-                                                errorMessage = "Saved on this device, but it could not be sent.",
-                                            )
-                                            return@launch
-                                        }
-                                    }
-                                    chatState = chatState.copy(
-                                        isSending = false,
-                                        errorMessage = if (saved == null) {
-                                            "This conversation is read-only."
-                                        } else {
-                                            null
-                                        },
-                                    )
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    chatState = chatState.copy(
-                                        isSending = false,
-                                        errorMessage = "Message could not be saved. Please try again.",
-                                    )
-                                }
-                            }
-                        }
-                    },
+                    onSelectChatThread = ::selectChatThread,
+                    onSendChatMessage = ::sendChatMessage,
                     trustedContactsState = trustedContactsUiState.copy(contacts = trustedContacts),
                     pairingAvailable = signedIn && getFirebasePairingDataSource() != null,
                     onRetryTrustedContacts = {
@@ -775,24 +936,123 @@ fun WeeklyDealsApp(
                     onOpenUpdate = { update ->
                         updates?.markRead(update.id)
                         val conversationId = update.conversationId
-                        if (conversationId != null) scope.launch {
+                        // A support reply opens Support (DashboardScreen does that), not a paired chat.
+                        if (conversationId != null && conversationId != supportCaseId) scope.launch {
                             // The thread may be new since the last refresh.
-                            val threads = chatThreads.takeIf { list -> list.any { it.id == conversationId } }
-                                ?: try {
-                                    refreshPairings()
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    chatThreads
-                                }
-                            threads.firstOrNull { it.id == conversationId }?.let { thread ->
-                                selectedChatThreadId = thread.id
-                                chatConversationId = thread.id
-                                chatRemoteConversationId = thread.id
-                            }
+                            openChatThread(conversationId)
                         }
                     },
+                    supportConversationId = supportCaseId,
+                    supportContent = { modifier ->
+                        if (support != null && supportState != null) {
+                            SupportScreen(
+                                state = supportState,
+                                onToggleAnonymous = support::setAnonymous,
+                                onNameChange = support::setDisplayName,
+                                onSend = support::send,
+                                modifier = modifier,
+                            )
+                        } else {
+                            Text(
+                                "Support isn't available right now.",
+                                modifier = modifier.padding(24.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    },
+                    lastSeenSharingCard = if (lastSeen != null) {
+                        {
+                            val lastSeenState by lastSeen.state.collectAsStateWithLifecycle()
+                            LastSeenSharingCard(state = lastSeenState, onToggle = lastSeen::setEnabled)
+                        }
+                    } else null,
                 )
+                }
+                Screen.TrustedDashboard -> {
+                    // Cleared on leaving, so nothing about the people supported outlives the screen.
+                    val trustedOwner = remember {
+                        object : ViewModelStoreOwner {
+                            override val viewModelStore = ViewModelStore()
+                        }
+                    }
+                    DisposableEffect(trustedOwner) {
+                        onDispose { trustedOwner.viewModelStore.clear() }
+                    }
+                    val gateway = remember { getTrustedDashboardGateway() }
+                    val dashboard = if (gateway != null) {
+                        viewModel<TrustedDashboardViewModel>(viewModelStoreOwner = trustedOwner) {
+                            TrustedDashboardViewModel(gateway)
+                        }
+                    } else null
+                    val dashboardState = dashboard?.state?.collectAsStateWithLifecycle()?.value
+                        ?: TrustedDashboardUiState(
+                            loading = false,
+                            error = "The people you support can't be loaded right now.",
+                        )
+                    if (trustedChatOpen) {
+                        BackHandler { trustedChatOpen = false }
+                        Column(Modifier.fillMaxSize()) {
+                            TextButton(
+                                onClick = { trustedChatOpen = false },
+                                modifier = Modifier.testTag("trustedChatBack"),
+                            ) {
+                                Text("← People you support")
+                            }
+                            ChatScreen(
+                                state = chatState,
+                                onSendMessage = ::sendChatMessage,
+                                onSelectThread = ::selectChatThread,
+                                onRefreshPairings = ::refreshMessagePairings,
+                                onOpenContacts = { trustedChatOpen = false },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        TrustedDashboardScreen(
+                            state = dashboardState,
+                            onRefresh = { dashboard?.refresh() },
+                            onSelectPerson = { dashboard?.selectPerson(it) },
+                            onBack = { dashboard?.clearSelection() },
+                            onOpenMessages = { conversationId ->
+                                selectedChatThreadId = conversationId
+                                trustedChatOpen = true
+                                scope.launch { openChatThread(conversationId) }
+                            },
+                            onSignOut = {
+                                authViewModel.signOut()
+                                exitToCover()
+                            },
+                        )
+                    }
+                }
+                Screen.SupportInbox -> {
+                    val inboxOwner = remember {
+                        object : ViewModelStoreOwner {
+                            override val viewModelStore = ViewModelStore()
+                        }
+                    }
+                    DisposableEffect(inboxOwner) {
+                        onDispose { inboxOwner.viewModelStore.clear() }
+                    }
+                    val gateway = remember { getSupportStaffGateway() }
+                    val inbox = if (gateway != null) {
+                        viewModel<SupportInboxViewModel>(viewModelStoreOwner = inboxOwner) {
+                            SupportInboxViewModel(gateway)
+                        }
+                    } else null
+                    val inboxState = inbox?.state?.collectAsStateWithLifecycle()?.value
+                        ?: SupportInboxUiState(isLoading = false, errorMessage = "The support inbox isn't available right now.")
+                    BackHandler(enabled = inboxState.selectedCaseId != null) { inbox?.closeCase() }
+                    SupportInboxScreen(
+                        state = inboxState,
+                        onSelectCase = { inbox?.select(it) },
+                        onBack = { inbox?.closeCase() },
+                        onReply = { inbox?.reply(it) },
+                        onSignOut = {
+                            authViewModel.signOut()
+                            exitToCover()
+                        },
+                    )
                 }
             }
         }

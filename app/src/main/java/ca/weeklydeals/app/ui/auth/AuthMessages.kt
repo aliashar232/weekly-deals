@@ -18,6 +18,8 @@ internal object AuthMessages {
         AuthError.Network -> "Can't connect right now. Check your connection and try again."
         AuthError.TooManyRequests -> "Too many attempts. Try again later."
         is AuthError.MfaRequired -> "This account needs an extra verification step that isn't available yet."
+        AuthError.InvalidInvite -> "That code isn't valid. Check it and try again."
+        AuthError.InviteExpired -> "That code has expired. Ask for a new one."
         AuthError.RoleAlreadySet,
         AuthError.PermissionDenied,
         AuthError.Unknown,

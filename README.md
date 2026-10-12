@@ -16,6 +16,14 @@ The app launches as **Weekly Deals**. A `#` followed by six digits typed into th
 
 Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen.kt`, or `DashboardScreen.kt` and select **Split** or **Design**. The Privacy PIN is never written in plaintext: it unwraps a random 32-byte SQLCipher key held in `noBackupFilesDir/gate.bin`. Grocery product thumbnails are original vector illustrations rather than retailer photographs.
 
+### Trusted people and support staff
+
+These accounts skip the grocery cover and the PIN (design doc 3.2.4):
+
+- **Trusted person:** on Create Account, open **Have an invite code?** and enter the 8-character code a survivor made from a contact card under Trusted contacts. The account becomes a trusted account, is paired with that survivor in the same step, and asks for no PIN. After login it opens **People you support**: each paired survivor with their last-active time (only if the survivor turned on **Let paired trusted people see when I was last active**, which is off by default), the profile fields they chose to share, and an encrypted chat. Its messages are kept in a separate encrypted `trusted.db`, whose key is wrapped by the Android Keystore alone.
+- **Support staff (admin):** after login the app opens the **Support inbox**: anonymous cases by case number (or the name the survivor chose to give), with replies in the same thread. Admin accounts are made with `functions/scripts/bootstrapAdmin.ts` or `setAdminRole`.
+- **Survivor:** the **Support** tile sends messages to staff. Anonymous is on by default; turning it off asks for the name to show for that case.
+
 ## Local data
 
 The survivor's private store is `data/local/`: ten Room entities with their DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. `app/schemas/` holds the exported schema so every schema change is reviewable. Six repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own `DocumentKeysetEntity` table inside the same encrypted database, with the encrypted files written to `filesDir/docs/`.

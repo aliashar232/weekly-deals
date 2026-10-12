@@ -37,6 +37,14 @@ public class MessageRepository(
     public suspend fun remoteThread(remoteConversationId: String): ConversationEntity =
         conversationDao.getOrCreateRemote(remoteConversationId)
 
+    /** Returns the open anonymous support thread (#34), creating it if there is none. */
+    public suspend fun supportThread(): ConversationEntity =
+        conversationDao.getOrCreate(ConversationKind.ANONYMOUS_SUPPORT)
+
+    /** Records the server id ([remoteId], e.g. the support case id) of a local thread. */
+    public suspend fun linkRemote(conversationId: String, remoteId: String): Unit =
+        conversationDao.setRemoteId(conversationId, remoteId)
+
     /**
      * Stores a PENDING message with the trimmed [body]. A blank body throws
      * [IllegalArgumentException]. Returns null, and stores nothing, when the thread is archived.

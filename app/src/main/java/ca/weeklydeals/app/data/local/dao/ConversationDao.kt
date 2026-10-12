@@ -29,6 +29,10 @@ abstract class ConversationDao {
     @Query("UPDATE conversations SET archived = :archived WHERE id = :id")
     abstract suspend fun setArchived(id: String, archived: Boolean)
 
+    /** Links a local thread to its server-side id, e.g. the support case id (#34). */
+    @Query("UPDATE conversations SET remoteId = :remoteId WHERE id = :id")
+    abstract suspend fun setRemoteId(id: String, remoteId: String)
+
     @Query("SELECT * FROM conversations WHERE kind = :kind AND archived = 0 LIMIT 1")
     protected abstract suspend fun findOpen(kind: ConversationKind): ConversationEntity?
 

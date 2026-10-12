@@ -78,6 +78,34 @@ class AuthManagerTest {
     }
 
     @Test
+    fun `signUp normalises an invite code and passes it with the trusted role`() = runTest {
+        assertEquals(AuthResult.Success(Role.TRUSTED), manager.signUp("sam@example.test", "password1", Role.TRUSTED, " abcd2345 "))
+
+        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.TRUSTED, "ABCD2345")), repository.calls)
+    }
+
+    @Test
+    fun `signUp treats a blank invite code as no code`() = runTest {
+        manager.signUp("sam@example.test", "password1", Role.SURVIVOR, "   ")
+
+        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.SURVIVOR, null)), repository.calls)
+    }
+
+    @Test
+    fun `signUp rejects an invite code for a non-trusted role or in the wrong format without calling the repository`() = runTest {
+        assertEquals(AuthResult.Failure(AuthError.PermissionDenied), manager.signUp("sam@example.test", "password1", Role.SURVIVOR, "ABCD2345"))
+        assertEquals(AuthResult.Failure(AuthError.InvalidInvite), manager.signUp("sam@example.test", "password1", Role.TRUSTED, "ABC"))
+        assertEquals(AuthResult.Failure(AuthError.InvalidInvite), manager.signUp("sam@example.test", "password1", Role.TRUSTED, "ABCD234!"))
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test
+    fun `invite code is eight characters from A-Z and 2-9, case-insensitive`() {
+        listOf("ABCD2345", "abcd2345", " ZZZZ9999 ").forEach { assertTrue(it, AuthManager.isValidInviteCode(it)) }
+        listOf("", "ABCD234", "ABCD23456", "ABCD2341", "ABCD2340", "ABCD-234").forEach { assertFalse(it, AuthManager.isValidInviteCode(it)) }
+    }
+
+    @Test
     fun `signIn does not apply the sign-up password length rule`() = runTest {
         repository.signInResult = AuthResult.Success(Role.TRUSTED)
 

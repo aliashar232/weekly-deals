@@ -142,6 +142,12 @@ fun DashboardScreen(
     onOpenUpdate: (UpdateUiModel) -> Unit = {},
     onRetryUpdates: () -> Unit = {},
     onViewingMessagesChanged: (Boolean) -> Unit = {},
+    /** Anonymous support (#34); null keeps the prototype placeholder on the Support tile. */
+    supportContent: (@Composable (Modifier) -> Unit)? = null,
+    /** The survivor's support case id; updates for it open Support instead of Messages. */
+    supportConversationId: String? = null,
+    /** Last-seen sharing switch (#31.3) shown on Trusted contacts. */
+    lastSeenSharingCard: (@Composable () -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf(DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
@@ -182,6 +188,8 @@ fun DashboardScreen(
                         DashboardDestination.Notes -> "A private journal and incident log"
                         DashboardDestination.Resources -> "Find local support"
                         DashboardDestination.Updates -> "What's new from the people you trust"
+                        DashboardDestination.Support ->
+                            if (supportContent != null) "Private help from a support worker" else "Prototype preview"
                         else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -261,6 +269,7 @@ fun DashboardScreen(
                     onAcceptInvite = onAcceptTrustedContactInvite,
                     onRefreshPairings = onRefreshTrustedContactPairings,
                     modifier = Modifier.weight(1f),
+                    lastSeenSharingCard = lastSeenSharingCard,
                 )
             }
         } else if (destination == DashboardDestination.Notes) {
@@ -312,11 +321,27 @@ fun DashboardScreen(
                 state = updatesState,
                 onOpenUpdate = { update ->
                     onOpenUpdate(update)
-                    if (update.conversationId != null) destination = DashboardDestination.Messages
+                    if (update.conversationId != null) {
+                        destination = if (update.conversationId == supportConversationId) {
+                            DashboardDestination.Support
+                        } else {
+                            DashboardDestination.Messages
+                        }
+                    }
                 },
                 onRetry = onRetryUpdates,
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
+        } else if (destination == DashboardDestination.Support && supportContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("supportBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                supportContent(Modifier.weight(1f))
+            }
         } else {
             DashboardPlaceholder(
                 modifier = Modifier.fillMaxSize().padding(padding),

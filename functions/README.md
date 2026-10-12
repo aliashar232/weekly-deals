@@ -29,7 +29,7 @@ Each account has exactly one role, kept in the custom claim `role` and mirrored 
 
 | Callable | Who may call | Errors |
 | --- | --- | --- |
-| `completeSignUp({ role })` | Any signed-in account without a role. `role` is `"survivor"` or `"trusted"`. | `unauthenticated`, `invalid-argument` (any other role, including `"admin"`), `already-exists` |
+| `completeSignUp({ role, inviteCode?, publicKey? })` | Any signed-in account without a role. `role` is `"survivor"` or `"trusted"`. A trusted sign-up must send the survivor's `inviteCode` and the device's message `publicKey`: the invite is redeemed and the pairing created in the same transaction, and on any failure no role, `users` doc or pairing is left behind. A survivor request must not send `inviteCode`. | `unauthenticated`, `invalid-argument` (any other role, including `"admin"`, or a missing/extra invite field), `already-exists`, plus the invite errors of `acceptTrustedContactInvite` |
 | `setAdminRole({ uid })` | Admins only (`token.role == "admin"`). Writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
 
 After `completeSignUp` succeeds, the app must refresh the ID token (`getIdToken(true)`) to pick up the new claim.
@@ -45,6 +45,26 @@ The invite and pairing callables use the account role from the verified Auth tok
 | `listTrustedContactPairings()` | Signed-in survivors and trusted accounts | Returns only the caller's accepted pairings, peer UID, conversation ID, and public keys. |
 
 Invite redemption is limited to 10 attempts per account per 15-minute window. Message documents are append-only ciphertext under `conversations/{conversationId}/messages/{messageId}`; Firestore rules check membership, sender identity, payload shape, size, and server timestamp. Pairing uses P-256 ECDH and AES-256-GCM on the devices. The private key is wrapped by Android Keystore and is never sent to Firebase; only public keys are stored in Firestore. Losing the app's device-bound key prevents that device from decrypting the old conversation history.
+
+`listTrustedContactPairings` also returns `partnerLastSeenAt` (epoch ms or `null`). It is set only for a trusted caller, and only while the survivor has last-seen sharing on.
+
+## Last-seen sharing (#10)
+
+Off by default. While it is off the server stores no last-seen time at all; `presence/{uid}` is readable by no client.
+
+| Callable | Who may call | Result |
+| --- | --- | --- |
+| `lastSeenSharing({ enabled? })` | Signed-in survivors | Reads the setting, or sets it when `enabled` is given. Turning it off deletes the stored time. Returns `{ enabled }`. |
+| `recordLastSeen()` | Signed-in survivors | Stores the current server time only while sharing is on. Returns `{ recorded }`. The app calls it after each unlock. |
+
+## Anonymous support (#34)
+
+A case is `supportCases/{caseId}` `{ caseNumber, status, displayName, createdAt, lastMessageAt }` with its messages in `supportCases/{caseId}/messages/{clientMessageId}` `{ body, fromStaff, sentAt }`. The link from case to survivor is `caseLinks/{caseId}`, which no client can read; rules use it so only the case's survivor and admins can read a case. Message text is plain text in Firestore (it is encrypted in the survivor's local SQLCipher database), so read access is limited by those rules.
+
+| Callable | Who may call | Result |
+| --- | --- | --- |
+| `sendSupportMessage({ caseId, clientMessageId, text, anonymous, displayName? })` | Signed-in survivors | With `caseId: null`, opens a case with a random `CASE-XXXXXX` number. `displayName` is required when `anonymous` is false and is cleared by an anonymous send. Retrying the same `clientMessageId` never duplicates. Someone else's `caseId` gives `not-found`. Returns `{ caseId, caseNumber }`. |
+| `replySupportMessage({ caseId, clientMessageId, text })` | Admins only | Adds a staff message, writes an `auditLog` entry (no text) and notifies the survivor like a chat message ("New deal found!"). |
 
 Firebase Auth is the account store. `users/{uid}` is only the server-written role mirror; adding more Firestore user fields does not make an Auth account available in another Firebase project. The manual emulator command now imports/exports local test accounts so they survive normal emulator restarts. Accounts created in the Auth emulator are separate from production accounts.
 

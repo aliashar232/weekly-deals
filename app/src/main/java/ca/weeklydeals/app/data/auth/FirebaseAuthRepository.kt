@@ -19,18 +19,24 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AuthRepository] backed by Firebase Authentication and the role callables in functions/.
- * Logs only the operation and error type, never emails, passwords or messages.
+ * Logs only the operation and error type, never emails, passwords, invite codes or messages.
+ *
+ * [currentUserPublicKey] returns this device's message public key; a trusted sign-up with an
+ * invite code (#10) sends it so the server can pair the accounts in the same step.
  */
 class FirebaseAuthRepository(
     private val auth: FirebaseAuth,
     private val functions: FirebaseFunctions,
     private val log: (String) -> Unit = ::debugLog,
+    private val currentUserPublicKey: (() -> String)? = null,
 ) : AuthRepository {
 
     // Runs to the end even if the caller is cancelled, so a half-done sign-up still cleans up.
-    override suspend fun signUp(email: String, password: String, role: Role): AuthResult<Role> =
+    override suspend fun signUp(email: String, password: String, role: Role, inviteCode: String?): AuthResult<Role> =
         withContext(NonCancellable) {
             if (role == Role.ADMIN) return@withContext failed("signUp", AuthError.PermissionDenied)
+            val code = inviteCode?.let { AuthManager.normalizeInviteCode(it) }?.takeIf { it.isNotEmpty() }
+            if (code != null && role != Role.TRUSTED) return@withContext failed("signUp", AuthError.PermissionDenied)
 
             val user = try {
                 auth.createUserWithEmailAndPassword(email, password).await().user
@@ -38,11 +44,27 @@ class FirebaseAuthRepository(
                 return@withContext failed("signUp", e)
             } ?: return@withContext failed("signUp", AuthError.Unknown)
 
+            val request = if (code == null) {
+                mapOf("role" to role.claim)
+            } else {
+                val publicKey = try {
+                    currentUserPublicKey?.invoke()?.takeIf { it.isNotBlank() }
+                } catch (_: Exception) {
+                    null
+                }
+                if (publicKey == null) {
+                    // The server cannot pair without the key, so no account is kept.
+                    discardAccount(user)
+                    return@withContext failed("signUp", AuthError.Unknown)
+                }
+                mapOf("role" to role.claim, "inviteCode" to code, "publicKey" to publicKey)
+            }
+
             try {
-                functions.getHttpsCallable(COMPLETE_SIGN_UP).call(mapOf("role" to role.claim)).await()
+                functions.getHttpsCallable(COMPLETE_SIGN_UP).call(request).await()
             } catch (e: Exception) {
                 discardAccount(user)
-                return@withContext failed("signUp", e)
+                return@withContext failed("signUp", AuthErrorMapper.map(e, inviteSignUp = code != null))
             }
 
             try {

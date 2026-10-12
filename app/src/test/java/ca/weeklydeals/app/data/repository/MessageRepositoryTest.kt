@@ -89,4 +89,24 @@ class MessageRepositoryTest {
         assertFalse(repository.receiveRemote(conversation.id, "firestore-2", "Later", now, false))
         assertTrue(repository.observeMessages(conversation.id).first().isEmpty())
     }
+
+    @Test
+    fun `supportThread returns the same open anonymous support thread twice`() = runTest {
+        val first = repository.supportThread()
+        val second = repository.supportThread()
+
+        assertEquals(ConversationKind.ANONYMOUS_SUPPORT, first.kind)
+        assertEquals(first.id, second.id)
+        assertNull(first.remoteId)
+    }
+
+    @Test
+    fun `linkRemote persists the server case id on the local thread`() = runTest {
+        val thread = repository.supportThread()
+
+        repository.linkRemote(thread.id, "case-123")
+
+        assertEquals("case-123", db.conversationDao.get(thread.id)!!.remoteId)
+        assertEquals("case-123", repository.supportThread().remoteId)
+    }
 }

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Foreground location only, asked for on first use of the location screen (backlog 3.1). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <application
         android:name=".WeeklyDealsApplication"
         android:allowBackup="false"
@@ -12,12 +17,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WeeklyDeals">
         <activity
-
-
-
-
-
-
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
@@ -25,6 +24,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Filled from local.properties maps.apiKey at build time; empty when unset. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

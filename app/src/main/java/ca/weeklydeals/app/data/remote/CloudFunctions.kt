@@ -1,0 +1,25 @@
+package ca.weeklydeals.app.data.remote
+
+/** Callable Cloud Function names; each must match an export in functions/src/index.ts. */
+object CloudFunctions {
+    /** `{ latitude, longitude, accuracyMeters }`, survivor only (backlog 3.4). */
+    const val UPDATE_LIVE_LOCATION = "updateLiveLocation"
+
+    /** No arguments; deletes the caller's `liveLocations` doc (backlog 3.4). */
+    const val STOP_LIVE_LOCATION = "stopLiveLocation"
+
+    /** `{ clientAlertId, latitude?, longitude?, accuracyMeters? }`, survivor only (35.6 demo). */
+    const val SEND_DISTRESS_ALERT = "sendDistressAlert"
+
+    /** `{ alertId }`, admin only (35.3). */
+    const val RESOLVE_ALERT = "resolveAlert"
+
+    /** `{ uid, role }`, admin only (35.1). */
+    const val SET_ROLE = "setRole"
+
+    /** `{ survivorUid, staffUid }`, admin only (35.4). */
+    const val ASSIGN_SUPPORT_STAFF = "assignSupportStaff"
+
+    /** `{ displayName, title, phone, email }`, admin only, for the caller's own profile (35.4). */
+    const val UPSERT_STAFF_PROFILE = "upsertStaffProfile"
+}

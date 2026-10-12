@@ -19,6 +19,16 @@ object FirestorePaths {
     const val RESOURCES = "resources"
     const val AUDIT_LOG = "auditLog"
 
+    /** Survivor status for the admin dashboard; written only by Cloud Functions (backlog 35.2). */
+    const val USER_STATUS = "userStatus"
+
+    /** Support staff work contact details, keyed by admin uid (backlog 35.4). */
+    const val STAFF_PROFILES = "staffProfiles"
+
+    /** Server-owned settings. `config/adminSecurity.mfaRequired` (default true) gates admin access. */
+    const val CONFIG = "config"
+    const val ADMIN_SECURITY_DOC = "adminSecurity"
+
     fun conversation(id: String): String = "$CONVERSATIONS/$id"
 
     fun messages(id: String): String = "$CONVERSATIONS/$id/$MESSAGES"
@@ -27,4 +37,10 @@ object FirestorePaths {
 
     /** Keyed by the survivor's uid; deleted when sharing stops (design doc 3.3.3.e). */
     fun liveLocation(uid: String): String = "$LIVE_LOCATIONS/$uid"
+
+    fun userStatus(uid: String): String = "$USER_STATUS/$uid"
+
+    fun staffProfile(uid: String): String = "$STAFF_PROFILES/$uid"
+
+    fun adminSecurity(): String = "$CONFIG/$ADMIN_SECURITY_DOC"
 }

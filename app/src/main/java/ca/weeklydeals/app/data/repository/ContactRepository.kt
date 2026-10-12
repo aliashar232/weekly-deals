@@ -26,7 +26,7 @@ public class ContactRepository(
     /**
      * Adds a new contact with a random UUID id. [phoneE164] must be E.164 (`+` then 8–15
      * digits), otherwise [IllegalArgumentException] is thrown. A null [priority] places the
-     * contact after every existing one.
+     * contact after every existing one. [sosRecipient] marks the contact to receive SOS alerts.
      */
     public suspend fun add(
         name: String,
@@ -37,6 +37,7 @@ public class ContactRepository(
         safeToStay: SafeToStay = SafeToStay.UNKNOWN,
         priority: Int? = null,
         codePhrase: String? = null,
+        sosRecipient: Boolean = false,
     ): ContactEntity {
         val phone = requireE164(phoneE164)
         val contact = ContactEntity(
@@ -49,6 +50,7 @@ public class ContactRepository(
             safeToStay = safeToStay,
             priority = priority ?: nextPriority(),
             codePhrase = codePhrase,
+            sosRecipient = sosRecipient,
         )
         contactDao.upsert(contact)
         return contact

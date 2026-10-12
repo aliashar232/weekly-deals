@@ -50,7 +50,7 @@ class AppContainer(private val context: Context) {
 
     private val authRepository: AuthRepository by lazy {
         firebaseClients
-            ?.let { FirebaseAuthRepository(it.auth, it.functions) }
+            ?.let { FirebaseAuthRepository(it.auth, it.firestore) }
             ?: UnavailableAuthRepository
     }
 
@@ -62,7 +62,7 @@ class AppContainer(private val context: Context) {
 
     val firebasePairingDataSource: FirebasePairingDataSource?
         get() = firebaseClients?.let { clients ->
-            conversationCipher?.let { cipher -> FirebasePairingDataSource(clients.functions, cipher) }
+            conversationCipher?.let { cipher -> FirebasePairingDataSource(clients.firestore, clients.auth, cipher) }
         }
 
     val firebaseMessageDataSource: FirebaseMessageDataSource?
@@ -107,12 +107,15 @@ class AppContainer(private val context: Context) {
         appScope.launch { registration.onNewToken(token) }
     }
     val profileSharing: FirebaseProfileSharing?
-        get() = firebaseClients?.let { FirebaseProfileSharing(it.functions) }
+        get() = firebaseClients?.let { FirebaseProfileSharing(it.firestore, it.auth) }
 
     val documentSharing: FirebaseDocumentSharing?
-        get() = firebaseClients?.let { clients -> conversationCipher?.let { cipher ->
-            FirebaseDocumentSharing(clients.functions, clients.firestore, clients.storage, clients.auth, cipher)
-        } }
+        get() = firebaseClients?.let { clients ->
+            val storage = clients.storage ?: return@let null
+            conversationCipher?.let { cipher ->
+                FirebaseDocumentSharing(clients.functions, clients.firestore, storage, clients.auth, cipher)
+            }
+        }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }

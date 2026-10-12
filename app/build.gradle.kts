@@ -120,10 +120,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    // Only encrypted document sharing uses Functions and Storage.
     implementation(libs.firebase.functions)
+    implementation(libs.firebase.storage)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.firebase.firestore)
-    implementation(libs.firebase.storage)
     implementation(libs.firebase.messaging)
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.room.runtime)

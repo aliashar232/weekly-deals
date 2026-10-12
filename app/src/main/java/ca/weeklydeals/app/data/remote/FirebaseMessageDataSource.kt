@@ -32,7 +32,7 @@ class FirebaseMessageDataSource(
     private val cipher: ConversationMessageCipher,
 ) {
     /**
-     * Listens to the server-created conversation and writes decrypted messages into the
+     * Listens to the paired conversation and writes decrypted messages into the
      * SQLCipher-backed local repository. The returned registration must be removed when the
      * unlocked chat screen is left.
      */

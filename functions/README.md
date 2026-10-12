@@ -1,6 +1,8 @@
-# Backend: Cloud Functions and Security Rules
+# Optional backend: Cloud Functions and Security Rules
 
-Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `../firebase/`, and the emulator config is in `../firebase.json`. Everything runs locally against the Firebase Local Emulator Suite using the `demo-deals` project, which can never touch a real Firebase project.
+This folder contains optional Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `../firebase/`, and the emulator config is in `../firebase.json`. Everything runs locally against the Firebase Local Emulator Suite using the `demo-deals` project, which can never touch a real Firebase project.
+
+The Android app uses Firebase Authentication and Firestore directly for account roles, trusted-contact invites, pairings, encrypted messages, and selected profile sharing. Those flows remain Spark-compatible and do not call the legacy role/pairing/profile functions. Story 20's optional encrypted remote document sharing uses only its document callables and Storage; local private imports/previews do not need that service. Notifications retain their existing message trigger. A live deployment of these optional services requires the team's approved billing-enabled backend and Storage setup; this integration does not deploy services or change live configuration. Without a configured document bucket, authentication/pairing remain available and the document UI reports remote sharing as unavailable.
 
 ## Setup
 
@@ -23,20 +25,20 @@ Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `.
 | `npm run serve` | Starts the emulators for manual testing, saves Auth/Firestore data in the ignored `.emulator-data` folder, and forwards their ports to a running Android emulator or device. |
 | `npm run android` | Forwards the ports again, after the Android emulator or adb restarts. |
 
-## Account roles (design doc 3.2.4)
+## Legacy callable account roles (design doc 3.2.4)
 
-Each account has exactly one role, kept in the custom claim `role` and mirrored in `users/{uid}` as `{ role, createdAt }`. No email or other personal data is stored there. Clients can't write `users/{uid}`; only these functions can. Functions run in `northamerica-northeast1`, so the app must call them in that region.
+These callable functions are retained for local emulator tests and a future billing-enabled deployment. The Spark app instead stores a self-selected `survivor` or `trusted` role in `users/{uid}`; Firestore rules prohibit clients from creating an `admin` role or changing a role later. No email or other personal data is stored in that document.
 
 | Callable | Who may call | Errors |
 | --- | --- | --- |
 | `completeSignUp({ role })` | Any signed-in account without a role. `role` is `"survivor"` or `"trusted"`. | `unauthenticated`, `invalid-argument` (any other role, including `"admin"`), `already-exists` |
 | `setAdminRole({ uid })` | Admins only (`token.role == "admin"`). Writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
 
-After `completeSignUp` succeeds, the app must refresh the ID token (`getIdToken(true)`) to pick up the new claim.
+The callable flow above is not used by the Spark app.
 
-## Trusted contacts and encrypted messages
+## Legacy callable trusted-contact flow and encrypted messages
 
-The invite and pairing callables use the account role from the verified Auth token. Contact names, phone numbers, email addresses, and private notes stay in the phone's SQLCipher database. The backend stores the opaque local contact id, Firebase UIDs, and public message keys only.
+The callable flow below remains for local emulator tests and is not used by the Spark app. The app creates direct Firestore invites using a 20-character random code, stores only its SHA-256 hash, and uses Firestore rules to restrict redemption and pairing. Contact names, phone numbers, email addresses, and private notes stay in the phone's SQLCipher database. Firestore stores the opaque local contact id, Firebase UIDs, and public message keys only.
 
 | Callable | Who may call | Result |
 | --- | --- | --- |

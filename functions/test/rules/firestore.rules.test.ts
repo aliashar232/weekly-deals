@@ -15,6 +15,8 @@ const ALICE = "alice-uid";
 const BOB = "bob-uid";
 const ADMIN = "admin-uid";
 const CAROL = "carol-uid";
+const INVITE_ID = "a".repeat(64);
+const PUBLIC_KEY = "A".repeat(124);
 
 const asSurvivor = (uid: string) => testEnv.authenticatedContext(uid, { role: "survivor" }).firestore();
 const asAdmin = () => testEnv.authenticatedContext(ADMIN, { role: "admin" }).firestore();
@@ -34,10 +36,13 @@ beforeEach(async () => {
     const db = context.firestore();
     await db.doc(`users/${ALICE}`).set({ role: "survivor", createdAt: new Date(0) });
     await db.doc(`users/${BOB}`).set({ role: "trusted", createdAt: new Date(0) });
+    await db.doc(`users/${CAROL}`).set({ role: "trusted", createdAt: new Date(0) });
     await db.doc(`users/${ADMIN}`).set({ role: "admin", createdAt: new Date(0) });
     await db.doc("auditLog/entry-1").set({ action: "setAdminRole", actorUid: ADMIN, targetUid: BOB, at: new Date(0) });
     await db.doc("sharedDocs/doc-1").set({ ownerUid: ALICE, allowedUids: [BOB], category: "ID", createdAt: new Date(0) });
     await db.doc("conversations/conv-1").set({ members: [ALICE, BOB], kind: "TRUSTED", archived: false });
+    await db.doc(`pairings/${ALICE}:${BOB}`).set({ survivorUid: ALICE, trustedUid: BOB, status: "accepted" });
+    await db.doc(`sharedProfiles/${ALICE}`).set({ fields: { situationSummary: "Shared" }, updatedAt: new Date(0) });
     await db.doc("conversations/conv-1/messages/msg-1").set({ senderUid: ALICE, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: new Date(0) });
     await db.doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 53.5, lng: -113.5, at: new Date(0) });
     await db.doc("alerts/alert-1").set({ survivorUid: ALICE, recipientUids: [BOB], at: new Date(0) });
@@ -49,14 +54,31 @@ afterAll(async () => {
 });
 
 describe("users/{uid}", () => {
-  it("denies direct shared profile reads and writes, including admins", async () => {
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().doc(`sharedProfiles/${ALICE}`).set({ fields: { situationSummary: "Shared" } });
-    });
-    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin(), asSignedOut()]) {
-      await assertFails(db.doc(`sharedProfiles/${ALICE}`).get());
-      await assertFails(db.doc(`sharedProfiles/${ALICE}`).set({ fields: { medicalInfo: "Injected" } }));
-    }
+  it("allows the owner and a paired trusted contact to read a shared profile", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc(`sharedProfiles/${ALICE}`).get());
+    await assertSucceeds(asTrusted(BOB).doc(`sharedProfiles/${ALICE}`).get());
+    await assertFails(asTrusted(CAROL).doc(`sharedProfiles/${ALICE}`).get());
+    await assertFails(asAdmin().doc(`sharedProfiles/${ALICE}`).get());
+    await assertFails(asSignedOut().doc(`sharedProfiles/${ALICE}`).get());
+  });
+
+  it("lets a survivor publish only the selected profile fields", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc(`sharedProfiles/${ALICE}`).set({
+      fields: { medicalInfo: "Shared only by choice" },
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(asSurvivor(ALICE).doc(`sharedProfiles/${ALICE}`).set({
+      fields: { privateNote: "Not allowed" },
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(asSurvivor(ALICE).doc(`sharedProfiles/${ALICE}`).set({
+      fields: { medicalInfo: "x".repeat(4001) },
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(asTrusted(BOB).doc(`sharedProfiles/${BOB}`).set({
+      fields: { medicalInfo: "Injected" },
+      updatedAt: serverTimestamp(),
+    }));
   });
   it("lets a user read their own doc", async () => {
     await assertSucceeds(asSurvivor(ALICE).doc(`users/${ALICE}`).get());
@@ -79,9 +101,13 @@ describe("users/{uid}", () => {
     await assertSucceeds(asAdmin().collection("users").get());
   });
 
-  it("stops a user creating their own doc", async () => {
+  it("lets a new account create its own non-admin role document", async () => {
     const db = testEnv.authenticatedContext("new-uid").firestore();
-    await assertFails(db.doc("users/new-uid").set({ role: "survivor", createdAt: new Date() }));
+    await assertSucceeds(db.doc("users/new-uid").set({ role: "survivor", createdAt: serverTimestamp() }));
+    const trusted = testEnv.authenticatedContext("new-trusted").firestore();
+    await assertSucceeds(trusted.doc("users/new-trusted").set({ role: "trusted", createdAt: serverTimestamp() }));
+    const admin = testEnv.authenticatedContext("new-admin").firestore();
+    await assertFails(admin.doc("users/new-admin").set({ role: "admin", createdAt: serverTimestamp() }));
   });
 
   it("stops a user writing their own role", async () => {
@@ -111,6 +137,13 @@ describe("users/{uid}", () => {
 });
 
 describe("users/{uid}/devices", () => {
+  it("supports Firestore roles without claims and rejects attempts to self-grant admin", async () => {
+    const db = testEnv.authenticatedContext(ALICE).firestore();
+    await assertSucceeds(db.doc(`users/${ALICE}/devices/no-claim`).set({ token: "fake-fcm-token", updatedAt: serverTimestamp() }));
+    await assertFails(db.doc(`users/${ALICE}`).update({ role: "admin" }));
+    const newcomer = testEnv.authenticatedContext("new-admin").firestore();
+    await assertFails(newcomer.doc("users/new-admin").set({ role: "admin", createdAt: serverTimestamp() }));
+  });
   const token = { token: "fake-fcm-token", updatedAt: serverTimestamp() };
 
   it("lets a user save, read and delete their own push token", async () => {
@@ -153,6 +186,12 @@ describe("users/{uid}/devices", () => {
 });
 
 describe("users/{uid}/inbox", () => {
+  it("lets a Firestore-role owner read and mark notifications without a role claim", async () => {
+    const db = testEnv.authenticatedContext(ALICE).firestore();
+    await assertSucceeds(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).get());
+    await assertSucceeds(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ read: true }));
+    await assertFails(db.doc(`users/${ALICE}/inbox/conv-1_msg-1`).update({ conversationId: "other" }));
+  });
   beforeEach(async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await context.firestore().doc(`users/${ALICE}/inbox/conv-1_msg-1`).set({
@@ -346,12 +385,106 @@ describe("alerts", () => {
 });
 
 describe("pairings, invites and supportCases", () => {
-  it("stops every client reading or writing pairings and invites", async () => {
-    for (const db of [asSurvivor(ALICE), asAdmin()]) {
-      await assertFails(db.doc("invites/any").get());
-      await assertFails(db.doc("invites/any").set({ survivorUid: ALICE }));
-      await assertFails(db.doc("pairings/any").set({ survivorUid: ALICE }));
-    }
+  it("lets a survivor create an expiring invite, but does not let clients list them", async () => {
+    const db = asSurvivor(ALICE);
+    await assertSucceeds(db.doc(`invites/${INVITE_ID}`).set({
+      survivorUid: ALICE,
+      trustedUid: "",
+      status: "pending",
+      contactId: "local-contact-1",
+      survivorPublicKey: PUBLIC_KEY,
+      trustedPublicKey: "",
+      createdAt: serverTimestamp(),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    }));
+    await assertFails(db.collection("invites").get());
+    await assertFails(asTrusted(BOB).doc(`invites/${INVITE_ID}`).set({ survivorUid: BOB }));
+  });
+
+  it("lets a trusted account consume a pending invite", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`invites/${INVITE_ID}`).set({
+        survivorUid: ALICE,
+        trustedUid: "",
+        status: "pending",
+        contactId: "local-contact-1",
+        survivorPublicKey: PUBLIC_KEY,
+        trustedPublicKey: "",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+    });
+    await assertSucceeds(asTrusted(BOB).doc(`invites/${INVITE_ID}`).update({
+      trustedUid: BOB,
+      trustedPublicKey: PUBLIC_KEY,
+      status: "accepted",
+      acceptedAt: serverTimestamp(),
+    }));
+  });
+
+  it("redeems an invite and creates its pairing and conversation", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`invites/${INVITE_ID}`).set({
+        survivorUid: ALICE,
+        trustedUid: "",
+        status: "pending",
+        contactId: "local-contact-1",
+        survivorPublicKey: PUBLIC_KEY,
+        trustedPublicKey: "",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+    });
+
+    const pairingId = `${ALICE}:${CAROL}`;
+    const db = asTrusted(CAROL);
+    const inviteRef = db.doc(`invites/${INVITE_ID}`);
+    await assertSucceeds(inviteRef.update({
+      trustedUid: CAROL,
+      trustedPublicKey: PUBLIC_KEY,
+      status: "accepted",
+      acceptedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(inviteRef.get());
+    const batch = db.batch();
+    batch.set(db.doc(`pairings/${pairingId}`), {
+        survivorUid: ALICE,
+        trustedUid: CAROL,
+        status: "accepted",
+        contactId: "local-contact-1",
+        conversationId: pairingId,
+        inviteId: INVITE_ID,
+        survivorPublicKey: PUBLIC_KEY,
+        trustedPublicKey: PUBLIC_KEY,
+        createdAt: serverTimestamp(),
+    });
+    batch.set(db.doc(`conversations/${pairingId}`), {
+        members: [ALICE, CAROL],
+        kind: "TRUSTED",
+        pairingId,
+        archived: false,
+        createdAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(asSurvivor(ALICE).doc(`pairings/${pairingId}`).get());
+    await assertSucceeds(asTrusted(CAROL).doc(`conversations/${pairingId}`).get());
+    await assertFails(asTrusted(BOB).doc(`pairings/${pairingId}`).get());
+  });
+
+  it("does not let a client invent a pairing without consuming a matching invite", async () => {
+    const pairingId = `${ALICE}:${BOB}`;
+    await assertFails(asTrusted(BOB).doc(`pairings/${pairingId}`).set({
+      survivorUid: ALICE,
+      trustedUid: BOB,
+      status: "accepted",
+      contactId: "local-contact-1",
+      conversationId: pairingId,
+      inviteId: INVITE_ID,
+      survivorPublicKey: PUBLIC_KEY,
+      trustedPublicKey: PUBLIC_KEY,
+      createdAt: serverTimestamp(),
+    }));
+    await assertFails(asTrusted(BOB).doc(`invites/${INVITE_ID}`).get());
   });
 
   it("lets the survivor and an admin read a support case but nobody write it", async () => {

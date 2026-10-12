@@ -23,10 +23,18 @@ and assign the role:
 $adminDemoUid = 'COPY_LOCAL_TEST_ACCOUNT_UID'
 $adminDemoBody = @{ localId = $adminDemoUid; customAttributes = '{"role":"admin"}' } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-deals/accounts:update' -Headers @{ Authorization = 'Bearer owner' } -ContentType 'application/json' -Body $adminDemoBody
+$adminDemoRoleBody = @{ fields = @{ role = @{ stringValue = 'admin' } } } | ConvertTo-Json -Depth 4
+Invoke-RestMethod -Method Patch -Uri "http://127.0.0.1:8080/v1/projects/demo-deals/databases/(default)/documents/users/$adminDemoUid`?updateMask.fieldPaths=role" -Headers @{ Authorization = 'Bearer owner' } -ContentType 'application/json' -Body $adminDemoRoleBody
 ```
 
 Sign out and sign in again to get the new role token. For real accounts use the existing
 organization-admin bootstrap/grant workflow described in functions/README.md, not this emulator command.
+
+Production's Firestore role document is authoritative for document sharing. New accounts need
+no role custom claim to share or receive authorized files. A stale admin/survivor claim cannot
+override a stored role downgrade. Role claims remain only the older-account fallback when no
+role document exists. Missing Storage/backend configuration must show an unavailable/error
+state; private imports remain local and must never be reported as uploaded.
 
 ## Story 20 — upload, encryption and explicit sharing
 

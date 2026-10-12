@@ -6,8 +6,7 @@ sealed interface AuthState {
     data class SignedIn(val uid: String, val role: Role) : AuthState
 
     /**
-     * Signed in, but the token has no role claim. Seen briefly during sign-up; otherwise
-     * the account is incomplete and the app should sign out rather than guess a role.
+     * Signed in, but the account has no recognized role document or legacy role claim.
      */
     data class MissingRole(val uid: String) : AuthState
 

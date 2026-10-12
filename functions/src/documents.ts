@@ -4,9 +4,15 @@ import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall, CallableRequest } from "firebase-functions/https";
 import { consumePairingAttempt, requirePublicKey } from "./messaging";
 
-function role(request: CallableRequest, required: "survivor" | "admin"): string {
+async function accountRole(request: CallableRequest): Promise<unknown> {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in required.");
-  if (request.auth.token.role !== required) throw new HttpsError("permission-denied", "This account cannot perform this operation.");
+  const user = await getFirestore().doc(`users/${request.auth.uid}`).get();
+  // Match the new Firestore role model without allowing a stale claim to elevate a role.
+  return user.exists ? user.get("role") : request.auth.token.role;
+}
+async function role(request: CallableRequest, required: "survivor" | "admin"): Promise<string> {
+  if (await accountRole(request) !== required) throw new HttpsError("permission-denied", "This account cannot perform this operation.");
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in required.");
   return request.auth.uid;
 }
 function id(value: unknown): string {
@@ -17,7 +23,7 @@ const hash = (code: string) => createHash("sha256").update(code).digest("hex");
 
 /** Owner initiates a one-use, expiring support-case pairing. No private fields enter the case. */
 export const createDocumentCaseInvite = onCall(async (request) => {
-  const uid = role(request, "survivor");
+  const uid = await role(request, "survivor");
   const publicKey = requirePublicKey(request.data?.publicKey);
   await consumePairingAttempt(uid);
   const code = randomBytes(16).toString("base64url");
@@ -34,7 +40,7 @@ export const createDocumentCaseInvite = onCall(async (request) => {
 });
 
 export const acceptDocumentCaseInvite = onCall(async (request) => {
-  const uid = role(request, "admin");
+  const uid = await role(request, "admin");
   const publicKey = requirePublicKey(request.data?.publicKey);
   const code = request.data?.code;
   if (typeof code !== "string" || !/^[a-zA-Z0-9_-]{22}$/.test(code)) throw new HttpsError("invalid-argument", "Invalid invite code.");
@@ -55,9 +61,9 @@ export const acceptDocumentCaseInvite = onCall(async (request) => {
 });
 
 export const listDocumentCases = onCall(async (request) => {
-  const accountRole = request.auth?.token.role;
-  const uid = role(request, accountRole === "admin" ? "admin" : "survivor");
-  const owner = accountRole !== "admin";
+  const resolvedRole = await accountRole(request);
+  const uid = await role(request, resolvedRole === "admin" ? "admin" : "survivor");
+  const owner = resolvedRole !== "admin";
   const snapshot = await getFirestore().collection("caseLinks").where(owner ? "survivorUid" : "adminUid", "==", uid).where("status", "==", "accepted").get();
   return { cases: snapshot.docs.map((doc) => ({ caseId: doc.id,
     partnerUid: doc.get(owner ? "adminUid" : "survivorUid"),
@@ -67,7 +73,7 @@ export const listDocumentCases = onCall(async (request) => {
 });
 
 export const publishSharedDocument = onCall(async (request) => {
-  const uid = role(request, "survivor");
+  const uid = await role(request, "survivor");
   const docId = id(request.data?.docId);
   const caseId = id(request.data?.caseId);
   const wrappedKey = request.data?.wrappedKey;
@@ -94,7 +100,7 @@ export const publishSharedDocument = onCall(async (request) => {
 });
 
 export const revokeSharedDocument = onCall(async (request) => {
-  const uid = role(request, "survivor");
+  const uid = await role(request, "survivor");
   const docId = id(request.data?.docId);
   const ref = getFirestore().doc(`sharedDocs/${docId}`);
   await getFirestore().runTransaction(async (tx) => {

@@ -25,11 +25,16 @@ private class SensitiveBuffer : ByteArrayOutputStream() {
     fun wipe() { buf.fill(0); reset() }
 }
 
+private class DocumentSharingUnavailable : IllegalStateException(
+    "Remote document sharing is unavailable. Private imports and previews still work. A document Storage bucket and the approved sharing backend are required.",
+)
+
 class DocumentsViewModel(context: Context, private val repository: DocumentRepository,
     private val sharing: FirebaseDocumentSharing?, private val currentRole: suspend () -> Role?) : ViewModel() {
     private val resolver = context.applicationContext.contentResolver
     private val mutable = MutableStateFlow(DocumentsUiState())
     val state = mutable.asStateFlow()
+    private fun documentService() = sharing ?: throw DocumentSharingUnavailable()
     init {
         viewModelScope.launch {
             try { repository.observeAll().collect { rows -> mutable.update { it.copy(documents = rows) } } }
@@ -44,7 +49,7 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         val role = currentRole()
         mutable.update { it.copy(role = role) }
         if (role == Role.SURVIVOR || role == Role.ADMIN) {
-            val service = requireNotNull(sharing) { "Document sharing is unavailable" }
+            val service = documentService()
             val cases = service.refreshCases()
             val shared = if (role == Role.ADMIN) service.sharedDocuments() else emptyList()
             val confirmed = if (role == Role.SURVIVOR) service.ownerSharedIds() else emptySet()
@@ -57,11 +62,11 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         mutable.update { it.copy(status = "Connections refreshed. Private documents stay on this device.") }
     }
     fun createInvite() = operation("Creating support-case invite…") {
-        val code = requireNotNull(sharing).createInvite()
+        val code = documentService().createInvite()
         mutable.update { it.copy(invite = code, status = "Give this code only to the admin you want to authorize. Pairing alone does not share documents.") }
     }
     fun acceptInvite(code: String) = operation("Accepting support-case invite…") {
-        val service = requireNotNull(sharing)
+        val service = documentService()
         service.acceptInvite(code)
         val cases = service.refreshCases()
         mutable.update { it.copy(cases = cases, status = "Support case paired. Refresh to view documents explicitly shared with you.") }
@@ -97,13 +102,13 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         check(!document.shared) { "Stop the existing share before choosing another viewer" }
         require(document.sizeBytes <= DocumentTransferCipher.MAX_BYTES) { "Document exceeds the share size limit" }
         val bytes = requireNotNull(repository.read(id)) { "Document file is unavailable" }
-        try { requireNotNull(sharing).share(document, bytes, case) } finally { bytes.fill(0) }
+        try { documentService().share(document, bytes, case) } finally { bytes.fill(0) }
         repository.setShared(id, true)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared + id, status = "Encrypted upload confirmed. Authorized viewer: ${case.partnerUid}") }
     }
     fun revoke(id: String) = operation("Revoking remote document access…") {
         mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id) }
-        requireNotNull(sharing).revoke(id)
+        documentService().revoke(id)
         repository.setShared(id, false)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = "Future remote access revoked. Previously downloaded copies cannot be recalled.") }
     }
@@ -116,7 +121,7 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         mutable.update { it.copy(preview = DocumentPreview(row.fileName, row.mimeType, bytes), status = null) }
     }
     fun previewShared(document: SharedDocument) = operation("Downloading and decrypting authorized document…") {
-        val service = requireNotNull(sharing)
+        val service = documentService()
         service.refreshCases()
         val bytes = service.download(document)
         closePreview()
@@ -134,8 +139,9 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             catch (error: CancellationException) {
                 if (error !is TimeoutCancellationException) throw error
                 mutable.update { it.copy(error = "Operation timed out. Remote sharing changes are not confirmed; refresh or retry before relying on them.", status = null) }
-            } catch (_: Exception) {
-                mutable.update { it.copy(error = failureMessage, status = null) }
+            } catch (error: Exception) {
+                val message = if (error is DocumentSharingUnavailable) error.message else failureMessage
+                mutable.update { it.copy(error = message, status = null) }
             } finally { mutable.update { it.copy(busy = false) } }
         }
     }

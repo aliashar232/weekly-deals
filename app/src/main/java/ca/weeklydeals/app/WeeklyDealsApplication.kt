@@ -10,8 +10,8 @@ import ca.weeklydeals.app.data.outbox.OutboxWorker
  * Owns the [AppContainer] and configures WorkManager on demand (the default initializer is
  * removed in the manifest) so [OutboxWorker] gets its dependencies through [OutboxWorker.Factory].
  *
- * The sender is a [NoopRetrySender] because the Cloud Functions that deliver alerts, invites and
- * support replies are out of scope (backlog #3/#6): every outbox item retries with backoff
+ * The sender is a [NoopRetrySender] because server-side alert delivery is not available on the
+ * Firebase Spark plan: every outbox item retries with backoff
  * rather than being silently dropped or falsely reported as sent.
  */
 class WeeklyDealsApplication : Application(), Configuration.Provider {

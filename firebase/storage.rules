@@ -4,6 +4,13 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // Only two distinct Firestore documents are consulted: role and share authorization.
+    function documentRole(role) {
+      return request.auth != null && (firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', '') == role
+        : request.auth.token.get('role', '') == role);
+    }
+
     // Encrypted shared documents: the owner writes; the owner or a uid in the matching
     // sharedDocs/{docId}.allowedUids reads (design doc 3.3.3.d). Uploads capped at 10 MiB.
     match /shared/{ownerUid}/{docId} {
@@ -11,8 +18,8 @@ service firebase.storage {
         (request.auth.uid == ownerUid ||
          (firestore.get(/databases/(default)/documents/sharedDocs/$(docId)).data.ownerUid == ownerUid &&
           request.auth.uid in firestore.get(/databases/(default)/documents/sharedDocs/$(docId)).data.allowedUids &&
-          (!("caseId" in firestore.get(/databases/(default)/documents/sharedDocs/$(docId)).data) || request.auth.token.role == 'admin')));
-      allow create, update: if request.auth != null && request.auth.token.role == 'survivor' && request.auth.uid == ownerUid &&
+          (!("caseId" in firestore.get(/databases/(default)/documents/sharedDocs/$(docId)).data) || documentRole('admin'))));
+      allow create, update: if request.auth != null && documentRole('survivor') && request.auth.uid == ownerUid &&
         request.resource.size >= 29 && request.resource.size <= 10 * 1024 * 1024 && request.resource.contentType == 'application/octet-stream';
       allow delete: if request.auth != null && request.auth.uid == ownerUid;
     }

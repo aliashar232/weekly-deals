@@ -10,7 +10,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.MultiFactorInfo
 import com.google.firebase.auth.MultiFactorResolver
-import com.google.firebase.functions.FirebaseFunctionsException.Code
+import com.google.firebase.firestore.FirebaseFirestoreException.Code
 import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
@@ -81,24 +81,24 @@ class AuthErrorMapperTest {
     }
 
     @Test
-    fun `functions error codes`() {
-        assertEquals(AuthError.RoleAlreadySet, map(functionsError(Code.ALREADY_EXISTS)))
-        assertEquals(AuthError.PermissionDenied, map(functionsError(Code.PERMISSION_DENIED)))
-        assertEquals(AuthError.Network, map(functionsError(Code.UNAVAILABLE)))
-        assertEquals(AuthError.Network, map(functionsError(Code.DEADLINE_EXCEEDED)))
-        assertEquals(AuthError.TooManyRequests, map(functionsError(Code.RESOURCE_EXHAUSTED)))
+    fun `Firestore error codes`() {
+        assertEquals(AuthError.RoleAlreadySet, map(firestoreError(Code.ALREADY_EXISTS)))
+        assertEquals(AuthError.PermissionDenied, map(firestoreError(Code.PERMISSION_DENIED)))
+        assertEquals(AuthError.Network, map(firestoreError(Code.UNAVAILABLE)))
+        assertEquals(AuthError.Network, map(firestoreError(Code.DEADLINE_EXCEEDED)))
+        assertEquals(AuthError.TooManyRequests, map(firestoreError(Code.RESOURCE_EXHAUSTED)))
     }
 
     @Test
-    fun `functions INTERNAL is a network failure only when caused by IO`() {
-        assertEquals(AuthError.Network, map(functionsError(Code.INTERNAL, IOException("reset"))))
-        assertEquals(AuthError.Unknown, map(functionsError(Code.INTERNAL)))
+    fun `Firestore INTERNAL is a network failure only when caused by IO`() {
+        assertEquals(AuthError.Network, map(firestoreError(Code.INTERNAL, IOException("reset"))))
+        assertEquals(AuthError.Unknown, map(firestoreError(Code.INTERNAL)))
     }
 
     @Test
-    fun `other functions codes are Unknown`() {
+    fun `other Firestore codes are Unknown`() {
         listOf(Code.INVALID_ARGUMENT, Code.UNAUTHENTICATED, Code.NOT_FOUND, Code.UNKNOWN)
-            .forEach { assertEquals(it.name, AuthError.Unknown, map(functionsError(it))) }
+            .forEach { assertEquals(it.name, AuthError.Unknown, map(firestoreError(it))) }
     }
 
     @Test

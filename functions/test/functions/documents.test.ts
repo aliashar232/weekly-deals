@@ -3,7 +3,7 @@ import { deleteApp } from "firebase/app";
 import { signOut } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { getStorage, connectStorageEmulator, ref, uploadBytes, getBytes } from "firebase/storage";
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, collection, query, where, getDocs, setDoc, serverTimestamp } from "firebase/firestore";
 import { client, Client, adminDb, clearEmulators, signInAs, expectCallableError, setClaims } from "../support/emulator";
 
 let owner: Client;
@@ -22,9 +22,17 @@ beforeAll(() => {
 beforeEach(async () => { await Promise.all([owner, admin, stranger].map((c) => signOut(c.auth))); await clearEmulators(); });
 afterAll(async () => { await Promise.all([owner, admin, stranger].map((c) => deleteApp(c.app))); });
 
-async function pair() {
-  const uid = await signInAs(owner, "document-owner", "survivor");
-  const adminUid = await signInAs(admin, "document-admin", "admin");
+async function pair(firestoreRoles = false) {
+  const uid = await signInAs(owner, "document-owner", firestoreRoles ? undefined : "survivor");
+  const adminUid = await signInAs(admin, "document-admin", firestoreRoles ? undefined : "admin");
+  if (firestoreRoles) {
+    // Actual new-account flow: self-service owner role, with no callable or custom claim.
+    await setDoc(doc(getFirestore(owner.app), "users", uid), { role: "survivor", createdAt: serverTimestamp() });
+    // Admins can only be granted by a trusted server/admin process, never by the client.
+    await adminDb().doc(`users/${adminUid}`).set({ role: "admin", createdAt: new Date() });
+    expect((await owner.auth.currentUser!.getIdTokenResult()).claims.role).toBeUndefined();
+    expect((await admin.auth.currentUser!.getIdTokenResult()).claims.role).toBeUndefined();
+  }
   const invite = (await httpsCallable(owner.functions, "createDocumentCaseInvite")({ publicKey: publicKey() })).data as { code: string };
   await httpsCallable(admin.functions, "acceptDocumentCaseInvite")({ code: invite.code, publicKey: publicKey() });
   const cases = (await httpsCallable(owner.functions, "listDocumentCases")()).data as { cases: { caseId: string; partnerUid: string }[] };
@@ -37,7 +45,7 @@ const metadata = (docId: string, caseId: string) => ({ docId, caseId, wrappedKey
 
 describe("encrypted documents and owner-approved support-case access", () => {
   it("lets a paired admin access only an explicitly shared encrypted document and revokes access", async () => {
-    const pairing = await pair();
+    const pairing = await pair(true);
     await signInAs(stranger, "unpaired-admin", "admin");
     const docId = randomUUID();
     const path = `shared/${pairing.uid}/${docId}`;
@@ -67,10 +75,14 @@ describe("encrypted documents and owner-approved support-case access", () => {
     await adminDb().doc("documents/private-document").set({ encryptedPath: "LOCAL-ONLY-TEST-FIXTURE" });
     await expect(getDoc(doc(getFirestore(admin.app), "notes", "private-note"))).rejects.toMatchObject({ code: "permission-denied" });
     await expect(getDoc(doc(getFirestore(admin.app), "documents", "private-document"))).rejects.toMatchObject({ code: "permission-denied" });
-    await setClaims(pairing.adminUid, { role: "trusted" });
+    // Firestore is authoritative: a stale admin claim must not bypass a role downgrade.
+    await adminDb().doc(`users/${pairing.adminUid}`).update({ role: "trusted" });
+    await setClaims(pairing.adminUid, { role: "admin" });
     await admin.auth.currentUser!.getIdToken(true);
     await expect(getBytes(storageRef(admin, path))).rejects.toMatchObject({ code: "storage/unauthorized" });
     await expect(getDoc(doc(getFirestore(admin.app), "sharedDocs", docId))).rejects.toMatchObject({ code: "permission-denied" });
+    await expectCallableError(httpsCallable(admin.functions, "listDocumentCases")(), "permission-denied");
+    await adminDb().doc(`users/${pairing.adminUid}`).update({ role: "admin" });
     await setClaims(pairing.adminUid, { role: "admin" });
     await admin.auth.currentUser!.getIdToken(true);
     await httpsCallable(owner.functions, "revokeSharedDocument")({ docId });
@@ -89,6 +101,16 @@ describe("encrypted documents and owner-approved support-case access", () => {
     await expectCallableError(httpsCallable(owner.functions, "publishSharedDocument")(metadata(docId, "wrong-case")), "permission-denied");
     expect((await adminDb().doc(`sharedDocs/${docId}`).get()).exists).toBe(false);
     await expectCallableError(httpsCallable(admin.functions, "publishSharedDocument")(metadata(docId, pairing.caseId)), "permission-denied");
+  });
+
+  it("does not let stale survivor claims bypass the authoritative Firestore role", async () => {
+    const pairing = await pair(true);
+    await adminDb().doc(`users/${pairing.uid}`).update({ role: "trusted" });
+    await setClaims(pairing.uid, { role: "survivor" });
+    await owner.auth.currentUser!.getIdToken(true);
+    await expectCallableError(httpsCallable(owner.functions, "createDocumentCaseInvite")({ publicKey: publicKey() }), "permission-denied");
+    await expect(uploadBytes(storageRef(owner, `shared/${pairing.uid}/${randomUUID()}`), randomBytes(100),
+      { contentType: "application/octet-stream" })).rejects.toMatchObject({ code: "storage/unauthorized" });
   });
 
   it("rejects plain uploads and prevents cross-owner storage-path authorization", async () => {

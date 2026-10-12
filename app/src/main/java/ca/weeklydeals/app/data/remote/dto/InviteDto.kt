@@ -3,9 +3,9 @@ package ca.weeklydeals.app.data.remote.dto
 import com.google.firebase.Timestamp
 
 /**
- * `invites/{hash of code}` (design doc 3.3.3.d, 3.3.6): an 8-character invite code that
+ * `invites/{hash of code}` (design doc 3.3.3.d, 3.3.6): a 20-character invite code that
  * expires after 24 hours. The document ID is the code's hash, so the code itself is never
- * stored. Created and redeemed only by the invite functions.
+ * stored. Created and redeemed directly through Firestore on the free Spark plan.
  * Properties are `var` with defaults so Firestore's `toObject` can build and fill it.
  */
 data class InviteDto(

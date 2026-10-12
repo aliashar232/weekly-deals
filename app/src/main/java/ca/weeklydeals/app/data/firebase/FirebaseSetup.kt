@@ -9,10 +9,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.messaging.FirebaseMessaging
 
 class FirebaseClients(
     val auth: FirebaseAuth,
     val firestore: FirebaseFirestore,
+    val messaging: FirebaseMessaging?,
 )
 
 /**
@@ -54,7 +56,14 @@ object FirebaseSetup {
             auth.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, AUTH_EMULATOR_PORT)
             firestore.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FIRESTORE_EMULATOR_PORT)
         }
-        return FirebaseClients(auth, firestore)
+        // FCM is not emulated. Keep it disabled for demo-deals and when the project
+        // sender ID is not configured; push registration is best-effort in the app.
+        val messaging = if (!BuildConfig.FIREBASE_USE_EMULATOR && BuildConfig.FIREBASE_SENDER_ID.isNotBlank()) {
+            FirebaseMessaging.getInstance()
+        } else {
+            null
+        }
+        return FirebaseClients(auth, firestore, messaging)
     }
 
     private fun options(): FirebaseOptions? {
@@ -71,10 +80,13 @@ object FirebaseSetup {
         val apiKey = BuildConfig.FIREBASE_API_KEY
         val appId = BuildConfig.FIREBASE_APP_ID
         if (projectId.isBlank() || apiKey.isBlank() || appId.isBlank()) return null
-        return FirebaseOptions.Builder()
+        val builder = FirebaseOptions.Builder()
             .setProjectId(projectId)
             .setApiKey(apiKey)
             .setApplicationId(appId)
-            .build()
+        if (BuildConfig.FIREBASE_SENDER_ID.isNotBlank()) {
+            builder.setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID)
+        }
+        return builder.build()
     }
 }

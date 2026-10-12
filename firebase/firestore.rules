@@ -8,8 +8,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // config/adminSecurity.mfaRequired == false switches the admin second-factor check off.
+    // A missing doc or field means MFA is required; only the emulator demo seed sets it false.
+    function adminMfaOff() {
+      return exists(/databases/$(database)/documents/config/adminSecurity)
+        && get(/databases/$(database)/documents/config/adminSecurity).data.get('mfaRequired', true) == false;
+    }
+
+    // Admin = role claim AND a second factor on this sign-in (backlog 35.1/35.5, audit SEC-5).
+    // Identity Platform adds firebase.sign_in_second_factor (e.g. "totp") after an MFA sign-in.
+    // Same definition as requireAdmin() in functions/src/auth.ts.
+    // Same check as hasSecondFactor() in functions/src/adminGate.ts: a non-empty factor id.
+    function hasSecondFactor() {
+      let factor = request.auth.token.get('firebase', {}).get('sign_in_second_factor', null);
+      return factor is string && factor.size() > 0;
+    }
+
     function isAdmin() {
-      return signedIn() && request.auth.token.role == 'admin';
+      return signedIn()
+        && request.auth.token.get('role', null) == 'admin'
+        && (hasSecondFactor() || adminMfaOff());
     }
 
     function isUser(uid) {
@@ -68,10 +86,31 @@ service cloud.firestore {
       }
     }
 
-    // Live location is written by its owner and read by chosen viewers or admins (design doc 3.3.3.d).
+    // Live location is read by its owner, the viewers or admins (design doc 3.3.3.d). Only the
+    // updateLiveLocation / stopLiveLocation / sendDistressAlert functions write it, so the server
+    // sets the field set and the viewers from accepted pairings (backlog 3.4, audit SEC-3).
     match /liveLocations/{uid} {
-      allow read: if isUser(uid) || isListed(resource.data.viewers) || isAdmin();
-      allow write: if isUser(uid);
+      allow read: if isUser(uid) || isListed(resource.data.get('viewers', [])) || isAdmin();
+      allow write: if false;
+    }
+
+    // Survivor safety status for the admin dashboard (backlog 35.2). Written only by Cloud Functions.
+    match /userStatus/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // Support staff work contact details (backlog 35.4). Written only by upsertStaffProfile.
+    match /staffProfiles/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Server-owned settings such as config/adminSecurity. Any signed-in user reads, so the app
+    // can tell whether the admin second factor is required. Never put secrets here.
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
     }
 
     // Alerts are sent by Cloud Functions; survivor, recipients and admins read (design doc 3.3.3.d).

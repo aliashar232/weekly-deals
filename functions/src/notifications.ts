@@ -1,0 +1,69 @@
+import { logger } from "firebase-functions";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+import { onDocumentCreated } from "firebase-functions/firestore";
+import { deadTokens, NotificationType, pushPayload, recipientsOf } from "./notificationPayloads";
+
+const USERS = "users";
+const DEVICES = "devices";
+const INBOX = "inbox";
+const CONVERSATIONS = "conversations";
+
+/**
+ * Stores an inbox entry for [uid] and reports whether it is new. The entry ID comes from the
+ * message, so a retried trigger cannot create a second entry or a second push.
+ */
+async function addInboxEntry(uid: string, conversationId: string, messageId: string): Promise<boolean> {
+  const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`${conversationId}_${messageId}`);
+  try {
+    await ref.create({
+      type: NotificationType.NEW_MESSAGE,
+      conversationId,
+      createdAt: FieldValue.serverTimestamp(),
+      read: false,
+    });
+    return true;
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 6) return false; // ALREADY_EXISTS: a retry
+    throw error;
+  }
+}
+
+async function pushTo(uids: string[], type: string): Promise<void> {
+  // FCM is not emulated; the local emulator suite has no device to deliver to.
+  if (uids.length === 0 || process.env.FUNCTIONS_EMULATOR === "true") return;
+  const db = getFirestore();
+  const devices = (await Promise.all(uids.map((uid) => db.collection(USERS).doc(uid).collection(DEVICES).get())))
+    .flatMap((snapshot) => snapshot.docs);
+  const tokens = devices.map((device) => device.get("token")).filter((token): token is string => typeof token === "string");
+  if (tokens.length === 0) return;
+
+  const response = await getMessaging().sendEachForMulticast({ tokens, ...pushPayload(type) });
+  const dead = new Set(deadTokens(tokens, response));
+  await Promise.all(devices.filter((device) => dead.has(device.get("token"))).map((device) => device.ref.delete()));
+  // Counts only: tokens and user IDs stay out of the logs.
+  logger.info("Push sent", { sent: response.successCount, failed: response.failureCount, removed: dead.size });
+}
+
+/**
+ * When a chat message is written, gives every other member an inbox entry for the unlocked
+ * app (#7) and a data-only push that the app shows as "New deal found!" (#28). The message
+ * body is ciphertext and is never read here.
+ */
+export const onMessageCreated = onDocumentCreated(
+  `${CONVERSATIONS}/{conversationId}/messages/{messageId}`,
+  async (event) => {
+    const { conversationId, messageId } = event.params;
+    const senderUid = event.data?.get("senderUid");
+    if (typeof senderUid !== "string") return;
+
+    const conversation = await getFirestore().collection(CONVERSATIONS).doc(conversationId).get();
+    const members: unknown = conversation.get("members");
+    // Rules already require the sender to be a member; checked again so nothing else can trigger pushes.
+    if (!Array.isArray(members) || !members.includes(senderUid)) return;
+    const recipients = recipientsOf(members, senderUid);
+
+    const added = await Promise.all(recipients.map((uid) => addInboxEntry(uid, conversationId, messageId)));
+    await pushTo(recipients.filter((_, index) => added[index]), NotificationType.NEW_MESSAGE);
+  },
+);

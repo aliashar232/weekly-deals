@@ -1,0 +1,21 @@
+package ca.weeklydeals.app.data.notifications
+
+/**
+ * What a push may say on the lock screen (design doc 3.3.6.a, #28). Pushes are data-only and
+ * carry just a [type]; this is the only place that turns one into visible text, and every
+ * text belongs to the grocery-deals cover app. Every role sees the same wording.
+ */
+object CoverNotificationWording {
+    /** A trusted person, support staff or admin sent a message. */
+    const val NEW_MESSAGE = "new_message"
+
+    /** A trusted person acknowledged an SOS. */
+    const val ALERT_ACKNOWLEDGED = "alert_acknowledged"
+
+    /** The cover text for [type], or null to show nothing for a type this version does not know. */
+    fun textFor(type: String?): String? = when (type) {
+        NEW_MESSAGE -> "New deal found!"
+        ALERT_ACKNOWLEDGED -> "Your list was updated"
+        else -> null
+    }
+}

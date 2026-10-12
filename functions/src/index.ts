@@ -9,4 +9,5 @@ setGlobalOptions({ region: "northamerica-northeast1" });
 
 export { completeSignUp, setAdminRole } from "./roles";
 export { acceptTrustedContactInvite, createTrustedContactInvite, listTrustedContactPairings } from "./messaging";
+export { onMessageCreated } from "./notifications";
 export { publishSharedProfile, listSharedProfiles } from "./profiles";

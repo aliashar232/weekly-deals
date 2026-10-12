@@ -21,6 +21,7 @@ Thumbs.db
 *-debug.log
 .firebase/
 functions/.emulator-data/
+functions/firebase-export-*/
 *service-account*.json
 *serviceAccount*.json
 *-adminsdk-*.json

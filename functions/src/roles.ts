@@ -1,7 +1,8 @@
 import { getAuth, UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
+import { HttpsError, onCall } from "firebase-functions/https";
 import * as logger from "firebase-functions/logger";
+import { AUDIT_LOG, field, requireAdmin, requireSignedIn, requireUid } from "./auth";
 
 /**
  * Account roles (design doc 3.2.4). Every account has exactly one, stored as the
@@ -12,35 +13,12 @@ export const SELF_SERVICE_ROLES = ["survivor", "trusted"] as const;
 export type SelfServiceRole = (typeof SELF_SERVICE_ROLES)[number];
 export type Role = SelfServiceRole | "admin";
 
+export const ROLES = ["survivor", "trusted", "admin"] as const;
 export const USERS = "users";
-export const AUDIT_LOG = "auditLog";
+export { AUDIT_LOG };
 
-// Firebase Auth uids are at most 128 characters.
-const MAX_UID_LENGTH = 128;
 // gRPC status returned by Firestore create() when the document exists.
 const GRPC_ALREADY_EXISTS = 6;
-
-function requireSignedIn(request: CallableRequest): string {
-  const uid = request.auth?.uid;
-  if (!uid) {
-    throw new HttpsError("unauthenticated", "Sign-in required.");
-  }
-  return uid;
-}
-
-// Every admin-only callable goes through here, so the admin TOTP check
-// (design doc 3.2.4) can be added in one place with the admin sign-in story.
-function requireAdmin(request: CallableRequest): string {
-  const uid = requireSignedIn(request);
-  if (request.auth?.token.role !== "admin") {
-    throw new HttpsError("permission-denied", "Not allowed.");
-  }
-  return uid;
-}
-
-function field(data: unknown, name: string): unknown {
-  return typeof data === "object" && data !== null ? (data as Record<string, unknown>)[name] : undefined;
-}
 
 function isSelfServiceRole(value: unknown): value is SelfServiceRole {
   return SELF_SERVICE_ROLES.includes(value as SelfServiceRole);
@@ -88,17 +66,16 @@ export const completeSignUp = onCall(async (request): Promise<{ role: SelfServic
   return { role };
 });
 
-/**
- * Grants the admin role to an existing account. Admin callers only; every grant
- * is written to the audit log (design doc 3.3.6).
- */
-export const setAdminRole = onCall(async (request): Promise<{ uid: string; role: "admin" }> => {
-  const actorUid = requireAdmin(request);
-  const targetUid = field(request.data, "uid");
-  if (typeof targetUid !== "string" || targetUid.length === 0 || targetUid.length > MAX_UID_LENGTH) {
-    throw new HttpsError("invalid-argument", "A valid uid is required.");
-  }
+function isRole(value: unknown): value is Role {
+  return ROLES.includes(value as Role);
+}
 
+/**
+ * Sets an existing account's role claim (keeping its other claims), mirrors it in
+ * users/{uid} and writes the audit log entry first, so no change goes unaudited.
+ * Retrying after a failure is safe: the result is the same.
+ */
+async function applyRole(actorUid: string, targetUid: string, role: Role, action: "setRole" | "setAdminRole"): Promise<void> {
   const auth = getAuth();
   let target: UserRecord;
   try {
@@ -110,24 +87,48 @@ export const setAdminRole = onCall(async (request): Promise<{ uid: string; role:
     throw error;
   }
 
-  // Record the grant before applying it, so no grant goes unaudited.
-  // Retrying after a failure is safe: the result is the same.
   const db = getFirestore();
   const userRef = db.collection(USERS).doc(targetUid);
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(userRef);
     if (snapshot.exists) {
-      tx.update(userRef, { role: "admin" });
+      tx.update(userRef, { role });
     } else {
-      tx.create(userRef, { role: "admin", createdAt: FieldValue.serverTimestamp() });
+      tx.create(userRef, { role, createdAt: FieldValue.serverTimestamp() });
     }
-    tx.create(db.collection(AUDIT_LOG).doc(), {
-      action: "setAdminRole",
-      actorUid,
-      targetUid,
-      at: FieldValue.serverTimestamp(),
-    });
+    const entry: Record<string, unknown> = { action, actorUid, targetUid, at: FieldValue.serverTimestamp() };
+    if (action === "setRole") entry.role = role;
+    tx.create(db.collection(AUDIT_LOG).doc(), entry);
   });
-  await auth.setCustomUserClaims(targetUid, { ...target.customClaims, role: "admin" });
+  await auth.setCustomUserClaims(targetUid, { ...target.customClaims, role });
+}
+
+/**
+ * Changes any account's role (backlog 35.1). Admin callers with a second factor only;
+ * an admin cannot change their own role, so the last admin cannot lock everyone out
+ * by accident. The target must sign in again (or refresh its token) to get the new claim.
+ */
+export const setRole = onCall(async (request): Promise<{ uid: string; role: Role }> => {
+  const actorUid = await requireAdmin(request);
+  const targetUid = requireUid(field(request.data, "uid"));
+  const role = field(request.data, "role");
+  if (!isRole(role)) {
+    throw new HttpsError("invalid-argument", "Role must be survivor, trusted or admin.");
+  }
+  if (targetUid === actorUid) {
+    throw new HttpsError("failed-precondition", "You cannot change your own role.");
+  }
+  await applyRole(actorUid, targetUid, role, "setRole");
+  return { uid: targetUid, role };
+});
+
+/**
+ * Grants the admin role to an existing account. Kept for existing callers; same
+ * gate as setRole (admin with a second factor). Every grant is audited (design doc 3.3.6).
+ */
+export const setAdminRole = onCall(async (request): Promise<{ uid: string; role: "admin" }> => {
+  const actorUid = await requireAdmin(request);
+  const targetUid = requireUid(field(request.data, "uid"));
+  await applyRole(actorUid, targetUid, "admin", "setAdminRole");
   return { uid: targetUid, role: "admin" };
 });

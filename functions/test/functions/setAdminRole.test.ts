@@ -10,6 +10,7 @@ import {
   createAccount,
   expectCallableError,
   getClaims,
+  setAdminMfaRequired,
   signInAs,
 } from "../support/emulator";
 
@@ -28,6 +29,8 @@ beforeAll(() => {
 beforeEach(async () => {
   await signOut(c.auth);
   await clearEmulators();
+  // These tests cover roles and arguments; the MFA gate has its own tests below.
+  await setAdminMfaRequired(false);
 });
 
 afterAll(async () => {
@@ -119,5 +122,16 @@ describe("setAdminRole", () => {
     const doc = await adminDb().collection("users").doc(target.uid).get();
     expect(Object.keys(doc.data() ?? {}).sort()).toEqual(["createdAt", "role"]);
     expect(doc.data()?.role).toBe("admin");
+  });
+
+  it("rejects an admin without a second factor when MFA is required (no config doc)", async () => {
+    await setAdminMfaRequired(null);
+    await signInAs(c, "admin", "admin");
+    const target = await createAccount("target", "trusted");
+
+    await expectCallableError(setAdminRole({ uid: target.uid }), "permission-denied");
+
+    expect(await getClaims(target.uid)).toEqual({ role: "trusted" });
+    expect(await auditEntries()).toEqual([]);
   });
 });

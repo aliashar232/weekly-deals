@@ -35,7 +35,7 @@ abstract class MessageDao {
     /** Updates the local copy from an append-only remote message unless the thread is archived. */
     @Transaction
     open suspend fun upsertRemoteIfOpen(message: MessageEntity): Boolean {
-        if (archivedFlag(message.conversationId) == true) return false
+        if (archivedFlag(message.conversationId) != false) return false
         upsertInternal(message)
         return true
     }

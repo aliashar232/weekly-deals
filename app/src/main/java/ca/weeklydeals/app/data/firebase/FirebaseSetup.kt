@@ -76,6 +76,7 @@ object FirebaseSetup {
             // reaches real servers.
             return FirebaseOptions.Builder()
                 .setProjectId(EMULATOR_PROJECT_ID)
+                .setStorageBucket("demo-deals.appspot.com")
                 .setApiKey(EMULATOR_API_KEY)
                 .setApplicationId("1:000000000000:android:0000000000000000")
                 .build()
@@ -85,6 +86,7 @@ object FirebaseSetup {
         val appId = BuildConfig.FIREBASE_APP_ID
         if (projectId.isBlank() || apiKey.isBlank() || appId.isBlank()) return null
         return FirebaseOptions.Builder()
+            .apply { if (BuildConfig.FIREBASE_STORAGE_BUCKET.isNotBlank()) setStorageBucket(BuildConfig.FIREBASE_STORAGE_BUCKET) }
             .setProjectId(projectId)
             .setApiKey(apiKey)
             .setApplicationId(appId)

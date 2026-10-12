@@ -1,0 +1,109 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
+import { HttpsError, onCall, CallableRequest } from "firebase-functions/https";
+import { consumePairingAttempt, requirePublicKey } from "./messaging";
+
+function role(request: CallableRequest, required: "survivor" | "admin"): string {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in required.");
+  if (request.auth.token.role !== required) throw new HttpsError("permission-denied", "This account cannot perform this operation.");
+  return request.auth.uid;
+}
+function id(value: unknown): string {
+  if (typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(value)) throw new HttpsError("invalid-argument", "Invalid identifier.");
+  return value;
+}
+const hash = (code: string) => createHash("sha256").update(code).digest("hex");
+
+/** Owner initiates a one-use, expiring support-case pairing. No private fields enter the case. */
+export const createDocumentCaseInvite = onCall(async (request) => {
+  const uid = role(request, "survivor");
+  const publicKey = requirePublicKey(request.data?.publicKey);
+  await consumePairingAttempt(uid);
+  const code = randomBytes(16).toString("base64url");
+  const caseId = randomUUID();
+  const db = getFirestore();
+  const batch = db.batch();
+  batch.create(db.doc(`documentCaseInvites/${hash(code)}`), {
+    caseId, expiresAt: Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000), used: false,
+  });
+  batch.create(db.doc(`caseLinks/${caseId}`), { survivorUid: uid, adminUid: "", survivorPublicKey: publicKey, adminPublicKey: "", status: "pending" });
+  batch.create(db.doc(`supportCases/${caseId}`), { caseNumber: caseId, status: "pending" });
+  await batch.commit();
+  return { code };
+});
+
+export const acceptDocumentCaseInvite = onCall(async (request) => {
+  const uid = role(request, "admin");
+  const publicKey = requirePublicKey(request.data?.publicKey);
+  const code = request.data?.code;
+  if (typeof code !== "string" || !/^[a-zA-Z0-9_-]{22}$/.test(code)) throw new HttpsError("invalid-argument", "Invalid invite code.");
+  await consumePairingAttempt(uid);
+  const db = getFirestore();
+  await db.runTransaction(async (tx) => {
+    const ref = db.doc(`documentCaseInvites/${hash(code)}`);
+    const invite = await tx.get(ref);
+    if (!invite.exists || invite.get("used") || invite.get("expiresAt").toMillis() <= Date.now()) throw new HttpsError("not-found", "Invite expired or already accepted.");
+    const caseId = invite.get("caseId");
+    const link = await tx.get(db.doc(`caseLinks/${caseId}`));
+    if (link.get("survivorUid") === uid) throw new HttpsError("permission-denied", "Cannot pair with yourself.");
+    tx.update(ref, { used: true });
+    tx.update(db.doc(`caseLinks/${caseId}`), { adminUid: uid, adminPublicKey: publicKey, status: "accepted" });
+    tx.update(db.doc(`supportCases/${caseId}`), { status: "open" });
+  });
+  return { accepted: true };
+});
+
+export const listDocumentCases = onCall(async (request) => {
+  const accountRole = request.auth?.token.role;
+  const uid = role(request, accountRole === "admin" ? "admin" : "survivor");
+  const owner = accountRole !== "admin";
+  const snapshot = await getFirestore().collection("caseLinks").where(owner ? "survivorUid" : "adminUid", "==", uid).where("status", "==", "accepted").get();
+  return { cases: snapshot.docs.map((doc) => ({ caseId: doc.id,
+    partnerUid: doc.get(owner ? "adminUid" : "survivorUid"),
+    partnerPublicKey: doc.get(owner ? "adminPublicKey" : "survivorPublicKey"),
+    myPublicKey: doc.get(owner ? "survivorPublicKey" : "adminPublicKey"),
+  })) };
+});
+
+export const publishSharedDocument = onCall(async (request) => {
+  const uid = role(request, "survivor");
+  const docId = id(request.data?.docId);
+  const caseId = id(request.data?.caseId);
+  const wrappedKey = request.data?.wrappedKey;
+  const fileName = request.data?.fileName;
+  const mimeType = request.data?.mimeType;
+  const category = request.data?.category;
+  if (typeof wrappedKey !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(wrappedKey) || wrappedKey.length < 60 || wrappedKey.length > 512 ||
+      typeof fileName !== "string" || !fileName.trim() || fileName.length > 255 ||
+      typeof mimeType !== "string" || mimeType.length > 128 ||
+      !["ID", "PASSPORT", "MEDICAL", "LEGAL", "PHOTO", "OTHER"].includes(category)) throw new HttpsError("invalid-argument", "Invalid encrypted document metadata.");
+  const path = `shared/${uid}/${docId}`;
+  const [metadata] = await getStorage().bucket().file(path).getMetadata();
+  if (metadata.contentType !== "application/octet-stream" || Number(metadata.size) > 10 * 1024 * 1024 || Number(metadata.size) < 29) throw new HttpsError("invalid-argument", "Encrypted upload required.");
+  const db = getFirestore();
+  await db.runTransaction(async (tx) => {
+    const link = await tx.get(db.doc(`caseLinks/${caseId}`));
+    const existing = await tx.get(db.doc(`sharedDocs/${docId}`));
+    if (link.get("survivorUid") !== uid || link.get("status") !== "accepted" ||
+        (existing.exists && existing.get("ownerUid") !== uid)) throw new HttpsError("permission-denied", "An accepted support-case pairing is required.");
+    tx.set(db.doc(`sharedDocs/${docId}`), { ownerUid: uid, allowedUids: [link.get("adminUid")],
+      caseId, storagePath: path, wrappedKey, fileName, mimeType, category, sharedAt: FieldValue.serverTimestamp() });
+  });
+  return { shared: true };
+});
+
+export const revokeSharedDocument = onCall(async (request) => {
+  const uid = role(request, "survivor");
+  const docId = id(request.data?.docId);
+  const ref = getFirestore().doc(`sharedDocs/${docId}`);
+  await getFirestore().runTransaction(async (tx) => {
+    const document = await tx.get(ref);
+    if (document.exists && document.get("ownerUid") !== uid) throw new HttpsError("permission-denied", "Not your document.");
+    tx.delete(ref);
+  });
+  // Authorization is removed before best-effort ciphertext cleanup.
+  const cleanupPending = await getStorage().bucket().file(`shared/${uid}/${docId}`).delete({ ignoreNotFound: true })
+    .then(() => false).catch(() => true);
+  return { revoked: true, cleanupPending };
+});

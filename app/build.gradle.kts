@@ -39,6 +39,7 @@ android {
         buildConfigField("String", "FIREBASE_PROJECT_ID", quoted(firebaseSetting("projectId", "FIREBASE_PROJECT_ID")))
         buildConfigField("String", "FIREBASE_API_KEY", quoted(firebaseSetting("apiKey", "FIREBASE_API_KEY")))
         buildConfigField("String", "FIREBASE_APP_ID", quoted(firebaseSetting("appId", "FIREBASE_APP_ID")))
+        buildConfigField("String", "FIREBASE_STORAGE_BUCKET", quoted(firebaseSetting("storageBucket", "FIREBASE_STORAGE_BUCKET")))
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", quoted(firebaseSetting("emulatorHost", "FIREBASE_EMULATOR_HOST", "127.0.0.1")))
     }
 

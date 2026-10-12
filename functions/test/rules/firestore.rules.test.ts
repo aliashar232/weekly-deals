@@ -154,17 +154,17 @@ describe("sharedDocs", () => {
     await assertFails(asTrusted(BOB).doc("sharedDocs/doc-1").delete());
   });
 
-  it("lets the owner update and delete a shared doc", async () => {
-    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-1").update({ allowedUids: [] }));
-    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-1").delete());
+  it("requires the authorized callable for owner updates and deletion", async () => {
+    await assertFails(asSurvivor(ALICE).doc("sharedDocs/doc-1").update({ allowedUids: [] }));
+    await assertFails(asSurvivor(ALICE).doc("sharedDocs/doc-1").delete());
   });
 
   it("stops the owner handing a shared doc to someone else", async () => {
     await assertFails(asSurvivor(ALICE).doc("sharedDocs/doc-1").update({ ownerUid: BOB }));
   });
 
-  it("lets a survivor create a doc they own", async () => {
-    await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-2").set({ ownerUid: ALICE, allowedUids: [] }));
+  it("requires the authorized callable for publishing", async () => {
+    await assertFails(asSurvivor(ALICE).doc("sharedDocs/doc-2").set({ ownerUid: ALICE, allowedUids: [] }));
   });
 
   it("stops creating a doc owned by someone else or by a non-survivor", async () => {

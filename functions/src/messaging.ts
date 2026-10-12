@@ -28,7 +28,7 @@ function requireRole(request: CallableRequest, role: PairingRole): string {
   return uid;
 }
 
-function requirePublicKey(value: unknown): string {
+export function requirePublicKey(value: unknown): string {
   if (typeof value !== "string" || value.length > 1024) {
     throw new HttpsError("invalid-argument", "A valid message public key is required.");
   }
@@ -61,7 +61,7 @@ function normalizeCode(value: unknown): string {
   return code;
 }
 
-async function consumePairingAttempt(uid: string): Promise<void> {
+export async function consumePairingAttempt(uid: string): Promise<void> {
   const db = getFirestore();
   const ref = db.collection(RATE_LIMITS).doc(uid);
   const now = Date.now();

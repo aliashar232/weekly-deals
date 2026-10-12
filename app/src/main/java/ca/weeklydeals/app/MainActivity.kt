@@ -6,6 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import ca.weeklydeals.app.data.repository.DocumentRepository
+import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
+import ca.weeklydeals.app.ui.documents.DocumentsViewModel
+import ca.weeklydeals.app.ui.documents.DocumentsUiState
+import ca.weeklydeals.app.ui.archive.ArchiveViewModel
+import ca.weeklydeals.app.ui.archive.ArchiveUiState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -85,6 +94,8 @@ class MainActivity : ComponentActivity() {
                     getNoteRepository = { container.noteRepository },
                     getResourceRepository = { container.resourceRepository },
                     getProfileRepository = { container.profileRepository },
+                    getDocumentRepository = { container.documentRepository },
+                    getDocumentSharing = { container.documentSharing },
                     getProfileSharing = { container.profileSharing },
                     getCurrentRole = { container.authManager.currentRole() },
                     getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
@@ -127,6 +138,8 @@ fun WeeklyDealsApp(
     getNoteRepository: () -> NoteRepository? = { null },
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
+    getDocumentRepository: () -> DocumentRepository? = { null },
+    getDocumentSharing: () -> FirebaseDocumentSharing? = { null },
     getProfileSharing: () -> ProfileSharing? = { null },
     getCurrentRole: suspend () -> Role? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
@@ -140,7 +153,10 @@ fun WeeklyDealsApp(
     var saved by remember { mutableStateOf(emptySet<String>()) }
     var trustedContacts by remember { mutableStateOf(emptyList<TrustedContactUiModel>()) }
     var chatPairingsVersion by remember { mutableStateOf(0) }
+    var archiveLabels by remember { mutableStateOf(emptyMap<String, String>()) }
     var chatOperationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var pendingDocumentUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingDocumentUri = uri }
     var chatConversationId by remember { mutableStateOf<String?>(null) }
     var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
     var chatState by remember { mutableStateOf(ChatUiState()) }
@@ -154,6 +170,8 @@ fun WeeklyDealsApp(
     var pendingPin by remember { mutableStateOf<String?>(null) }
 
     fun exitToCover() {
+        archiveLabels = emptyMap()
+        pendingDocumentUri = null
         chatOperationJob?.cancel()
         chatOperationJob = null
         query = ""
@@ -211,14 +229,16 @@ fun WeeklyDealsApp(
         val pairings = requireNotNull(getFirebasePairingDataSource()) { "Pairing service unavailable" }.listPairings()
         val contacts = getContactRepository()?.observeAll()?.first().orEmpty()
         val contactsById = contacts.associateBy(ContactEntity::id)
-        val threads = pairings.map { pairing ->
-            withContext(Dispatchers.IO) { repository.remoteThread(pairing.conversationId) }
+        val threads = pairings.mapNotNull { pairing ->
+            val local = withContext(Dispatchers.IO) { repository.remoteThread(pairing.conversationId) }
             if (pairing.contactId.isNotBlank() && contactsById.containsKey(pairing.contactId)) {
                 getContactRepository()?.setPaired(pairing.contactId, pairing.partnerUid)
             }
             val localContact = messagingContact(pairing, contacts)
             val label = localContact?.name?.takeIf(String::isNotBlank)
                 ?: "Contact · ${pairing.partnerUid.takeLast(4)}"
+            archiveLabels = archiveLabels + (pairing.conversationId to label)
+            if (local == null || local.archived) return@mapNotNull null
             ChatThreadUiModel(id = pairing.conversationId, label = label)
         }
         chatThreads = threads
@@ -316,7 +336,7 @@ fun WeeklyDealsApp(
             unpairedContacts = chatState.unpairedContacts,
             errorMessage = chatState.errorMessage,
             connectionMessage = if (listener == null) {
-                "No verified messaging connection. Adding contact details does not pair accounts. Refresh connections or open Trusted contacts to pair. Existing local history is preserved."
+                "No active messaging connection. Refresh connections or pair through Trusted contacts if needed. Archived conversations are read-only; open Archives to review them."
             } else {
                 "Encrypted messaging is available. Sent to server confirms upload; recipient delivery/read receipts are not implemented."
             },
@@ -439,7 +459,58 @@ fun WeeklyDealsApp(
                     } else null
                     val profileState = profile?.state?.collectAsStateWithLifecycle()?.value
                         ?: ProfileUiState(loading = false, error = "Unlock your private store to load your profile.")
+                    val context = LocalContext.current.applicationContext
+                    val documentRepository = remember { getDocumentRepository() }
+                    val documentModel = if (documentRepository != null) {
+                        viewModel<DocumentsViewModel>(viewModelStoreOwner = journalOwner) {
+                            DocumentsViewModel(context, documentRepository, getDocumentSharing(), getCurrentRole)
+                        }
+                    } else null
+                    val documentsState = documentModel?.state?.collectAsStateWithLifecycle()?.value ?: DocumentsUiState()
+                    val archiveRepository = remember { getMessageRepository() }
+                    val archiveModel = if (archiveRepository != null) {
+                        viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
+                    } else null
+                    val archiveState = archiveModel?.state?.collectAsStateWithLifecycle()?.value ?: ArchiveUiState()
                     DashboardScreen(
+                    startInDocuments = pendingDocumentUri != null,
+                    documentsState = documentsState,
+                    pendingDocumentUri = pendingDocumentUri,
+                    onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
+                    onImportDocument = { uri, category, sensitive -> documentModel?.import(uri, category, sensitive) { pendingDocumentUri = null } },
+                    onCreateDocumentInvite = { documentModel?.createInvite() },
+                    onAcceptDocumentInvite = { documentModel?.acceptInvite(it) },
+                    onRefreshDocuments = { documentModel?.refresh() },
+                    onShareDocument = { id, case -> documentModel?.share(id, case) },
+                    onRevokeDocument = { documentModel?.revoke(it) },
+                    onPreviewDocument = { documentModel?.preview(it) },
+                    onPreviewSharedDocument = { documentModel?.previewShared(it) },
+                    onCloseDocumentPreview = { documentModel?.closePreview() },
+                    archiveState = archiveState,
+                    archiveLabels = archiveLabels,
+                    onOpenArchive = { archiveModel?.open(it) },
+                    onCloseArchive = { archiveModel?.close() },
+                    onDeleteArchive = { archiveModel?.delete(it) },
+                    onArchiveConversation = {
+                        val id = chatConversationId
+                        val messages = getMessageRepository()
+                        if (id != null && messages != null && !chatState.isSending && !chatState.isRefreshingPairings) {
+                            chatOperationJob = scope.launch {
+                                try {
+                                    messages.archive(id)
+                                    chatThreads = chatThreads.filterNot { it.id == id }
+                                    val next = chatThreads.firstOrNull()
+                                    val nextId = next?.id ?: messages.thread(ConversationKind.TRUSTED).id
+                                    selectedChatThreadId = nextId
+                                    chatConversationId = nextId
+                                    chatRemoteConversationId = next?.id
+                                    chatPairingsVersion++
+                                    chatState = chatState.copy(threads = chatThreads, selectedThreadId = nextId)
+                                } catch (error: CancellationException) { throw error }
+                                catch (_: Exception) { chatState = chatState.copy(errorMessage = "Conversation could not be archived. Try again.") }
+                            }
+                        }
+                    },
                     profileState = profileState,
                     onSaveProfile = { profile?.save(it) },
                     onReloadProfile = { profile?.reload() },

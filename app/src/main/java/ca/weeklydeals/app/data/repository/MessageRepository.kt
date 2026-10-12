@@ -34,7 +34,7 @@ public class MessageRepository(
         conversationDao.getOrCreate(kind)
 
     /** Opens the local encrypted thread associated with an accepted Firebase conversation. */
-    public suspend fun remoteThread(remoteConversationId: String): ConversationEntity =
+    public suspend fun remoteThread(remoteConversationId: String): ConversationEntity? =
         conversationDao.getOrCreateRemote(remoteConversationId)
 
     /**
@@ -92,4 +92,6 @@ public class MessageRepository(
     /** Freezes the thread as read-only evidence (#24). */
     public suspend fun archive(conversationId: String): Unit =
         conversationDao.setArchived(conversationId, true)
+
+    public suspend fun deleteArchived(conversationId: String): Unit = conversationDao.deleteArchived(conversationId)
 }

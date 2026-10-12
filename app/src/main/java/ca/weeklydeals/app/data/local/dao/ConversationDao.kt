@@ -29,7 +29,7 @@ abstract class ConversationDao {
     @Query("UPDATE conversations SET archived = :archived WHERE id = :id")
     abstract suspend fun setArchived(id: String, archived: Boolean)
 
-    @Query("SELECT * FROM conversations WHERE kind = :kind AND archived = 0 LIMIT 1")
+    @Query("SELECT * FROM conversations WHERE kind = :kind AND archived = 0 AND remoteId IS NULL LIMIT 1")
     protected abstract suspend fun findOpen(kind: ConversationKind): ConversationEntity?
 
     @Query("SELECT * FROM conversations WHERE id = :remoteId LIMIT 1")
@@ -59,7 +59,8 @@ abstract class ConversationDao {
 
     /** Uses the server id as the local id, making an accepted pairing stable across installs. */
     @Transaction
-    open suspend fun getOrCreateRemote(remoteId: String): ConversationEntity {
+    open suspend fun getOrCreateRemote(remoteId: String): ConversationEntity? {
+        if (wasDeleted(remoteId)) return null
         require(remoteId.isNotBlank()) { "Remote conversation ID is blank" }
         findRemote(remoteId)?.let { return it }
         insertRemote(
@@ -70,5 +71,22 @@ abstract class ConversationDao {
             ),
         )
         return checkNotNull(findRemote(remoteId)) { "Remote conversation was not stored" }
+    }
+
+    @Query("SELECT EXISTS(SELECT 1 FROM deleted_conversations WHERE id = :id)")
+    abstract suspend fun wasDeleted(id: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun recordDeletion(row: ca.weeklydeals.app.data.local.entity.DeletedConversationEntity)
+
+    @Query("DELETE FROM conversations WHERE id = :id AND archived = 1")
+    protected abstract suspend fun deleteArchivedRow(id: String): Int
+
+    @Transaction
+    open suspend fun deleteArchived(id: String) {
+        val conversation = get(id) ?: return
+        require(conversation.archived) { "Only archived conversations may be permanently deleted" }
+        recordDeletion(ca.weeklydeals.app.data.local.entity.DeletedConversationEntity(conversation.remoteId ?: id))
+        check(deleteArchivedRow(id) == 1)
     }
 }

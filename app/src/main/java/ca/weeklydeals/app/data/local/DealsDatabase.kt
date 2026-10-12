@@ -46,8 +46,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ChatTurnEntity::class,
         UnlockAttemptEntity::class,
         DocumentKeysetEntity::class,
+        ca.weeklydeals.app.data.local.entity.DeletedConversationEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -64,6 +65,12 @@ abstract class DealsDatabase : RoomDatabase() {
     abstract val documentKeysetDao: DocumentKeysetDao
 
     companion object {
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE documents ADD COLUMN sensitive INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS deleted_conversations (id TEXT NOT NULL PRIMARY KEY)")
+            }
+        }
         const val FILE_NAME = "deals.db"
 
         /**
@@ -79,6 +86,7 @@ abstract class DealsDatabase : RoomDatabase() {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, DealsDatabase::class.java, FILE_NAME)
                 .openHelperFactory(SupportOpenHelperFactory(key))
+                .addMigrations(MIGRATION_1_2)
                 .build()
                 .also { it.openHelper.writableDatabase }
         }

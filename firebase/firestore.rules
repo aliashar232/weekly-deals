@@ -41,10 +41,10 @@ service cloud.firestore {
 
     // Documents a survivor shares with trusted contacts; owner plus allowedUids only (design doc 3.3.3.d).
     match /sharedDocs/{docId} {
-      allow read: if isUser(resource.data.ownerUid) || isListed(resource.data.allowedUids);
-      allow create: if signedIn() && request.auth.token.role == 'survivor' && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if isUser(resource.data.ownerUid) && request.resource.data.ownerUid == resource.data.ownerUid;
-      allow delete: if isUser(resource.data.ownerUid);
+      allow read: if isUser(resource.data.ownerUid) ||
+        (isListed(resource.data.allowedUids) && (!("caseId" in resource.data) || request.auth.token.role == 'admin'));
+      // The callable verifies support-case authorization and wrapped keys before publishing.
+      allow write: if false;
     }
 
     // Conversation headers are created by Cloud Functions; members read only (design doc 3.3.3.d).

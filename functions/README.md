@@ -17,7 +17,7 @@ Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `.
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Builds, starts Auth, Firestore and Functions on isolated test ports, and runs every Jest test (callables and rules) without touching the manual emulator session. CI runs this. |
+| `npm test` | Builds, starts Auth, Firestore, Functions and Storage on isolated test ports, and runs every Jest test (callables and rules) without touching the manual emulator session. CI runs this. |
 | `npm run test:rules` | Security Rules tests only on the isolated Firestore emulator. |
 | `npm run typecheck` | Type-checks source, tests and scripts. |
 | `npm run serve` | Starts the emulators for manual testing, saves Auth/Firestore data in the ignored `.emulator-data` folder, and forwards their ports to a running Android emulator or device. |
@@ -47,6 +47,26 @@ The invite and pairing callables use the account role from the verified Auth tok
 Invite redemption is limited to 10 attempts per account per 15-minute window. Message documents are append-only ciphertext under `conversations/{conversationId}/messages/{messageId}`; Firestore rules check membership, sender identity, payload shape, size, and server timestamp. Pairing uses P-256 ECDH and AES-256-GCM on the devices. The private key is wrapped by Android Keystore and is never sent to Firebase; only public keys are stored in Firestore. Losing the app's device-bound key prevents that device from decrypting the old conversation history.
 
 Firebase Auth is the account store. `users/{uid}` is only the server-written role mirror; adding more Firestore user fields does not make an Auth account available in another Firebase project. The manual emulator command now imports/exports local test accounts so they survive normal emulator restarts. Accounts created in the Auth emulator are separate from production accounts.
+
+## Encrypted documents and support-case pairing (Story 20)
+
+The survivor creates a one-use, 24-hour document support-case invite. An authenticated admin
+accepts it with their device's P-256 public key. Only the owner can publish a document to that
+accepted case. Pairing grants no access to private documents or notes. The client generates a
+separate AES-256-GCM file key and wraps it using the case's device-to-device ECDH key; the vault
+keyset is never uploaded. Storage receives ciphertext only. `sharedDocs` authorization and
+wrapped keys are written by callables, not directly by clients. Revocation deletes authorization
+before ciphertext cleanup. Already downloaded copies cannot be recalled.
+
+Callables: `createDocumentCaseInvite`, `acceptDocumentCaseInvite`, `listDocumentCases`,
+`publishSharedDocument`, and `revokeSharedDocument`. The existing `supportCases` status and
+server-only `caseLinks` join hold the pairing, without private note/document content.
+
+Debug Storage uses `demo-deals.appspot.com` on the Storage emulator (manual port 9199, test
+port 19199). `npm run serve` now starts Storage as well. Live projects must provision a Storage
+bucket, set `firebase.storageBucket` in ignored `local.properties` (or `FIREBASE_STORAGE_BUCKET`),
+and deploy the document callables plus Firestore/Storage rules through the team's approved
+deployment process. The client bucket must match the backend's configured default bucket.
 
 ## Creating the first admin
 

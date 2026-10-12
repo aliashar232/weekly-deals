@@ -7,17 +7,21 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// Firebase settings stay out of the repository (design doc 1.6): they come from the
-// ignored local.properties or, in CI, from environment variables. Without them,
-// debug builds use the local Firebase emulators and the demo-deals project.
+// Shared Firebase client settings are committed in firebase.properties. A machine's
+// ignored local.properties or environment variables can override them when needed.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+val sharedFirebaseProperties = Properties().apply {
+    val file = rootProject.file("firebase.properties")
     if (file.exists()) file.inputStream().use(::load)
 }
 
 fun firebaseSetting(key: String, envName: String, default: String = ""): String =
     localProperties.getProperty("firebase.$key")
         ?: providers.environmentVariable(envName).orNull
+        ?: sharedFirebaseProperties.getProperty("firebase.$key")
         ?: default
 
 fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""

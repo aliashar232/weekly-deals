@@ -14,7 +14,8 @@
     "android": "tsx scripts/connectAndroid.ts",
     "test": "npm run build && firebase emulators:exec --config ../firebase.test.json --only auth,firestore,functions --project demo-deals \"jest --runInBand\"",
     "test:rules": "firebase emulators:exec --config ../firebase.test.json --only firestore --project demo-deals \"jest --runInBand test/rules\"",
-    "bootstrap-admin": "tsx scripts/bootstrapAdmin.ts"
+    "bootstrap-admin": "tsx scripts/bootstrapAdmin.ts",
+    "seed-demo": "tsx scripts/seedDemo.ts"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

@@ -63,6 +63,8 @@ class FirebaseMessageDataSource(
 
                 snapshot?.documentChanges?.forEach { change ->
                     val document = change.document
+                    // Optimistic local writes do not confirm server acceptance or delivery.
+                    if (document.metadata.hasPendingWrites()) return@forEach
                     val dto = document.toObject(MessageDto::class.java)
                     val sentAt = document.getTimestamp("sentAt")?.toDate()?.time
                     if (dto.senderUid.isBlank() || dto.body.isBlank() || sentAt == null) return@forEach

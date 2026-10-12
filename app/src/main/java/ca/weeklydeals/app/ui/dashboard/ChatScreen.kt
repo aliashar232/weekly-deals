@@ -71,6 +71,9 @@ data class ChatUiState(
     val isSending: Boolean = false,
     val errorMessage: String? = null,
     val connectionMessage: String? = "Messages are saved on this device. Live delivery needs a paired conversation.",
+    val canSend: Boolean = false,
+    val unpairedContacts: List<TrustedContactUiModel> = emptyList(),
+    val isRefreshingPairings: Boolean = false,
 )
 
 @Composable
@@ -78,16 +81,29 @@ fun ChatScreen(
     state: ChatUiState,
     onSendMessage: (String) -> Unit,
     onSelectThread: (String) -> Unit = {},
+    onRefreshPairings: () -> Unit = {},
+    onOpenContacts: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    LaunchedEffect(Unit) { onRefreshPairings() }
+    LaunchedEffect(state.selectedThreadId) { draft = "" }
 
     LaunchedEffect(state.messages.size) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
     }
 
     Column(modifier.fillMaxSize().background(Color.White)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onRefreshPairings, enabled = !state.isRefreshingPairings && !state.isSending,
+                modifier = Modifier.testTag("refreshMessageContacts")) { Text("Refresh connections") }
+            Button(onClick = onOpenContacts, modifier = Modifier.testTag("messageContacts")) { Text("Trusted contacts") }
+        }
+        if (state.unpairedContacts.isNotEmpty()) {
+            Text("Not paired yet: ${state.unpairedContacts.joinToString { it.name }}. Open Trusted contacts, create an invite, and have the trusted person accept it; then refresh connections.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("unpairedMessageContacts"), fontSize = 12.sp)
+        }
         state.connectionMessage?.let { message ->
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -113,7 +129,8 @@ fun ChatScreen(
                 state.threads.forEach { thread ->
                     FilterChip(
                         selected = thread.id == state.selectedThreadId,
-                        onClick = { onSelectThread(thread.id) },
+                        onClick = { draft = ""; onSelectThread(thread.id) },
+                        enabled = !state.isSending && !state.isRefreshingPairings,
                         label = { Text(thread.label) },
                         modifier = Modifier.testTag("chatThread_${thread.id}"),
                     )
@@ -198,7 +215,7 @@ fun ChatScreen(
                         draft = ""
                     }
                 },
-                enabled = draft.isNotBlank() && !state.isSending,
+                enabled = draft.isNotBlank() && !state.isSending && !state.isRefreshingPairings && state.canSend,
                 modifier = Modifier.height(52.dp).testTag("chatSendButton"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
@@ -243,8 +260,8 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             when (message.status) {
-                                DeliveryStatus.PENDING -> "Saved"
-                                DeliveryStatus.SENT -> "Sent"
+                                DeliveryStatus.PENDING -> "Saved locally · awaiting server"
+                                DeliveryStatus.SENT -> "Sent to server"
                                 DeliveryStatus.FAILED -> "Not sent"
                             },
                             color = if (message.status == DeliveryStatus.FAILED) Color(0xFFB3261E) else DealsMuted,

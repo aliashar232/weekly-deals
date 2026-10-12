@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.dashboard
 
+import ca.weeklydeals.app.data.local.entity.ProfileEntity
+import ca.weeklydeals.app.ui.profile.ProfileScreen
+import ca.weeklydeals.app.ui.profile.ProfileUiState
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +81,7 @@ private enum class DashboardDestination(
 ) {
     Home("Your space"),
     TrustedContacts("Trusted contacts"),
+    Profile("Your information"),
     ShareLocation("Share location"),
     Messages("Messages"),
     Assistant("AI assistant"),
@@ -95,6 +100,7 @@ private data class DashboardFeature(
 )
 
 private val dashboardFeatures = listOf(
+    DashboardFeature("Your information", DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature("Trusted contacts", DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
     DashboardFeature("Share location", DashboardIcon.Location, DashboardDestination.ShareLocation),
     DashboardFeature("Messages", DashboardIcon.Messages, DashboardDestination.Messages),
@@ -108,6 +114,10 @@ private val dashboardFeatures = listOf(
 @Composable
 fun DashboardScreen(
     onQuickExit: () -> Unit,
+    profileState: ProfileUiState = ProfileUiState(),
+    onSaveProfile: (ProfileEntity) -> Unit = {},
+    onReloadProfile: () -> Unit = {},
+    onRetryProfileSharing: () -> Unit = {},
     trustedContactsState: TrustedContactsUiState = TrustedContactsUiState(),
     pairingAvailable: Boolean = false,
     onRetryTrustedContacts: () -> Unit = {},
@@ -120,6 +130,7 @@ fun DashboardScreen(
     chatState: ChatUiState = ChatUiState(),
     onSendChatMessage: (String) -> Unit = {},
     onSelectChatThread: (String) -> Unit = {},
+    onRefreshMessagePairings: () -> Unit = {},
     resourcesState: ResourcesUiState = ResourcesUiState(isLoading = false),
     onRefreshResources: () -> Unit = {},
     onRetryResources: () -> Unit = {},
@@ -166,6 +177,7 @@ fun DashboardScreen(
                     text = when (destination) {
                         DashboardDestination.Home -> "What would you like to do?"
                         DashboardDestination.TrustedContacts -> "People you choose to trust"
+                        DashboardDestination.Profile -> "Choose what you share"
                         DashboardDestination.Messages -> "A private conversation"
                         DashboardDestination.Notes -> "A private journal and incident log"
                         DashboardDestination.Resources -> "Find local support"
@@ -223,6 +235,12 @@ fun DashboardScreen(
                         }
                     }
                 }
+            }
+        } else if (destination == DashboardDestination.Profile) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text("← Your space") }
+                ProfileScreen(profileState, onSaveProfile, onReloadProfile,
+                    onRetryProfileSharing, Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.TrustedContacts) {
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -284,6 +302,8 @@ fun DashboardScreen(
                     state = chatState,
                     onSendMessage = onSendChatMessage,
                     onSelectThread = onSelectChatThread,
+                    onRefreshPairings = onRefreshMessagePairings,
+                    onOpenContacts = { destination = DashboardDestination.TrustedContacts },
                     modifier = Modifier.weight(1f),
                 )
             }

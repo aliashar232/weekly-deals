@@ -49,6 +49,15 @@ afterAll(async () => {
 });
 
 describe("users/{uid}", () => {
+  it("denies direct shared profile reads and writes, including admins", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`sharedProfiles/${ALICE}`).set({ fields: { situationSummary: "Shared" } });
+    });
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin(), asSignedOut()]) {
+      await assertFails(db.doc(`sharedProfiles/${ALICE}`).get());
+      await assertFails(db.doc(`sharedProfiles/${ALICE}`).set({ fields: { medicalInfo: "Injected" } }));
+    }
+  });
   it("lets a user read their own doc", async () => {
     await assertSucceeds(asSurvivor(ALICE).doc(`users/${ALICE}`).get());
   });

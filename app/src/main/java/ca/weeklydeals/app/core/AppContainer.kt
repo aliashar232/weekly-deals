@@ -20,6 +20,7 @@ import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.remote.FirebasePushTokenRepository
+import ca.weeklydeals.app.data.remote.FirebaseProfileSharing
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageRepository
@@ -104,6 +105,8 @@ class AppContainer(private val context: Context) {
         startPushRegistration()
         appScope.launch { registration.onNewToken(token) }
     }
+    val profileSharing: FirebaseProfileSharing?
+        get() = firebaseClients?.let { FirebaseProfileSharing(it.functions) }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }

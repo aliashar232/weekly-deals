@@ -42,15 +42,16 @@ The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), 
   1. Start the Android emulator first.
   2. In `functions/`, run `npm run serve` and leave it running. It forwards the ports to the emulator (`adb reverse`) and opens the emulator dashboard at http://127.0.0.1:4000. If the emulator restarts, or Android Studio restarts adb, run `npm run android` in another terminal to forward the ports again.
   3. Run the app from Android Studio. Accounts you create appear on the dashboard and disappear when the emulators stop.
-- **A real Firebase project** is configured in the ignored `local.properties`, or in CI with `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` and `FIREBASE_APP_ID`. To point a debug build at it, also set `firebase.useEmulator=false`.
+- **A real Firebase project** is configured in the ignored `local.properties`, or in CI with `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_APP_ID` and `FIREBASE_SENDER_ID`. To point a debug build at it, also set `firebase.useEmulator=false`.
 
   ```properties
   firebase.projectId=...
   firebase.apiKey=...
   firebase.appId=...
+  firebase.senderId=...
   ```
 
-  Without these settings, release builds treat accounts as unavailable and the cover app still works.
+  Without these settings, release builds treat accounts as unavailable and the cover app still works. `firebase.senderId` is the project number (Project settings → General); without it, or against the emulators, push notifications are off because the emulator suite cannot deliver them. See [Notifications demo](docs/NOTIFICATIONS_DEMO.md).
 
 Android unit tests: `./gradlew.bat :app:testDebugUnitTest`.
 

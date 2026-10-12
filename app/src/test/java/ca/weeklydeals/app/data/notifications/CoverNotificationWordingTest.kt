@@ -1,0 +1,36 @@
+package ca.weeklydeals.app.data.notifications
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CoverNotificationWordingTest {
+
+    @Test
+    fun `a new message reads as a new deal`() {
+        assertEquals("New deal found!", CoverNotificationWording.textFor("new_message"))
+    }
+
+    @Test
+    fun `an acknowledged alert reads as a list update`() {
+        assertEquals("Your list was updated", CoverNotificationWording.textFor("alert_acknowledged"))
+    }
+
+    @Test
+    fun `unknown or missing types show nothing`() {
+        assertNull(CoverNotificationWording.textFor(null))
+        assertNull(CoverNotificationWording.textFor(""))
+        assertNull(CoverNotificationWording.textFor("sos"))
+        assertNull(CoverNotificationWording.textFor("New message from Alex"))
+    }
+
+    @Test
+    fun `no cover text mentions safety, messages or alerts`() {
+        val forbidden = listOf("safe", "sos", "alert", "message", "help", "contact", "trusted", "location")
+        listOf(CoverNotificationWording.NEW_MESSAGE, CoverNotificationWording.ALERT_ACKNOWLEDGED)
+            .mapNotNull(CoverNotificationWording::textFor)
+            .forEach { text ->
+                forbidden.forEach { word -> assert(!text.lowercase().contains(word)) { "\"$text\" contains \"$word\"" } }
+            }
+    }
+}

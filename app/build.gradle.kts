@@ -40,6 +40,8 @@ android {
         buildConfigField("String", "FIREBASE_API_KEY", quoted(firebaseSetting("apiKey", "FIREBASE_API_KEY")))
         buildConfigField("String", "FIREBASE_APP_ID", quoted(firebaseSetting("appId", "FIREBASE_APP_ID")))
         buildConfigField("String", "FIREBASE_STORAGE_BUCKET", quoted(firebaseSetting("storageBucket", "FIREBASE_STORAGE_BUCKET")))
+        // The project number; push notifications (FCM) stay off without it.
+        buildConfigField("String", "FIREBASE_SENDER_ID", quoted(firebaseSetting("senderId", "FIREBASE_SENDER_ID")))
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", quoted(firebaseSetting("emulatorHost", "FIREBASE_EMULATOR_HOST", "127.0.0.1")))
     }
 
@@ -123,6 +125,7 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.storage)
     implementation(libs.firebase.messaging)
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

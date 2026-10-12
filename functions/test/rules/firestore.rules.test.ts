@@ -437,7 +437,8 @@ describe("pairings, invites and supportCases", () => {
     });
 
     const pairingId = `${ALICE}:${CAROL}`;
-    const db = asTrusted(CAROL);
+    // New Production accounts have only a Firestore role, with no custom role claim.
+    const db = testEnv.authenticatedContext(CAROL).firestore();
     const inviteRef = db.doc(`invites/${INVITE_ID}`);
     await assertSucceeds(inviteRef.update({
       trustedUid: CAROL,

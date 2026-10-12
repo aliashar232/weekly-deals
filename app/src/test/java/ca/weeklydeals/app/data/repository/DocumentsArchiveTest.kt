@@ -63,7 +63,8 @@ class DocumentsArchiveTest {
     }
     @Test fun archiveIsReadOnlyAndDeletionCascadesAndBlocksSyncRecreation() = runTest {
         val repo = MessageRepository(db.conversationDao, db.messageDao)
-        val conversation = repo.remoteThread("accepted-remote")!!
+        // Firestore's new pairing/conversation IDs are owner:trusted strings.
+        val conversation = repo.remoteThread("owner:trusted")!!
         repo.send(conversation.id, "History to preserve")
         try { repo.deleteArchived(conversation.id); fail("Active deletion must be rejected") }
         catch (_: IllegalArgumentException) { }
@@ -74,7 +75,7 @@ class DocumentsArchiveTest {
         assertEquals(1, db.messageDao.countFor(conversation.id))
         repo.deleteArchived(conversation.id)
         assertEquals(0, db.messageDao.countFor(conversation.id))
-        assertNull(repo.remoteThread("accepted-remote"))
+        assertNull(repo.remoteThread("owner:trusted"))
         assertFalse(repo.receiveRemote(conversation.id, "later", "Rejected", 1, false))
     }
     @Test fun migrationPreservesVersionOneDocumentsAndNotes() = runTest {

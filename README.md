@@ -36,13 +36,13 @@ The four screens receive UI state and action callbacks. `MainActivity.kt` curren
 
 The app's free-plan backend uses Firebase Authentication and Cloud Firestore directly. Security Rules and emulator tests are in `firebase/` and `functions/`. See [functions/README.md](functions/README.md) for the separate, optional Cloud Functions code.
 
-The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), wired in `core/AppContainer.kt`. Account roles are stored in `users/{uid}` in Firestore; account creation, trusted-contact invites, pairings, encrypted messages, and selected profile sharing do not call Cloud Functions. There's no committed `google-services.json`:
+The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), wired in `core/AppContainer.kt`. Account roles are stored in `users/{uid}` in Firestore; account creation, trusted-contact invites, pairings, encrypted messages, and selected profile sharing do not call Cloud Functions. Shared Firebase client settings live in the tracked root `firebase.properties`, so teammates can run the app against the same project after pulling the branch. Machine-specific `local.properties` values and environment variables override the shared settings. The Firebase API key in this file is an Android client identifier; never put service-account credentials or other admin secrets in it.
 
-- **Debug builds** connect to the local Firebase emulators through `127.0.0.1` on the device, forwarded to your computer with `adb reverse`. Android 17 blocks apps from reaching LAN addresses such as `10.0.2.2` without a permission, but not loopback. To try it:
+- **Debug builds** use the shared Firebase project by default. To use local Firebase emulators instead, set `firebase.useEmulator=true` in the ignored `local.properties`; then connect through `127.0.0.1` on the device, forwarded to your computer with `adb reverse`. Android 17 blocks apps from reaching LAN addresses such as `10.0.2.2` without a permission, but not loopback. To try it:
   1. Start the Android emulator first.
   2. In `functions/`, run `npm run serve` and leave it running. It forwards the ports to the emulator (`adb reverse`) and opens the emulator dashboard at http://127.0.0.1:4000. If the emulator restarts, or Android Studio restarts adb, run `npm run android` in another terminal to forward the ports again.
   3. Run the app from Android Studio. Accounts you create appear on the dashboard and disappear when the emulators stop.
-- **A real Firebase project** is configured in the ignored `local.properties`, or in CI with `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` and `FIREBASE_APP_ID`. To point a debug build at it, also set `firebase.useEmulator=false`.
+- **A real Firebase project** is configured in the shared root `firebase.properties`. In CI, use `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` and `FIREBASE_APP_ID` instead. To point a debug build at a different project or override emulator mode, set the matching values in ignored `local.properties` or environment variables.
 
   ```properties
   firebase.projectId=...

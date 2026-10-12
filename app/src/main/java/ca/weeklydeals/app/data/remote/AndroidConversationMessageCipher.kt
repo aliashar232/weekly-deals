@@ -25,7 +25,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Per-account P-256 ECDH plus AES-256-GCM for conversation messages. Private key material is
  * wrapped by a non-exportable Android Keystore AES key; only public keys are sent to Firebase.
- * A peer key is learned from the callable pairing response, never from an untrusted message.
+ * A peer key is learned from the accepted Firestore pairing, never from an untrusted message.
  */
 class AndroidConversationMessageCipher(
     context: Context,

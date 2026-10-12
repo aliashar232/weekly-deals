@@ -9,14 +9,10 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
-import com.google.firebase.functions.FirebaseFunctions
-import com.google.firebase.storage.FirebaseStorage
 
 class FirebaseClients(
     val auth: FirebaseAuth,
-    val functions: FirebaseFunctions,
     val firestore: FirebaseFirestore,
-    val storage: FirebaseStorage,
 )
 
 /**
@@ -24,18 +20,13 @@ class FirebaseClients(
  * (design doc 1.6). Debug builds use the local emulators unless configured otherwise.
  */
 object FirebaseSetup {
-    /** Must match the region in functions/src/index.ts. */
-    const val FUNCTIONS_REGION = "northamerica-northeast1"
-
     private const val EMULATOR_PROJECT_ID = "demo-deals"
     private const val EMULATOR_API_KEY = "AIzaFakeKeyForTheLocalFirebaseEmulator0"
     private const val AUTH_EMULATOR_PORT = 9099
-    private const val FUNCTIONS_EMULATOR_PORT = 5001
     private const val FIRESTORE_EMULATOR_PORT = 8080
-    private const val STORAGE_EMULATOR_PORT = 9199
     private const val TAG = "FirebaseSetup"
 
-    // Firestore and Storage reject emulator and cache settings once started, so a second
+    // Firestore rejects emulator and cache settings once started, so a second
     // connect() must reuse the first result instead of configuring them again.
     @Volatile
     private var clients: FirebaseClients? = null
@@ -53,21 +44,17 @@ object FirebaseSetup {
     private fun connect(context: Context, options: FirebaseOptions): FirebaseClients {
         val app = FirebaseApp.getApps(context).firstOrNull() ?: FirebaseApp.initializeApp(context, options)
         val auth = FirebaseAuth.getInstance(app)
-        val functions = FirebaseFunctions.getInstance(app, FUNCTIONS_REGION)
         val firestore = FirebaseFirestore.getInstance(app)
         // Memory cache only: offline data belongs in the SQLCipher database, and a disk
         // cache would be plaintext outside it (design doc 3.3.3.e).
         firestore.firestoreSettings = FirebaseFirestoreSettings.Builder()
             .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
             .build()
-        val storage = FirebaseStorage.getInstance(app)
         if (BuildConfig.FIREBASE_USE_EMULATOR) {
             auth.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, AUTH_EMULATOR_PORT)
-            functions.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FUNCTIONS_EMULATOR_PORT)
             firestore.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, FIRESTORE_EMULATOR_PORT)
-            storage.useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, STORAGE_EMULATOR_PORT)
         }
-        return FirebaseClients(auth, functions, firestore, storage)
+        return FirebaseClients(auth, firestore)
     }
 
     private fun options(): FirebaseOptions? {

@@ -40,8 +40,8 @@ class AuthViewModel(private val manager: AuthManager) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** The Create Account form is the survivor sign-up (design doc 3.3.1.b). */
-    fun createAccount(email: String, password: String) = runOperation {
-        when (val result = manager.signUp(email, password, Role.SURVIVOR)) {
+    fun createAccount(email: String, password: String, role: Role = Role.SURVIVOR) = runOperation {
+        when (val result = manager.signUp(email, password, role)) {
             is AuthResult.Success -> _state.update { it.copy(completed = AuthCompletion.AccountCreated) }
             is AuthResult.Failure -> showError(result.error)
         }

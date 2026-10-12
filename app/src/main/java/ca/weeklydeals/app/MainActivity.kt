@@ -397,9 +397,9 @@ fun WeeklyDealsApp(
                         authViewModel.clearMessage()
                         screen = if (it == AuthMode.Login) Screen.Login else Screen.CreateAccount
                     },
-                    onCreateAccount = { email, password, pin ->
+                    onCreateAccount = { email, password, pin, role ->
                         pendingPin = pin
-                        authViewModel.createAccount(email, password)
+                        authViewModel.createAccount(email, password, role)
                     },
                     onLogin = authViewModel::logIn,
                     onForgotPassword = authViewModel::sendPasswordReset,

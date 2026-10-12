@@ -1,6 +1,8 @@
 package ca.weeklydeals.app.data.remote
 
-import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 
 data class SharedProfile(val ownerUid: String, val fields: Map<String, String>)
@@ -10,22 +12,41 @@ interface ProfileSharing {
     suspend fun loadShared(): List<SharedProfile>
 }
 
-/** Only explicitly selected fields cross this boundary. Pairing access is checked by the server. */
-class FirebaseProfileSharing(private val functions: FirebaseFunctions) : ProfileSharing {
+/** Only explicitly selected fields cross this boundary; Firestore rules enforce pair access. */
+class FirebaseProfileSharing(
+    private val firestore: FirebaseFirestore,
+    private val auth: FirebaseAuth,
+) : ProfileSharing {
     override suspend fun publish(fields: Map<String, String>) {
-        functions.getHttpsCallable("publishSharedProfile").call(mapOf("fields" to fields)).await()
+        require(fields.keys.all { it in ALLOWED_FIELDS }) { "Only selected profile fields can be shared." }
+        require(fields.values.all { it.length <= MAX_FIELD_LENGTH }) { "Shared profile fields are too long." }
+        val uid = auth.currentUser?.uid ?: error("Sign in to share profile information.")
+        val ref = firestore.collection(SHARED_PROFILES).document(uid)
+        if (fields.isEmpty()) {
+            if (ref.get().await().exists()) ref.delete().await()
+        } else {
+            ref.set(mapOf("fields" to fields, "updatedAt" to FieldValue.serverTimestamp())).await()
+        }
     }
 
     override suspend fun loadShared(): List<SharedProfile> {
-        val response = functions.getHttpsCallable("listSharedProfiles").call().await().data as? Map<*, *>
-            ?: error("Invalid profile response")
-        return (response["profiles"] as? List<*> ?: error("Invalid profile list")).map { raw ->
-            val profile = raw as? Map<*, *> ?: error("Invalid shared profile")
-            val fields = profile["fields"] as? Map<*, *> ?: error("Invalid shared fields")
-            SharedProfile(profile["ownerUid"] as? String ?: error("Missing profile owner"),
-                fields.entries.associate { (key, value) ->
-                    (key as? String ?: error("Invalid field")) to (value as? String ?: error("Invalid value"))
-                })
+        val uid = auth.currentUser?.uid ?: error("Sign in to view shared profile information.")
+        val pairings = firestore.collection(PAIRINGS).whereEqualTo("trustedUid", uid).get().await()
+        return pairings.documents.mapNotNull { pairing ->
+            val ownerUid = pairing.getString("survivorUid") ?: return@mapNotNull null
+            val snapshot = firestore.collection(SHARED_PROFILES).document(ownerUid).get().await()
+            val rawFields = snapshot.get("fields") as? Map<*, *> ?: return@mapNotNull null
+            val fields = rawFields.mapNotNull { (key, value) ->
+                if (key is String && key in ALLOWED_FIELDS && value is String) key to value else null
+            }.toMap()
+            if (fields.isEmpty()) null else SharedProfile(ownerUid, fields)
         }
+    }
+
+    private companion object {
+        const val SHARED_PROFILES = "sharedProfiles"
+        const val PAIRINGS = "pairings"
+        const val MAX_FIELD_LENGTH = 4000
+        val ALLOWED_FIELDS = setOf("situationSummary", "documentsToGather", "medicalInfo")
     }
 }

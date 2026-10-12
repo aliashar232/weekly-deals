@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -68,7 +70,7 @@ fun AuthScreen(
     mode: AuthMode,
     onBack: () -> Unit,
     onSwitchMode: (AuthMode) -> Unit,
-    onCreateAccount: (email: String, password: String, pin: String) -> Unit,
+    onCreateAccount: (email: String, password: String, pin: String, role: Role) -> Unit,
     onLogin: (email: String, password: String) -> Unit,
     onForgotPassword: (email: String) -> Unit,
     busy: Boolean = false,
@@ -81,6 +83,7 @@ fun AuthScreen(
     var confirmedPassword by remember(mode) { mutableStateOf("") }
     var pin by remember(mode) { mutableStateOf("") }
     var confirmedPin by remember(mode) { mutableStateOf("") }
+    var accountRole by remember(mode) { mutableStateOf(Role.SURVIVOR) }
     var submitted by remember(mode) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
@@ -111,7 +114,7 @@ fun AuthScreen(
                 pinError == null && pinConfirmationError == null))
         if (valid) {
             focusManager.clearFocus()
-            if (creatingAccount) onCreateAccount(email.trim(), password, pin) else onLogin(email.trim(), password)
+            if (creatingAccount) onCreateAccount(email.trim(), password, pin, accountRole) else onLogin(email.trim(), password)
         }
     }
 
@@ -142,6 +145,27 @@ fun AuthScreen(
                 color = DealsMuted,
                 modifier = Modifier.padding(top = 4.dp),
             )
+            if (creatingAccount) {
+                Spacer(Modifier.height(16.dp))
+                Text("Account type", color = DealsText, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = accountRole == Role.SURVIVOR,
+                        onClick = { accountRole = Role.SURVIVOR },
+                        label = { Text("I need support") },
+                        modifier = Modifier.weight(1f).testTag("survivorAccountType"),
+                    )
+                    FilterChip(
+                        selected = accountRole == Role.TRUSTED,
+                        onClick = { accountRole = Role.TRUSTED },
+                        label = { Text("Trusted contact") },
+                        modifier = Modifier.weight(1f).testTag("trustedAccountType"),
+                    )
+                }
+            }
             Spacer(Modifier.height(if (creatingAccount) 24.dp else 32.dp))
             AuthField(
                 label = "Email address",
@@ -438,7 +462,7 @@ private fun CreateAccountPreview() {
     WeeklyDealsTheme {
         AuthScreen(
             AuthMode.CreateAccount, onBack = {}, onSwitchMode = {},
-            onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
         )
     }
 }
@@ -449,7 +473,7 @@ private fun LoginPreview() {
     WeeklyDealsTheme {
         AuthScreen(
             AuthMode.Login, onBack = {}, onSwitchMode = {},
-            onCreateAccount = { _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            onCreateAccount = { _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
             message = FormMessage("Email or password is incorrect."),
         )
     }

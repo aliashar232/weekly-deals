@@ -1,0 +1,140 @@
+package ca.weeklydeals.app.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import ca.weeklydeals.app.data.local.entity.LastLocationEntity
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * Migrates a real version-1 database (built from the committed `1.json` schema) to the current
+ * version. Room validates every table against the version-2 schema when it opens the migrated
+ * file, so a CREATE TABLE that drifts from the entity fails here.
+ *
+ * `MigrationTestHelper` needs the schemas as instrumentation assets, which only the androidTest
+ * source set gets, so this test builds the version-1 file itself from the exported JSON.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class DealsDatabaseMigrationTest {
+
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(DB_NAME)
+    }
+
+    @After
+    fun tearDown() {
+        context.deleteDatabase(DB_NAME)
+    }
+
+    @Test
+    fun `migration 1 to 2 adds last_location and keeps existing rows`() = runTest {
+        createVersion1Database()
+
+        val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
+            .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // Opening runs the migration and Room's schema validation.
+            assertEquals(2, db.openHelper.writableDatabase.version)
+            assertEquals("kept", db.noteDao.get("n1")?.body)
+
+            assertNull(db.lastLocationDao.get())
+            val row = LastLocationEntity(latitude = 53.5, longitude = -113.5, accuracyMeters = 8.0, recordedAt = 42L)
+            db.lastLocationDao.upsert(row)
+            assertEquals(row, db.lastLocationDao.get())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `migration SQL matches the exported version 2 schema`() {
+        val expected = schema(2).entity("last_location").getString("createSql")
+            .replace("\${TABLE_NAME}", "last_location")
+        val recorder = RecordingDatabase()
+        DealsDatabase.MIGRATION_1_2.migrate(recorder.proxy)
+        assertEquals(listOf(expected), recorder.statements)
+        assertTrue(DealsDatabase.ALL_MIGRATIONS.contains(DealsDatabase.MIGRATION_1_2))
+    }
+
+    private fun createVersion1Database() {
+        val v1 = schema(1)
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(DB_NAME)
+            .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    val entities = v1.getJSONArray("entities")
+                    for (i in 0 until entities.length()) {
+                        val entity = entities.getJSONObject(i)
+                        val table = entity.getString("tableName")
+                        db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                        entity.optJSONArray("indices")?.let { indices ->
+                            for (j in 0 until indices.length()) {
+                                db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                            }
+                        }
+                    }
+                    val setup = v1.getJSONArray("setupQueries")
+                    for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+                    db.execSQL(
+                        "INSERT INTO notes (id, type, title, body, createdAt, updatedAt, shared) " +
+                            "VALUES ('n1', 'NOTE', '', 'kept', 1, 1, 0)",
+                    )
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        FrameworkSQLiteOpenHelperFactory().create(config).use { it.writableDatabase }
+    }
+
+    private fun schema(version: Int): JSONObject {
+        val file = File("schemas/${DealsDatabase::class.java.name}/$version.json")
+        return JSONObject(file.readText()).getJSONObject("database")
+    }
+
+    private fun JSONObject.entity(table: String): JSONObject {
+        val entities = getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val entity = entities.getJSONObject(i)
+            if (entity.getString("tableName") == table) return entity
+        }
+        error("no $table in schema")
+    }
+
+    /** A [SupportSQLiteDatabase] that only records `execSQL` calls. */
+    private class RecordingDatabase {
+        val statements = mutableListOf<String>()
+        val proxy: SupportSQLiteDatabase = java.lang.reflect.Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+        ) { _, method, args ->
+            if (method.name == "execSQL") statements += args!![0] as String
+            null
+        } as SupportSQLiteDatabase
+    }
+
+    private companion object {
+        const val DB_NAME = "migration-test.db"
+    }
+}

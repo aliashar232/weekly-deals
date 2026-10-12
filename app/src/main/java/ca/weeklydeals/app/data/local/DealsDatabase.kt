@@ -5,11 +5,14 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import ca.weeklydeals.app.data.local.dao.ChatTurnDao
 import ca.weeklydeals.app.data.local.dao.ContactDao
 import ca.weeklydeals.app.data.local.dao.ConversationDao
 import ca.weeklydeals.app.data.local.dao.DocumentDao
 import ca.weeklydeals.app.data.local.dao.DocumentKeysetDao
+import ca.weeklydeals.app.data.local.dao.LastLocationDao
 import ca.weeklydeals.app.data.local.dao.MessageDao
 import ca.weeklydeals.app.data.local.dao.NoteDao
 import ca.weeklydeals.app.data.local.dao.ProfileDao
@@ -20,6 +23,7 @@ import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.local.entity.ConversationEntity
 import ca.weeklydeals.app.data.local.entity.DocumentEntity
 import ca.weeklydeals.app.data.local.entity.DocumentKeysetEntity
+import ca.weeklydeals.app.data.local.entity.LastLocationEntity
 import ca.weeklydeals.app.data.local.entity.MessageEntity
 import ca.weeklydeals.app.data.local.entity.NoteEntity
 import ca.weeklydeals.app.data.local.entity.ProfileEntity
@@ -46,8 +50,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ChatTurnEntity::class,
         UnlockAttemptEntity::class,
         DocumentKeysetEntity::class,
+        LastLocationEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -62,9 +67,24 @@ abstract class DealsDatabase : RoomDatabase() {
     abstract val chatTurnDao: ChatTurnDao
     abstract val unlockAttemptDao: UnlockAttemptDao
     abstract val documentKeysetDao: DocumentKeysetDao
+    abstract val lastLocationDao: LastLocationDao
 
     companion object {
         const val FILE_NAME = "deals.db"
+
+        /** Version 2 adds the single-row `last_location` table (backlog 3.3). */
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `last_location` (`id` INTEGER NOT NULL, " +
+                        "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL, " +
+                        "`accuracyMeters` REAL NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
+        /** Every migration, in order; [open] and the migration tests share this list. */
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
 
         /**
          * Opens the encrypted database with the raw 32-byte [key] and immediately performs the
@@ -79,6 +99,7 @@ abstract class DealsDatabase : RoomDatabase() {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, DealsDatabase::class.java, FILE_NAME)
                 .openHelperFactory(SupportOpenHelperFactory(key))
+                .addMigrations(*ALL_MIGRATIONS)
                 .build()
                 .also { it.openHelper.writableDatabase }
         }

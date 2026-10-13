@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.ui.components.DealsIcon
 import ca.weeklydeals.app.ui.components.DealsSymbol
+import ca.weeklydeals.app.data.deals.DemoDeals
+import ca.weeklydeals.app.data.deals.GroceryDeal as GroceryProduct
 import ca.weeklydeals.app.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -44,16 +46,7 @@ enum class CoverTab(val label: String, val symbol: DealsSymbol) {
     Saved("Saved", DealsSymbol.Heart), Settings("Settings", DealsSymbol.Settings)
 }
 
-data class GroceryProduct(
-    val id: String, val name: String, val unit: String, val category: String,
-    val priceCents: Int, val originalPriceCents: Int,
-)
-
-val demoProducts = listOf(
-    GroceryProduct("strawberries", "Strawberries", "1 lb container", "Produce", 299, 449),
-    GroceryProduct("milk", "Whole Milk", "1 gallon", "Dairy", 349, 499),
-    GroceryProduct("bread", "Whole Grain Bread", "24 oz", "Bakery", 219, 349),
-)
+val demoProducts = DemoDeals.products
 
 private fun money(cents: Int) = "$${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
 
@@ -213,6 +206,14 @@ fun CoverScreen(
                             )
                         }
                     }
+                }
+                if (uiState.status == CoverStatus.Ready && !uiState.message.isNullOrBlank()) {
+                    Text(
+                        uiState.message,
+                        color = DealsMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {

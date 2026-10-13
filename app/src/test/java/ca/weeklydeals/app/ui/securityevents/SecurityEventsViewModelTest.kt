@@ -118,7 +118,7 @@ class SecurityEventsViewModelTest {
         advanceUntilIdle()
 
         val securityEvents = viewModel.securityEvents
-            .first { it.isNotEmpty() }
+            .first { it.size == 2 }
 
         assertEquals(2, securityEvents.size)
         assertEquals("Newer incident", securityEvents[0].title)
@@ -151,7 +151,7 @@ class SecurityEventsViewModelTest {
     fun `save failure is recoverable and does not signal success`() = runTest {
         val failedRepository = io.mockk.mockk<NoteRepository>()
         io.mockk.every { failedRepository.observeAll() } returns kotlinx.coroutines.flow.flowOf(emptyList())
-        io.mockk.coEvery { failedRepository.create(any(), any(), any()) } throws IllegalStateException("unavailable")
+        io.mockk.coEvery { failedRepository.saveWithPhotos(any(), any(), any(), any(), any()) } throws IllegalStateException("unavailable")
         val failed = SecurityEventsViewModel(failedRepository)
         store.put("failed", failed)
         failed.addSecurityEvent("Test", "Keep this draft")
@@ -159,7 +159,7 @@ class SecurityEventsViewModelTest {
         assertFalse(failed.state.value.isSaving)
         assertEquals(0, failed.state.value.savedRevision)
         org.junit.Assert.assertNotNull(failed.state.value.actionError)
-        io.mockk.coEvery { failedRepository.create(any(), any(), any()) } returns
+        io.mockk.coEvery { failedRepository.saveWithPhotos(any(), any(), any(), any(), any()) } returns
             ca.weeklydeals.app.data.local.entity.NoteEntity(
                 "saved", NoteType.SECURITY_EVENT, "Test", "Keep this draft", 1, 1,
             )

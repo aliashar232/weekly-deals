@@ -4,7 +4,10 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import ca.weeklydeals.app.data.local.entity.NoteEntity
+import ca.weeklydeals.app.data.local.entity.NotePhotoEntity
+import ca.weeklydeals.app.data.local.entity.NotePhotoMetadata
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -34,4 +37,37 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("SELECT id, noteId, mimeType, createdAt FROM note_photos ORDER BY createdAt")
+    fun observePhotoMetadata(): Flow<List<NotePhotoMetadata>>
+
+    @Query("SELECT * FROM note_photos WHERE id = :id")
+    suspend fun getPhoto(id: String): NotePhotoEntity?
+
+    @Query("SELECT COUNT(*) FROM note_photos WHERE noteId = :noteId")
+    suspend fun photoCount(noteId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPhotos(photos: List<NotePhotoEntity>)
+
+    @Transaction
+    suspend fun insertNoteWithPhotos(note: NoteEntity, photos: List<NotePhotoEntity>) {
+        require(photos.size <= 4) { "A note can have at most four photos." }
+        insert(note)
+        if (photos.isNotEmpty()) insertPhotos(photos)
+    }
+
+    @Transaction
+    suspend fun updateNoteWithPhotos(
+        id: String,
+        title: String,
+        body: String,
+        updatedAt: Long,
+        photos: List<NotePhotoEntity>,
+    ) {
+        require(get(id) != null) { "Note does not exist." }
+        require(photoCount(id) + photos.size <= 4) { "A note can have at most four photos." }
+        updateContent(id, title, body, updatedAt)
+        if (photos.isNotEmpty()) insertPhotos(photos)
+    }
 }

@@ -857,13 +857,13 @@ describe("deals and resources", () => {
     await assertSucceeds(asTrusted(BOB).collection("resources").get());
   });
 
-  it("stops a signed-out caller reading deals and resources", async () => {
-    await assertFails(asSignedOut().collection("deals").get());
+  it("lets signed-out callers read public deals but not resources", async () => {
+    await assertSucceeds(asSignedOut().collection("deals").get());
     await assertFails(asSignedOut().collection("resources").get());
   });
 
   it("stops every client writing deals and resources", async () => {
-    for (const db of [asSurvivor(ALICE), asAdmin()]) {
+    for (const db of [asSurvivor(ALICE), asAdmin(), asSignedOut()]) {
       await assertFails(db.doc("deals/any").set({ title: "fake" }));
       await assertFails(db.doc("resources/any").set({ name: "fake" }));
     }

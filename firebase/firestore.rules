@@ -357,9 +357,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Cover-app deals are server-owned data; any signed-in user reads (design doc 3.3.3.d).
+    // Grocery offers are public cover content; client writes remain disabled.
     match /deals/{dealId} {
-      allow read: if signedIn();
+      allow read: if true;
       allow write: if false;
     }
 

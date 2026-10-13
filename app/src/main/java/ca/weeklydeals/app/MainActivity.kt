@@ -42,6 +42,8 @@ import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.deals.DealRepository
+import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.remote.ProfileSharing
 import ca.weeklydeals.app.data.support.SupportGateway
 import ca.weeklydeals.app.data.support.SupportStaffGateway
@@ -52,6 +54,7 @@ import ca.weeklydeals.app.ui.profile.ProfileUiState
 import ca.weeklydeals.app.ui.resources.ResourcesViewModel
 import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.data.repository.NotePhotoImporter
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.ui.auth.AuthCompletion
@@ -62,6 +65,8 @@ import ca.weeklydeals.app.ui.admin.AdminRoute
 import ca.weeklydeals.app.ui.location.ShareLocationRoute
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
+import ca.weeklydeals.app.ui.cover.CoverStatus
+import ca.weeklydeals.app.ui.cover.CoverUiState
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatScreen
@@ -130,6 +135,7 @@ class MainActivity : ComponentActivity() {
                     onLock = container::lock,
                     getMessageRepository = { container.messageRepository },
                     getContactRepository = { container.contactRepository },
+                    getDealRepository = { container.dealRepository },
                     getNoteRepository = { container.noteRepository },
                     getResourceRepository = { container.resourceRepository },
                     getProfileRepository = { container.profileRepository },
@@ -206,6 +212,7 @@ fun WeeklyDealsApp(
     onLock: () -> Unit = {},
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
+    getDealRepository: () -> DealRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
@@ -227,6 +234,7 @@ fun WeeklyDealsApp(
     /** The admin dashboard (35.x); the third argument opens the support inbox (#34). */
     adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
@@ -249,6 +257,35 @@ fun WeeklyDealsApp(
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val dealRepository = remember { getDealRepository() }
+    var dealProducts by remember { mutableStateOf(DemoDeals.products) }
+    var dealsUiState by remember {
+        mutableStateOf(
+            if (dealRepository == null) CoverUiState(message = "Sample deals")
+            else CoverUiState(status = CoverStatus.Loading),
+        )
+    }
+
+    fun refreshDeals() {
+        if (dealRepository == null) return
+        scope.launch {
+            dealsUiState = CoverUiState(status = CoverStatus.Loading)
+            try {
+                val result = dealRepository.load()
+                dealProducts = result.deals
+                dealsUiState = CoverUiState(message = result.origin.label)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                dealsUiState = CoverUiState(
+                    status = CoverStatus.Error,
+                    message = "Please try again in a moment.",
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(dealRepository) { refreshDeals() }
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
@@ -713,6 +750,9 @@ fun WeeklyDealsApp(
                     onOpenAccount = { screen = Screen.CreateAccount },
                     signedIn = signedIn,
                     onSignOut = authViewModel::signOut,
+                    uiState = dealsUiState,
+                    onRetry = ::refreshDeals,
+                    products = dealProducts,
                 )
                 Screen.Login, Screen.CreateAccount -> AuthScreen(
                     mode = if (screen == Screen.Login) AuthMode.Login else AuthMode.CreateAccount,
@@ -1016,8 +1056,14 @@ fun WeeklyDealsApp(
                     shareLocationContent = shareLocationContent,
                     notesIncidentsState = journalState,
                     onRetryNotes = { journal?.retry() },
-                    onSaveJournalEntry = { id, draft -> journal?.saveEntry(id, draft) },
+                    onSaveJournalEntry = { id, draft ->
+                        journal?.saveEntry(id, draft) { selection ->
+                            NotePhotoImporter.read(context.contentResolver, selection.id, selection.uri)
+                        }
+                    },
                     onDeleteJournalEntry = { id -> journal?.deleteEntry(id) },
+                    onViewJournalPhoto = { id -> journal?.openPhoto(id) },
+                    onDismissJournalPhoto = { journal?.closePhotoPreview() },
                     updatesState = updatesState,
                     onRetryUpdates = { updates?.retry() },
                     onViewingMessagesChanged = { viewingMessages = it },

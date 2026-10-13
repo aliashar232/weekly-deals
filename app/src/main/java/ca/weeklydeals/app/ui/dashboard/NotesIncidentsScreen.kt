@@ -1,5 +1,10 @@
 package ca.weeklydeals.app.ui.dashboard
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +57,7 @@ import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import java.text.DateFormat
 import java.util.Date
+import java.util.UUID
 
 /** Display model for private journal entries. Keep title/body in the local encrypted store. */
 data class JournalEntryUiModel(
@@ -59,7 +68,14 @@ data class JournalEntryUiModel(
     val createdAt: Long,
     val updatedAt: Long,
     val shared: Boolean = false,
+    val photos: List<JournalPhotoUiModel> = emptyList(),
 )
+
+data class JournalPhotoUiModel(val id: String, val mimeType: String, val createdAt: Long)
+
+data class JournalPhotoPreview(val id: String, val bytes: ByteArray)
+
+data class JournalPhotoSelection(val id: String, val uri: Uri)
 
 data class NotesIncidentsUiState(
     val entries: List<JournalEntryUiModel> = emptyList(),
@@ -68,12 +84,14 @@ data class NotesIncidentsUiState(
     val isSaving: Boolean = false,
     val actionError: String? = null,
     val savedRevision: Int = 0,
+    val photoPreview: JournalPhotoPreview? = null,
 )
 
 data class JournalEntryDraft(
     val type: NoteType,
     val title: String,
     val body: String,
+    val selectedPhotos: List<JournalPhotoSelection> = emptyList(),
 )
 
 private enum class EntryFilter(val label: String) {
@@ -87,6 +105,8 @@ fun NotesIncidentsScreen(
     /** Null id creates a new record; edits retain their original type and creation timestamp. */
     onSaveEntry: (id: String?, draft: JournalEntryDraft) -> Unit,
     onDeleteEntry: (id: String) -> Unit,
+    onViewPhoto: (String) -> Unit = {},
+    onDismissPhotoPreview: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var filter by remember { mutableStateOf(EntryFilter.Notes) }
@@ -166,6 +186,7 @@ fun NotesIncidentsScreen(
                         entry = entry,
                         onEdit = { editEntry = entry },
                         onDelete = { pendingDelete = entry },
+                        onViewPhoto = onViewPhoto,
                     )
                     Spacer(Modifier.height(12.dp))
                 }
@@ -208,6 +229,29 @@ fun NotesIncidentsScreen(
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
         )
     }
+
+    state.photoPreview?.let { preview ->
+        val bitmap = remember(preview.id) {
+            BitmapFactory.decodeByteArray(preview.bytes, 0, preview.bytes.size)?.asImageBitmap()
+        }
+        AlertDialog(
+            onDismissRequest = onDismissPhotoPreview,
+            title = { Text("Attached photo") },
+            text = {
+                if (bitmap == null) {
+                    Text("This photo could not be opened.")
+                } else {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "Attached photo preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = onDismissPhotoPreview) { Text("Close") } },
+        )
+    }
 }
 
 @Composable
@@ -219,7 +263,7 @@ private fun PrivateNotesNotice() {
         border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
     ) {
         Text(
-            "Entries are saved on this device in your encrypted private store. They are not synced or shared.",
+            "Notes and attached photos stay on this device in your encrypted private store. They are not synced or shared.",
             modifier = Modifier.padding(12.dp),
             color = Color(0xFF755B1B),
             fontSize = 12.sp,
@@ -291,6 +335,7 @@ private fun JournalEntryCard(
     entry: JournalEntryUiModel,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onViewPhoto: (String) -> Unit,
 ) {
     val incident = entry.type == NoteType.SECURITY_EVENT
     Surface(
@@ -339,6 +384,20 @@ private fun JournalEntryCard(
             )
             Spacer(Modifier.height(10.dp))
             Text(entry.body, color = DealsText, fontSize = 14.sp, maxLines = 5)
+            if (entry.photos.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (entry.photos.size == 1) "1 photo attached" else "${entry.photos.size} photos attached",
+                    color = DealsMuted,
+                    fontSize = 12.sp,
+                )
+                entry.photos.forEachIndexed { index, photo ->
+                    TextButton(
+                        onClick = { onViewPhoto(photo.id) },
+                        modifier = Modifier.testTag("viewJournalPhoto_${photo.id}"),
+                    ) { Text("View photo ${index + 1}", color = DealsGreen) }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }
@@ -362,8 +421,20 @@ private fun JournalEntryFormDialog(
     var type by remember(editing?.id) { mutableStateOf(editing?.type ?: initialType) }
     var title by remember(editing?.id) { mutableStateOf(editing?.title.orEmpty()) }
     var body by remember(editing?.id) { mutableStateOf(editing?.body.orEmpty()) }
+    var selectedPhotos by remember(editing?.id) { mutableStateOf(emptyList<JournalPhotoSelection>()) }
     var showError by remember { mutableStateOf(false) }
     val isIncident = type == NoteType.SECURITY_EVENT
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4),
+    ) { uris ->
+        val existingCount = editing?.photos?.size ?: 0
+        val remaining = (4 - existingCount - selectedPhotos.size).coerceAtLeast(0)
+        val additions = uris
+            .filterNot { uri -> selectedPhotos.any { it.uri == uri } }
+            .take(remaining)
+            .map { uri -> JournalPhotoSelection(UUID.randomUUID().toString(), uri) }
+        selectedPhotos = selectedPhotos + additions
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -385,7 +456,7 @@ private fun JournalEntryFormDialog(
                         FilterChip(
                             selected = type == NoteType.SECURITY_EVENT,
                             enabled = !busy,
-                            onClick = { type = NoteType.SECURITY_EVENT },
+                            onClick = { type = NoteType.SECURITY_EVENT; selectedPhotos = emptyList() },
                             label = { Text("Security Event") },
                         )
                     }
@@ -409,6 +480,40 @@ private fun JournalEntryFormDialog(
                     minLines = 5,
                     modifier = Modifier.fillMaxWidth().testTag("journalBody"),
                 )
+                if (type == NoteType.NOTE) {
+                    val existingCount = editing?.photos?.size ?: 0
+                    if (existingCount > 0) {
+                        Text(
+                            if (existingCount == 1) "1 photo is already attached." else "$existingCount photos are already attached.",
+                            color = DealsMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    OutlinedButton(
+                        enabled = !busy && existingCount + selectedPhotos.size < 4,
+                        onClick = {
+                            photoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("attachNotePhoto"),
+                    ) { Text("Attach photos") }
+                    if (selectedPhotos.isNotEmpty()) {
+                        Text(
+                            if (selectedPhotos.size == 1) "1 new photo selected" else "${selectedPhotos.size} new photos selected",
+                            color = DealsMuted,
+                            fontSize = 12.sp,
+                        )
+                        selectedPhotos.forEachIndexed { index, photo ->
+                            TextButton(
+                                enabled = !busy,
+                                onClick = { selectedPhotos = selectedPhotos.filterNot { it.id == photo.id } },
+                                modifier = Modifier.testTag("removeSelectedPhoto_${photo.id}"),
+                            ) { Text("Remove selected photo ${index + 1}", color = DealsGreen) }
+                        }
+                    }
+                    Text("Photos are compressed and encrypted on this device.", color = DealsMuted, fontSize = 11.sp)
+                }
                 if (showError && body.isBlank()) {
                     Text("Add some details before saving.", color = Color(0xFFB3261E), fontSize = 12.sp)
                 }
@@ -426,7 +531,14 @@ private fun JournalEntryFormDialog(
                 onClick = {
                     showError = true
                     if (body.isNotBlank()) {
-                        onSave(JournalEntryDraft(type = type, title = title.trim(), body = body.trim()))
+                        onSave(
+                            JournalEntryDraft(
+                                type = type,
+                                title = title.trim(),
+                                body = body.trim(),
+                                selectedPhotos = selectedPhotos,
+                            ),
+                        )
                     }
                 },
                 modifier = Modifier.testTag("saveJournalEntry"),

@@ -4,9 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.local.entity.NoteEntity
 import ca.weeklydeals.app.data.local.entity.NoteType
+import ca.weeklydeals.app.data.local.entity.NotePhotoMetadata
 import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.data.repository.NotePhotoInput
 import ca.weeklydeals.app.ui.dashboard.JournalEntryDraft
 import ca.weeklydeals.app.ui.dashboard.JournalEntryUiModel
+import ca.weeklydeals.app.ui.dashboard.JournalPhotoPreview
+import ca.weeklydeals.app.ui.dashboard.JournalPhotoSelection
+import ca.weeklydeals.app.ui.dashboard.JournalPhotoUiModel
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -14,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -40,14 +46,24 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
         observation = viewModelScope.launch {
             mutableState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
-                noteRepository.observeAll().collect { entries ->
+                combine(noteRepository.observeAll(), noteRepository.observePhotoMetadata()) { entries, photos ->
+                    entries to photos.groupBy(NotePhotoMetadata::noteId)
+                }.collect { (entries, photosByNote) ->
                     notes.value = entries
                     mutableState.update {
                         it.copy(
                             entries = entries.map { entry ->
                                 JournalEntryUiModel(
-                                    entry.id, entry.type, entry.title, entry.body,
-                                    entry.createdAt, entry.updatedAt, entry.shared,
+                                    id = entry.id,
+                                    type = entry.type,
+                                    title = entry.title,
+                                    body = entry.body,
+                                    createdAt = entry.createdAt,
+                                    updatedAt = entry.updatedAt,
+                                    shared = entry.shared,
+                                    photos = photosByNote[entry.id].orEmpty().map { photo ->
+                                        JournalPhotoUiModel(photo.id, photo.mimeType, photo.createdAt)
+                                    },
                                 )
                             },
                             isLoading = false, errorMessage = null,
@@ -64,7 +80,13 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
         }
     }
 
-    fun saveEntry(id: String?, draft: JournalEntryDraft) {
+    fun saveEntry(
+        id: String?,
+        draft: JournalEntryDraft,
+        photoLoader: suspend (JournalPhotoSelection) -> NotePhotoInput = {
+            error("Photo loading is unavailable.")
+        },
+    ) {
         if (state.value.isSaving) return
         if (draft.body.isBlank()) {
             mutableState.update { it.copy(actionError = "Add some details before saving.") }
@@ -72,12 +94,16 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
         }
         mutableState.update { it.copy(isSaving = true, actionError = null) }
         viewModelScope.launch {
+            val photos = mutableListOf<NotePhotoInput>()
             try {
-                if (id == null) {
-                    noteRepository.create(draft.type, draft.title.trim(), draft.body.trim())
-                } else {
-                    checkNotNull(noteRepository.edit(id, draft.title.trim(), draft.body.trim()))
-                }
+                draft.selectedPhotos.forEach { selection -> photos += photoLoader(selection) }
+                noteRepository.saveWithPhotos(
+                    id = id,
+                    type = draft.type,
+                    title = draft.title.trim(),
+                    body = draft.body.trim(),
+                    photos = photos,
+                )
                 mutableState.update {
                     it.copy(isSaving = false, savedRevision = it.savedRevision + 1)
                 }
@@ -87,8 +113,31 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
                 mutableState.update {
                     it.copy(isSaving = false, actionError = "Could not save this entry. Your draft is still here; try again.")
                 }
+            } finally {
+                photos.forEach { it.bytes.fill(0) }
             }
         }
+    }
+
+    fun openPhoto(id: String) {
+        viewModelScope.launch {
+            try {
+                val photo = noteRepository.getPhoto(id) ?: error("Photo is unavailable.")
+                closePhotoPreview()
+                mutableState.update {
+                    it.copy(photoPreview = JournalPhotoPreview(photo.id, photo.bytes))
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                mutableState.update { it.copy(actionError = "Could not open this photo.") }
+            }
+        }
+    }
+
+    fun closePhotoPreview() {
+        mutableState.value.photoPreview?.bytes?.fill(0)
+        mutableState.update { it.copy(photoPreview = null) }
     }
 
     fun addSecurityEvent(title: String, body: String) =
@@ -111,5 +160,10 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        closePhotoPreview()
+        super.onCleared()
     }
 }

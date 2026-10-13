@@ -26,6 +26,7 @@ import ca.weeklydeals.app.data.local.entity.DocumentKeysetEntity
 import ca.weeklydeals.app.data.local.entity.LastLocationEntity
 import ca.weeklydeals.app.data.local.entity.MessageEntity
 import ca.weeklydeals.app.data.local.entity.NoteEntity
+import ca.weeklydeals.app.data.local.entity.NotePhotoEntity
 import ca.weeklydeals.app.data.local.entity.ProfileEntity
 import ca.weeklydeals.app.data.local.entity.ResourceEntity
 import ca.weeklydeals.app.data.local.entity.UnlockAttemptEntity
@@ -43,6 +44,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ProfileEntity::class,
         ContactEntity::class,
         NoteEntity::class,
+        NotePhotoEntity::class,
         DocumentEntity::class,
         ConversationEntity::class,
         MessageEntity::class,
@@ -53,7 +55,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.DeletedConversationEntity::class,
         LastLocationEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -90,8 +92,21 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 4 stores note photos inside the SQLCipher-protected private database. */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `note_photos` (`id` TEXT NOT NULL, " +
+                        "`noteId` TEXT NOT NULL, `mimeType` TEXT NOT NULL, `bytes` BLOB NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_photos_noteId` ON `note_photos` (`noteId`)")
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         const val FILE_NAME = "deals.db"
 

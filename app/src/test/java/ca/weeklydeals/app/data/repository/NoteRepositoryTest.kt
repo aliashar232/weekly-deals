@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -109,5 +110,53 @@ class NoteRepositoryTest {
         assertEquals(NoteType.SECURITY_EVENT, stored!!.type)
         assertEquals("Test incident", stored.title)
         assertEquals("Security event test", stored.body)
+    }
+
+    @Test
+    fun `saveWithPhotos stores image bytes and metadata with a private note`() = runTest {
+        val expectedBytes = byteArrayOf(1, 2, 3, 4, 5)
+        val input = NotePhotoInput("photo-1", NoteRepository.JPEG_MIME_TYPE, expectedBytes.copyOf())
+
+        val note = repository.saveWithPhotos(null, NoteType.NOTE, "Photo note", "Private details", listOf(input))
+
+        assertEquals("Photo note", note.title)
+        assertTrue(input.bytes.all { it == 0.toByte() })
+        val metadata = repository.observePhotoMetadata().first()
+        assertEquals(1, metadata.size)
+        assertEquals(note.id, metadata.single().noteId)
+        assertArrayEquals(expectedBytes, repository.getPhoto("photo-1")!!.bytes)
+    }
+
+    @Test
+    fun `editing keeps the original date and appends a photo`() = runTest {
+        val created = repository.create(title = "Old", body = "Old body")
+        now = 5_000L
+        val edited = repository.saveWithPhotos(
+            created.id,
+            NoteType.NOTE,
+            "Updated",
+            "Updated body",
+            listOf(NotePhotoInput("photo-2", NoteRepository.JPEG_MIME_TYPE, byteArrayOf(9, 8, 7))),
+        )
+
+        assertEquals(created.createdAt, edited.createdAt)
+        assertEquals(5_000L, edited.updatedAt)
+        assertEquals(created.id, repository.observePhotoMetadata().first().single().noteId)
+    }
+
+    @Test
+    fun `deleting a note cascades to its attached photos`() = runTest {
+        val note = repository.saveWithPhotos(
+            null,
+            NoteType.NOTE,
+            "Photo note",
+            "Details",
+            listOf(NotePhotoInput("photo-3", NoteRepository.JPEG_MIME_TYPE, byteArrayOf(1, 2, 3))),
+        )
+
+        repository.delete(note.id)
+
+        assertTrue(repository.observePhotoMetadata().first().isEmpty())
+        assertNull(repository.getPhoto("photo-3"))
     }
 }

@@ -11,6 +11,8 @@ import ca.weeklydeals.app.data.auth.FirebaseAuthRepository
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.data.deals.DealRepository
+import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.location.DistressAlertSender
@@ -27,6 +29,7 @@ import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
 import ca.weeklydeals.app.data.remote.FirebaseLiveLocationDataSource
 import ca.weeklydeals.app.data.remote.FirebaseResourceDataSource
+import ca.weeklydeals.app.data.remote.FirebaseDealDataSource
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.remote.FirebasePushTokenRepository
@@ -64,6 +67,16 @@ import kotlinx.coroutines.launch
 class AppContainer(private val context: Context) {
 
     private val firebaseClients by lazy { FirebaseSetup.connect(context) }
+
+    /** Public cover catalogue; its lightweight local cache contains no user-specific data. */
+    val dealRepository: DealRepository by lazy {
+        DealRepository(
+            source = firebaseClients?.let { FirebaseDealDataSource(it.firestore) },
+            cache = SharedPreferencesDealCache(
+                context.getSharedPreferences(DEAL_CACHE_PREFS, Context.MODE_PRIVATE),
+            ),
+        )
+    }
 
     private val authRepository: AuthRepository by lazy {
         firebaseClients
@@ -348,5 +361,6 @@ class AppContainer(private val context: Context) {
     private companion object {
         /** Encrypted documents live under `filesDir/docs/`. */
         const val DOCS_DIR = "docs"
+        const val DEAL_CACHE_PREFS = "public_deal_cache"
     }
 }

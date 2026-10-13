@@ -158,6 +158,8 @@ fun DashboardScreen(
     onRetryNotes: () -> Unit = {},
     onSaveJournalEntry: (id: String?, draft: JournalEntryDraft) -> Unit = { _, _ -> },
     onDeleteJournalEntry: (id: String) -> Unit = {},
+    onViewJournalPhoto: (String) -> Unit = {},
+    onDismissJournalPhoto: () -> Unit = {},
     updatesState: UpdatesUiState = UpdatesUiState(),
     onOpenUpdate: (UpdateUiModel) -> Unit = {},
     onRetryUpdates: () -> Unit = {},
@@ -321,6 +323,8 @@ fun DashboardScreen(
                     onRetry = onRetryNotes,
                     onSaveEntry = onSaveJournalEntry,
                     onDeleteEntry = onDeleteJournalEntry,
+                    onViewPhoto = onViewJournalPhoto,
+                    onDismissPhotoPreview = onDismissJournalPhoto,
                     modifier = Modifier.weight(1f),
                 )
             }

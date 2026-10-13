@@ -12,7 +12,7 @@ The project includes the Gradle wrapper. On Windows, `./gradlew.bat assembleDebu
 
 ## Review the mockups
 
-The app launches as **Weekly Deals**. A `#` followed by six digits typed into the grocery search field is tried as the Privacy PIN; anything else is an ordinary grocery search. The PIN is created by Create Account and wrapped by `data/crypto/KeyManager.kt`, so **there is no sample PIN any more** — until an account exists, every `#xxxxxx` behaves like a bad promo code. Create Account and Login use real accounts on the local Firebase emulators (see Backend below). Quick Exit returns to the grocery cover and closes the encrypted database.
+The app launches as **Weekly Deals**. A `#` followed by six digits typed into the grocery search field is tried as the Privacy PIN; anything else is an ordinary grocery search. The PIN is created by Create Account and wrapped by `data/crypto/KeyManager.kt`, so **there is no sample PIN any more** — until an account exists, every `#xxxxxx` behaves like a bad promo code. Create Account and Login use the configured Firebase project (live by default, or local emulators when enabled). Quick Exit returns to the grocery cover and closes the encrypted database.
 
 Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen.kt`, or `DashboardScreen.kt` and select **Split** or **Design**. The Privacy PIN is never written in plaintext: it unwraps a random 32-byte SQLCipher key held in `noBackupFilesDir/gate.bin`. Grocery product thumbnails are original vector illustrations rather than retailer photographs.
 
@@ -26,7 +26,7 @@ These accounts skip the grocery cover and the PIN (design doc 3.2.4):
 
 ## Local data
 
-The survivor's private store is `data/local/`: ten Room entities with their DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. `app/schemas/` holds the exported schema so every schema change is reviewable. Six repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own `DocumentKeysetEntity` table inside the same encrypted database, with the encrypted files written to `filesDir/docs/`.
+The survivor's private store is `data/local/`: Room entities and DAOs in one SQLCipher-encrypted `deals.db`, opened only between `AppContainer.unlock` and `AppContainer.lock`. Notes and attached photo bytes stay inside this encrypted database. `app/schemas/` holds the exported schema so every schema change is reviewable. Repositories in `data/repository/` sit between the DAOs and the UI, plus a Tink keyset for documents, stored in its own `DocumentKeysetEntity` table inside the same encrypted database, with encrypted document files written to `filesDir/docs/`.
 
 `data/outbox/` is a second, separate SQLCipher database holding unsent SOS alerts and messages, drained by `OutboxWorker` on a `CONNECTED` constraint. Its sender is `NoopRetrySender`, which always retries. Delivering SOS alerts needs a server sender and is not available in the free-plan app.
 
@@ -38,11 +38,11 @@ Robolectric resolves its `android-all` runtime jars as URLs and cannot read a ca
 
 ## Frontend handoff
 
-The four screens receive UI state and action callbacks. `MainActivity.kt` currently supplies in-memory sample data and navigation. Create Account and Login are connected to Firebase Authentication through `AuthViewModel`.
+The screens receive UI state and action callbacks. The cover loads deals from Firestore, keeps a small local cache, and falls back to bundled sample deals when the network and cache are unavailable. Create Account and Login are connected to Firebase Authentication through `AuthViewModel`.
 
 ## Backend
 
-The app's free-plan backend uses Firebase Authentication and Cloud Firestore directly. Security Rules and emulator tests are in `firebase/` and `functions/`. See [functions/README.md](functions/README.md) for the separate, optional Cloud Functions code.
+The app's free-plan backend uses Firebase Authentication and Cloud Firestore directly. Public deal documents are readable without signing in; clients cannot write them. Security Rules and emulator tests are in `firebase/` and `functions/`. See [functions/README.md](functions/README.md) for the separate, optional Cloud Functions code.
 
 The app's auth data layer is in `data/auth/` (`AuthManager`, `AuthRepository`), wired in `core/AppContainer.kt`. Account roles are stored in `users/{uid}` in Firestore; account creation, trusted-contact invites, pairings, encrypted messages, and selected profile sharing do not call Cloud Functions. Shared Firebase client settings live in the tracked root `firebase.properties`, so teammates can run the app against the same project after pulling the branch. Machine-specific `local.properties` values and environment variables override the shared settings. The Firebase API key in this file is an Android client identifier; never put service-account credentials or other admin secrets in it.
 

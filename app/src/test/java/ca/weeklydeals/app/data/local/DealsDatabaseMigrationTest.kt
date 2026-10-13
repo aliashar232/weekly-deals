@@ -58,6 +58,12 @@ class DealsDatabaseMigrationTest {
     }
 
     @Test
+    fun `migrating a version 3 database to the current version adds encrypted note photos`() = runTest {
+        createDatabase(version = 3)
+        assertMigratedToCurrent()
+    }
+
+    @Test
     fun `migration 2 to 3 SQL matches the exported version 3 schema`() {
         val expected = schema(3).entity("last_location").getString("createSql")
             .replace("\${TABLE_NAME}", "last_location")
@@ -67,9 +73,20 @@ class DealsDatabaseMigrationTest {
     }
 
     @Test
+    fun `migration 3 to 4 SQL matches the exported version 4 schema`() {
+        val expectedTable = schema(4).entity("note_photos").getString("createSql")
+            .replace("\${TABLE_NAME}", "note_photos")
+        val expectedIndex = schema(4).entity("note_photos").getJSONArray("indices")
+            .getJSONObject(0).getString("createSql").replace("\${TABLE_NAME}", "note_photos")
+        val recorder = RecordingDatabase()
+        DealsDatabase.MIGRATION_3_4.migrate(recorder.proxy)
+        assertEquals(listOf(expectedTable, expectedIndex), recorder.statements)
+    }
+
+    @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4), steps)
     }
 
     private suspend fun assertMigratedToCurrent() {
@@ -79,7 +96,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(3, db.openHelper.writableDatabase.version)
+            assertEquals(4, db.openHelper.writableDatabase.version)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 
             assertNull(db.lastLocationDao.get())

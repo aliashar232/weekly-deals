@@ -52,13 +52,13 @@ The **Your space → Trusted contacts** tile opens `TrustedContactsScreen`. It h
 
 ## Notes and incidents handoff
 
-The **Your space → Notes & incidents** tile opens `NotesIncidentsScreen`. It supports separate Note and Incident entries, All/Notes/Incidents filters, add/edit/delete, and loading/error/empty/populated previews. The running prototype holds entries in memory until Quick Exit; nothing is synced or shared.
+The **Your space → Notes & incidents** tile opens `NotesIncidentsScreen`. It supports separate Note and Incident entries, All/Notes/Incidents filters, add/edit/delete, and loading/error/empty/populated previews. Notes can include up to four compressed photos. Note text and photo bytes are stored in the SQLCipher-encrypted local database; nothing is synced or shared.
 
 - `NotesIncidentsUiState` supplies the entries, loading state, and a safe error message. Map `NoteRepository.observeAll()` into the screen after the private database is unlocked.
 - `JournalEntryUiModel` mirrors `NoteEntity` display fields. `NoteType.NOTE` and `NoteType.SECURITY_EVENT` map to the two entry types.
 - `onSaveJournalEntry(id, draft)` uses a null id for `NoteRepository.create(type, title, body)` and the existing id for `NoteRepository.edit(id, title, body)`. Preserve `createdAt` on edits; the UI treats an entry's type as fixed after creation.
 - `onDeleteJournalEntry(id)` maps to the local `NoteRepository.delete(id)` operation. The `shared` flag is display-only here; do not add a sharing action until the sharing consent and backend behavior are defined.
-- Journal titles and bodies are private data. Keep them in the encrypted local database and out of backend requests, analytics, and logs. Quick Exit/background exit should clear in-memory screen state and lock the private database.
+- Journal titles, bodies, and photos are private data. Keep them in the encrypted local database and out of backend requests, analytics, and logs. Quick Exit/background exit should clear in-memory screen state and lock the private database.
 - `onRetry` retries loading. Keep the current loading, error, and empty state behavior when the repository is wired in.
 
 Keep Quick Exit and background-exit behavior when connecting real requests. Cancel or disregard late private callbacks after exit, and never repeat a submitted `#PIN` in search-result copy or logs. Grocery empty views intentionally contain only ordinary shopping language.

@@ -1,5 +1,6 @@
 package ca.weeklydeals.app
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,6 +12,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.entity.NoteType
 import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.data.repository.NotePhotoInput
+import java.io.ByteArrayOutputStream
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -67,6 +70,8 @@ class SecurityEventsScreenTest {
                     onRetryNotes = viewModel::retry,
                     onSaveJournalEntry = viewModel::saveEntry,
                     onDeleteJournalEntry = viewModel::deleteEntry,
+                    onViewJournalPhoto = viewModel::openPhoto,
+                    onDismissJournalPhoto = viewModel::closePhotoPreview,
                 )
             }
         }
@@ -116,5 +121,32 @@ class SecurityEventsScreenTest {
         val older = ui.onNodeWithText("Older incident").fetchSemanticsNode().boundsInRoot.top
         assertTrue("Latest incident should appear first", newer < older)
         ui.onNodeWithText("Quick Exit").assertIsDisplayed().assertHasClickAction()
+    }
+
+    @Test fun attachedPhotoCanBeOpenedFromTheEncryptedPrivateStore() {
+        val bytes = ByteArrayOutputStream().use { output ->
+            Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+                compress(Bitmap.CompressFormat.JPEG, 90, output)
+                recycle()
+            }
+            output.toByteArray()
+        }
+        val note = runBlocking {
+            repository.saveWithPhotos(
+                id = null,
+                type = NoteType.NOTE,
+                title = "Note with photo",
+                body = "Private photo details",
+                photos = listOf(NotePhotoInput("photo-demo", NoteRepository.JPEG_MIME_TYPE, bytes)),
+            )
+        }
+
+        showDashboard()
+        ui.onNodeWithText("Note with photo").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("1 photo attached").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("viewJournalPhoto_photo-demo").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Attached photo preview").assertExists()
+        val metadata = runBlocking { repository.observePhotoMetadata().first() }
+        assertEquals(note.id, metadata.single().noteId)
     }
 }

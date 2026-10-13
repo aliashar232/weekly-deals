@@ -47,6 +47,12 @@ android {
         // The project number; push notifications (FCM) stay off without it.
         buildConfigField("String", "FIREBASE_SENDER_ID", quoted(firebaseSetting("senderId", "FIREBASE_SENDER_ID")))
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", quoted(firebaseSetting("emulatorHost", "FIREBASE_EMULATOR_HOST", "127.0.0.1")))
+
+        // The Google Maps key for the admin dashboard map (35.3) comes from the ignored
+        // local.properties (`maps.apiKey=...`) or MAPS_API_KEY, never from the repository.
+        // Without it the map renders blank and the dashboard falls back to plain coordinates.
+        manifestPlaceholders["MAPS_API_KEY"] =
+            localProperties.getProperty("maps.apiKey") ?: providers.environmentVariable("MAPS_API_KEY").orNull ?: ""
     }
 
     buildTypes {
@@ -137,6 +143,8 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.tink.android)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.play.services.location)
+    implementation(libs.maps.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)

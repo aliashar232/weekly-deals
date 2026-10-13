@@ -55,7 +55,7 @@ class DocumentsArchivePersistenceTest {
         helper.writableDatabase
         helper.close()
         fun open() = Room.databaseBuilder(context, DealsDatabase::class.java, filename)
-            .openHelperFactory(SupportOpenHelperFactory(key)).addMigrations(DealsDatabase.MIGRATION_1_2).build()
+            .openHelperFactory(SupportOpenHelperFactory(key)).addMigrations(*DealsDatabase.ALL_MIGRATIONS).build()
         var db = open()
         try {
             assertEquals("Preserved private note", db.noteDao.get("migration-note")!!.body)

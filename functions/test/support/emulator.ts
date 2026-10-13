@@ -108,3 +108,45 @@ export async function clearEmulators(): Promise<void> {
 export async function expectCallableError(call: Promise<unknown>, code: string): Promise<void> {
   await expect(call).rejects.toMatchObject({ code: `functions/${code}` });
 }
+
+/** Sets config/adminSecurity.mfaRequired, or deletes the doc when given null (MFA required). */
+export async function setAdminMfaRequired(value: boolean | null): Promise<void> {
+  const ref = adminDb().collection("config").doc("adminSecurity");
+  if (value === null) {
+    await ref.delete();
+  } else {
+    await ref.set({ mfaRequired: value });
+  }
+}
+
+function base64UrlJson(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+/**
+ * Calls a callable as the signed-in user with `firebase.sign_in_second_factor` added
+ * to the ID token. Auth emulator tokens are unsigned (alg "none") and the Admin SDK
+ * skips signature checks against the emulator, so the claim can be added here; this
+ * only works against the emulators.
+ */
+export async function callWithSecondFactor(c: Client, name: string, data: unknown): Promise<unknown> {
+  const user = c.auth.currentUser;
+  if (!user) throw new Error("Sign in first.");
+  const [header, payload] = (await user.getIdToken()).split(".");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  claims.firebase = { ...claims.firebase, sign_in_second_factor: "totp" };
+  const token = `${header}.${base64UrlJson(claims)}.`;
+  const response = await fetch(`http://127.0.0.1:${FUNCTIONS_PORT}/${PROJECT_ID}/${REGION}/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ data }),
+  });
+  const body = (await response.json()) as { result?: unknown; error?: { status: string; message: string } };
+  if (body.error) {
+    // Same shape as the client SDK's error code, e.g. "functions/permission-denied".
+    throw Object.assign(new Error(body.error.message), {
+      code: `functions/${body.error.status.toLowerCase().replace(/_/g, "-")}`,
+    });
+  }
+  return body.result;
+}

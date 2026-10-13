@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall, CallableRequest } from "firebase-functions/https";
+import { requireAdminSecondFactor } from "./auth";
 import { consumePairingAttempt, requirePublicKey } from "./messaging";
 
 async function accountRole(request: CallableRequest): Promise<unknown> {
@@ -13,6 +14,8 @@ async function accountRole(request: CallableRequest): Promise<unknown> {
 async function role(request: CallableRequest, required: "survivor" | "admin"): Promise<string> {
   if (await accountRole(request) !== required) throw new HttpsError("permission-denied", "This account cannot perform this operation.");
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in required.");
+  // Admins also need a second factor on this sign-in (backlog 35.1/35.5), like every admin callable.
+  if (required === "admin") await requireAdminSecondFactor(request);
   return request.auth.uid;
 }
 function id(value: unknown): string {

@@ -1,0 +1,378 @@
+package ca.weeklydeals.app.ui.location
+
+import ca.weeklydeals.app.data.location.DistressAlertSender
+import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationReading
+import ca.weeklydeals.app.data.location.LocationRepository
+import ca.weeklydeals.app.data.location.LocationResult
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ShareLocationViewModelTest {
+
+    private val dispatcher: TestDispatcher = StandardTestDispatcher()
+    private val reading = LocationReading(53.5461, -113.4938, 12.0, 1_000L)
+    private val repository = FakeLocationRepository()
+    private val publisher = FakePublisher()
+    private val sender = FakeSender()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(
+        repo: LocationRepository? = repository,
+        live: LiveLocationPublisher? = publisher,
+        alerts: DistressAlertSender? = sender,
+    ): ShareLocationViewModel {
+        var n = 0
+        return ShareLocationViewModel(repo, live, alerts) { "alert-${++n}" }
+    }
+
+    @Test
+    fun `first tap without permission shows the cover-wording rationale, not a refresh`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertTrue(vm.state.value.showRationale)
+        assertEquals(0, repository.refreshCalls)
+
+        vm.onRationaleAccepted()
+        assertFalse(vm.state.value.showRationale)
+        assertTrue(vm.state.value.requestPermission)
+        vm.onPermissionRequestLaunched()
+        assertFalse(vm.state.value.requestPermission)
+    }
+
+    @Test
+    fun `rationale text uses only cover wording`() {
+        val text = (LOCATION_RATIONALE_TITLE + " " + LOCATION_RATIONALE_TEXT).lowercase()
+        assertTrue(text.contains("deals"))
+        for (word in listOf("safe", "abuse", "track", "share", "contact", "emergency", "trusted")) {
+            assertFalse("rationale mentions '$word'", text.contains(word))
+        }
+    }
+
+    @Test
+    fun `granting precise permission refreshes and publishes`() = runTest(dispatcher) {
+        repository.result = LocationResult.Success(reading)
+        val vm = viewModel()
+
+        vm.onPermissionResult(granted = true, precise = true, rationaleBefore = false, rationaleAfter = false)
+        runCurrent()
+
+        val state = vm.state.value
+        assertEquals(LocationPermissionStatus.PRECISE, state.permission)
+        assertEquals(1, repository.refreshCalls)
+        assertEquals(listOf(reading), publisher.published)
+        assertEquals(reading, state.lastKnown)
+        assertEquals(ShareLocationViewModel.MSG_SHARED, state.message)
+        assertFalse(state.busy)
+    }
+
+    @Test
+    fun `approximate-only grant is recorded as approximate`() = runTest(dispatcher) {
+        repository.result = LocationResult.Success(reading)
+        val vm = viewModel()
+
+        vm.onPermissionResult(granted = true, precise = false, rationaleBefore = false, rationaleAfter = false)
+        runCurrent()
+
+        assertEquals(LocationPermissionStatus.APPROXIMATE, vm.state.value.permission)
+        assertEquals(1, repository.refreshCalls)
+    }
+
+    @Test
+    fun `publish failure says the location is saved but not shared`() = runTest(dispatcher) {
+        repository.result = LocationResult.Success(reading)
+        publisher.result = false
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertEquals(ShareLocationViewModel.MSG_SAVED_NOT_SHARED, vm.state.value.message)
+    }
+
+    @Test
+    fun `publish exception is treated as a failure`() = runTest(dispatcher) {
+        repository.result = LocationResult.Success(reading)
+        publisher.error = IllegalStateException("offline")
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertEquals(ShareLocationViewModel.MSG_SAVED_NOT_SHARED, vm.state.value.message)
+    }
+
+    @Test
+    fun `without a publisher a refresh is only saved locally`() = runTest(dispatcher) {
+        repository.result = LocationResult.Success(reading)
+        val vm = viewModel(live = null)
+        vm.onPermissionChecked(granted = true, precise = true)
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertFalse(vm.state.value.canShare)
+        assertEquals(ShareLocationViewModel.MSG_SAVED, vm.state.value.message)
+    }
+
+    @Test
+    fun `first denial can be asked again`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = false, rationaleAfter = true)
+
+        assertEquals(LocationPermissionStatus.DENIED, vm.state.value.permission)
+        assertEquals(ShareLocationViewModel.MSG_DENIED, vm.state.value.message)
+        vm.onUpdateClicked()
+        assertTrue(vm.state.value.showRationale)
+    }
+
+    @Test
+    fun `dismissing the very first dialog is not a permanent denial`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = false, rationaleAfter = false)
+
+        assertEquals(LocationPermissionStatus.DENIED, vm.state.value.permission)
+    }
+
+    @Test
+    fun `second denial without rationale is permanent and offers settings`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = true, rationaleAfter = false)
+
+        assertEquals(LocationPermissionStatus.PERMANENTLY_DENIED, vm.state.value.permission)
+        assertEquals(ShareLocationViewModel.MSG_OPEN_SETTINGS, vm.state.value.message)
+        vm.onUpdateClicked()
+        assertFalse(vm.state.value.showRationale)
+        assertEquals(0, repository.refreshCalls)
+    }
+
+    @Test
+    fun `system refusing again after a denial is permanent`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = false, rationaleAfter = false)
+
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = false, rationaleAfter = false)
+
+        assertEquals(LocationPermissionStatus.PERMANENTLY_DENIED, vm.state.value.permission)
+    }
+
+    @Test
+    fun `granting in settings is picked up on resume`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = true, rationaleAfter = false)
+
+        vm.onPermissionChecked(granted = true, precise = false)
+
+        assertEquals(LocationPermissionStatus.APPROXIMATE, vm.state.value.permission)
+    }
+
+    @Test
+    fun `unavailable location shows a message and does not publish`() = runTest(dispatcher) {
+        repository.result = LocationResult.Unavailable
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertEquals(ShareLocationViewModel.MSG_UNAVAILABLE, vm.state.value.message)
+        assertTrue(publisher.published.isEmpty())
+    }
+
+    @Test
+    fun `permission missing from the repository resets the permission state`() = runTest(dispatcher) {
+        repository.result = LocationResult.PermissionMissing
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertEquals(LocationPermissionStatus.NOT_REQUESTED, vm.state.value.permission)
+        assertEquals(ShareLocationViewModel.MSG_PERMISSION_NEEDED, vm.state.value.message)
+    }
+
+    @Test
+    fun `null repository degrades to a message`() = runTest(dispatcher) {
+        val vm = viewModel(repo = null, live = null, alerts = null)
+        vm.onPermissionChecked(granted = true, precise = true)
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertEquals(ShareLocationViewModel.MSG_NOT_AVAILABLE, vm.state.value.message)
+        assertFalse(vm.state.value.canShare)
+        assertFalse(vm.state.value.canSendAlert)
+        vm.onSendAlertClicked()
+        assertFalse(vm.state.value.showAlertConfirm)
+    }
+
+    @Test
+    fun `observes the cached location`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        assertNull(vm.state.value.lastKnown)
+
+        repository.cached.value = reading
+        runCurrent()
+
+        assertEquals(reading, vm.state.value.lastKnown)
+    }
+
+    @Test
+    fun `stop sharing reports success and failure`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.stopSharing()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_STOPPED, vm.state.value.message)
+        assertEquals(1, publisher.stopCalls)
+
+        publisher.stopResult = false
+        vm.stopSharing()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_STOP_FAILED, vm.state.value.message)
+    }
+
+    @Test
+    fun `emergency alert needs confirmation and sends the last known location`() = runTest(dispatcher) {
+        repository.cached.value = reading
+        val vm = viewModel()
+
+        vm.onSendAlertClicked()
+        assertTrue(vm.state.value.showAlertConfirm)
+        assertTrue(sender.sent.isEmpty())
+
+        vm.onAlertConfirmed()
+        runCurrent()
+
+        assertFalse(vm.state.value.showAlertConfirm)
+        assertEquals(listOf("alert-1" to reading), sender.sent)
+        assertEquals(ShareLocationViewModel.MSG_ALERT_SENT, vm.state.value.message)
+    }
+
+    @Test
+    fun `cancelling the confirm dialog sends nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onSendAlertClicked()
+        vm.onAlertDismissed()
+        runCurrent()
+
+        assertFalse(vm.state.value.showAlertConfirm)
+        assertTrue(sender.sent.isEmpty())
+    }
+
+    @Test
+    fun `failed alert is retried with the same id`() = runTest(dispatcher) {
+        sender.result = false
+        val vm = viewModel()
+
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_FAILED, vm.state.value.message)
+
+        sender.result = true
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(listOf("alert-1", "alert-1"), sender.sent.map { it.first })
+        assertEquals(ShareLocationViewModel.MSG_ALERT_SENT, vm.state.value.message)
+
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals("alert-2", sender.sent.last().first)
+    }
+
+    @Test
+    fun `updated time and accuracy are formatted for display`() {
+        val zone = ZoneId.of("America/Edmonton")
+        val at = LocalDateTime.of(2026, 10, 12, 15, 42).atZone(zone).toInstant().toEpochMilli()
+        val sameDay = LocalDateTime.of(2026, 10, 12, 18, 0).atZone(zone).toInstant().toEpochMilli()
+        val nextDay = LocalDateTime.of(2026, 10, 13, 9, 0).atZone(zone).toInstant().toEpochMilli()
+
+        // Newer CLDR data puts a narrow no-break space before "PM".
+        assertEquals("Updated 3:42 PM", formatUpdated(at, sameDay, zone, Locale.US).replace(' ', ' '))
+        assertTrue(formatUpdated(at, nextDay, zone, Locale.US).startsWith("Updated Oct 12, 2026"))
+        assertEquals("Accurate to about 12 m", formatAccuracy(12.4))
+        assertNull(formatAccuracy(0.0))
+    }
+
+    private class FakeLocationRepository : LocationRepository {
+        var result: LocationResult = LocationResult.Unavailable
+        var refreshCalls = 0
+        val cached = MutableStateFlow<LocationReading?>(null)
+
+        override suspend fun refresh(): LocationResult {
+            refreshCalls++
+            (result as? LocationResult.Success)?.let { cached.value = it.reading }
+            return result
+        }
+
+        override suspend fun lastKnown(): LocationReading? = cached.value
+
+        override fun observeLastKnown(): Flow<LocationReading?> = cached
+    }
+
+    private class FakePublisher : LiveLocationPublisher {
+        var result = true
+        var error: Exception? = null
+        var stopResult = true
+        var stopCalls = 0
+        val published = mutableListOf<LocationReading>()
+
+        override suspend fun publish(reading: LocationReading): Boolean {
+            error?.let { throw it }
+            published += reading
+            return result
+        }
+
+        override suspend fun stopSharing(): Boolean {
+            stopCalls++
+            return stopResult
+        }
+    }
+
+    private class FakeSender : DistressAlertSender {
+        var result = true
+        val sent = mutableListOf<Pair<String, LocationReading?>>()
+
+        override suspend fun send(clientAlertId: String, reading: LocationReading?): Boolean {
+            sent += clientAlertId to reading
+            return result
+        }
+    }
+}

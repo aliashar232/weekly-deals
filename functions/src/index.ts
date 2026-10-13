@@ -7,7 +7,9 @@ initializeApp();
 // The Android client must call functions in this same region.
 setGlobalOptions({ region: "northamerica-northeast1" });
 
-export { completeSignUp, setAdminRole } from "./roles";
+export { completeSignUp, setAdminRole, setRole } from "./roles";
+export { resolveAlert, sendDistressAlert, stopLiveLocation, updateLiveLocation } from "./location";
+export { assignSupportStaff, upsertStaffProfile } from "./staff";
 export { acceptTrustedContactInvite, createTrustedContactInvite, listTrustedContactPairings } from "./messaging";
 export { onMessageCreated } from "./notifications";
 export { publishSharedProfile, listSharedProfiles } from "./profiles";

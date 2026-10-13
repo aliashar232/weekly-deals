@@ -4,7 +4,7 @@ import { signOut } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { getStorage, connectStorageEmulator, ref, uploadBytes, getBytes } from "firebase/storage";
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, collection, query, where, getDocs, setDoc, serverTimestamp } from "firebase/firestore";
-import { client, Client, adminDb, clearEmulators, signInAs, expectCallableError, setClaims } from "../support/emulator";
+import { client, Client, adminDb, clearEmulators, signInAs, expectCallableError, setClaims, setAdminMfaRequired } from "../support/emulator";
 
 let owner: Client;
 let admin: Client;
@@ -19,7 +19,12 @@ beforeAll(() => {
     connectFirestoreEmulator(getFirestore(c.app), firestoreHost[0], Number(firestoreHost[1]));
   }
 });
-beforeEach(async () => { await Promise.all([owner, admin, stranger].map((c) => signOut(c.auth))); await clearEmulators(); });
+beforeEach(async () => {
+  await Promise.all([owner, admin, stranger].map((c) => signOut(c.auth)));
+  await clearEmulators();
+  // Admin document access needs the admin second factor (backlog 35.1/35.5); off here like the emulator demo.
+  await setAdminMfaRequired(false);
+});
 afterAll(async () => { await Promise.all([owner, admin, stranger].map((c) => deleteApp(c.app))); });
 
 async function pair(firestoreRoles = false) {
@@ -101,6 +106,19 @@ describe("encrypted documents and owner-approved support-case access", () => {
     await expectCallableError(httpsCallable(owner.functions, "publishSharedDocument")(metadata(docId, "wrong-case")), "permission-denied");
     expect((await adminDb().doc(`sharedDocs/${docId}`).get()).exists).toBe(false);
     await expectCallableError(httpsCallable(admin.functions, "publishSharedDocument")(metadata(docId, pairing.caseId)), "permission-denied");
+  });
+
+  it("refuses a password-only admin once two-step verification is required", async () => {
+    await signInAs(owner, "document-owner", "survivor");
+    await signInAs(admin, "document-admin", "admin");
+    const invite = (await httpsCallable(owner.functions, "createDocumentCaseInvite")({ publicKey: publicKey() })).data as { code: string };
+    await setAdminMfaRequired(null);
+    await expectCallableError(
+      httpsCallable(admin.functions, "acceptDocumentCaseInvite")({ code: invite.code, publicKey: publicKey() }),
+      "permission-denied",
+    );
+    await setAdminMfaRequired(false);
+    await httpsCallable(admin.functions, "acceptDocumentCaseInvite")({ code: invite.code, publicKey: publicKey() });
   });
 
   it("does not let stale survivor claims bypass the authoritative Firestore role", async () => {

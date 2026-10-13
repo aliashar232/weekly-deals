@@ -168,6 +168,7 @@ fun DashboardScreen(
     supportConversationId: String? = null,
     /** Last-seen sharing switch (#31.3) shown on Trusted contacts. */
     lastSeenSharingCard: (@Composable () -> Unit)? = null,
+    shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf(if (startInDocuments) DashboardDestination.Documents else DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
@@ -207,6 +208,8 @@ fun DashboardScreen(
                         DashboardDestination.Messages -> "A private conversation"
                         DashboardDestination.Notes -> "A private journal and incident log"
                         DashboardDestination.Resources -> "Find local support"
+                        DashboardDestination.ShareLocation ->
+                            if (shareLocationContent != null) "Share where you are with people you trust" else "Prototype preview"
                         DashboardDestination.Updates -> "What's new from the people you trust"
                         DashboardDestination.Support ->
                             if (supportContent != null) "Private help from a support worker" else "Prototype preview"
@@ -331,6 +334,16 @@ fun DashboardScreen(
                     onRetry = onRetryResources,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        } else if (destination == DashboardDestination.ShareLocation && shareLocationContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Home },
+                    modifier = Modifier.testTag("shareLocationBackHome"),
+                ) {
+                    Text("← Your space")
+                }
+                shareLocationContent(Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Messages) {
             Column(Modifier.fillMaxSize().padding(padding)) {

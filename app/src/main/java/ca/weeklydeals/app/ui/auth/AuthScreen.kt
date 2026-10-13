@@ -81,7 +81,14 @@ fun AuthScreen(
     onForgotPassword: (email: String) -> Unit,
     busy: Boolean = false,
     message: FormMessage? = null,
+    mfaPending: Boolean = false,
+    onSubmitMfaCode: (code: String) -> Unit = {},
+    onCancelMfa: () -> Unit = {},
 ) {
+    if (mfaPending && mode == AuthMode.Login) {
+        MfaCodeStep(onBack = onBack, onSubmit = onSubmitMfaCode, onCancel = onCancelMfa, busy = busy, message = message)
+        return
+    }
     val creatingAccount = mode == AuthMode.CreateAccount
     // Deliberately use remember: credentials must not enter saved instance state.
     var email by remember(mode) { mutableStateOf("") }
@@ -350,6 +357,103 @@ fun AuthScreen(
     }
 }
 
+/**
+ * Second sign-in step for accounts with an authenticator app. Generic account wording only:
+ * this screen is reachable from the cover.
+ */
+@Composable
+private fun MfaCodeStep(
+    onBack: () -> Unit,
+    onSubmit: (String) -> Unit,
+    onCancel: () -> Unit,
+    busy: Boolean,
+    message: FormMessage?,
+) {
+    var code by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val submit: () -> Unit = {
+        if (!busy) {
+            focusManager.clearFocus()
+            onSubmit(code)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 8.dp, bottom = 24.dp)
+            .testTag("authMfaStep"),
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            AuthSymbol(AuthSymbolKind.Back, contentDescription = "Back to Weekly Deals")
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = "Verify it's you",
+            fontSize = 28.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Bold,
+            color = DealsGreen,
+        )
+        Text(
+            text = AuthMessages.MFA_PROMPT,
+            style = MaterialTheme.typography.bodyMedium,
+            color = DealsMuted,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(32.dp))
+        AuthField(
+            label = "Verification code",
+            value = code,
+            onValueChange = { code = it.filter { character -> character in '0'..'9' }.take(AuthViewModel.MFA_CODE_LENGTH) },
+            placeholder = "6-digit code",
+            keyboardType = KeyboardType.NumberPassword,
+            imeAction = ImeAction.Done,
+            onDone = submit,
+        )
+        Spacer(Modifier.height(18.dp))
+        if (message != null) {
+            Text(
+                message.text,
+                color = if (message.isError) MaterialTheme.colorScheme.error else DealsGreen,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("authMessage"),
+            )
+        }
+        Button(
+            onClick = submit,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth().testTag("authMfaSubmit"),
+            shape = RoundedCornerShape(6.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(vertical = 2.dp).size(20.dp).testTag("authBusy"),
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text("Verify", modifier = Modifier.padding(vertical = 5.dp), fontWeight = FontWeight.SemiBold)
+            }
+        }
+        TextButton(
+            onClick = {
+                focusManager.clearFocus()
+                onCancel()
+            },
+            enabled = !busy,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
+        ) {
+            Text("Use a different account", fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 private fun AuthField(
     label: String,
@@ -519,6 +623,18 @@ private fun CreateAccountPreview() {
         AuthScreen(
             AuthMode.CreateAccount, onBack = {}, onSwitchMode = {},
             onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+private fun MfaStepPreview() {
+    WeeklyDealsTheme {
+        AuthScreen(
+            AuthMode.Login, onBack = {}, onSwitchMode = {},
+            onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
+            mfaPending = true,
         )
     }
 }

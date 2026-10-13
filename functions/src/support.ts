@@ -4,7 +4,7 @@ import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
 import { randomCode } from "./messaging";
 import { addInboxEntry, pushTo } from "./notifications";
 import { NotificationType } from "./notificationPayloads";
-import { AUDIT_LOG, requireAdmin } from "./roles";
+import { AUDIT_LOG, requireAdmin } from "./auth";
 
 /**
  * Anonymous support (#34, design doc 3.2.5.c and 3.3.6). Staff see a case only by its case
@@ -135,7 +135,7 @@ export const sendSupportMessage = onCall(async (request): Promise<{ caseId: stri
  * the same inbox entry and data-only push as a chat message.
  */
 export const replySupportMessage = onCall(async (request): Promise<{ ok: true }> => {
-  const actorUid = requireAdmin(request);
+  const actorUid = await requireAdmin(request);
   const caseId = requireCaseId(field(request.data, "caseId"));
   const clientMessageId = requireClientMessageId(field(request.data, "clientMessageId"));
   const body = requireText(field(request.data, "text"));

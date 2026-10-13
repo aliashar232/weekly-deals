@@ -27,7 +27,7 @@ public class ContactRepository(
     /**
      * Adds a new contact with a random UUID id. Canadian/US national numbers and formatted
      * international numbers are normalized to E.164. Invalid numbers throw. A null [priority] places the
-     * contact after every existing one.
+     * contact after every existing one. [sosRecipient] marks the contact to receive SOS alerts.
      */
     public suspend fun add(
         name: String,

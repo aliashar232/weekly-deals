@@ -1,0 +1,257 @@
+import { createHash } from "node:crypto";
+import { deleteApp } from "firebase/app";
+import { signOut } from "firebase/auth";
+import { httpsCallable } from "firebase/functions";
+import { Timestamp } from "firebase-admin/firestore";
+import { adminDb, clearEmulators, Client, client, expectCallableError, signInAs } from "../support/emulator";
+
+let c: Client;
+const call = (name: string, data?: unknown) => httpsCallable(c.functions, name)(data);
+const updateLiveLocation = (data: unknown) => call("updateLiveLocation", data);
+const stopLiveLocation = () => call("stopLiveLocation");
+const sendDistressAlert = (data: unknown) => call("sendDistressAlert", data);
+
+const HERE = { latitude: 53.5461, longitude: -113.4938, accuracyMeters: 12.5 };
+
+async function seedPairings(survivorUid: string): Promise<void> {
+  const db = adminDb();
+  await db.collection("pairings").doc("p1").set({ survivorUid, trustedUid: "trusted-b", status: "accepted" });
+  await db.collection("pairings").doc("p2").set({ survivorUid, trustedUid: "trusted-a", status: "accepted" });
+  await db.collection("pairings").doc("p3").set({ survivorUid, trustedUid: "trusted-pending", status: "pending" });
+  await db.collection("pairings").doc("p4").set({ survivorUid: "someone-else", trustedUid: "trusted-other", status: "accepted" });
+}
+
+const doc = async (path: string) => (await adminDb().doc(path).get()).data();
+
+beforeAll(() => {
+  c = client();
+});
+
+beforeEach(async () => {
+  await signOut(c.auth);
+  await clearEmulators();
+});
+
+afterAll(async () => {
+  await deleteApp(c.app);
+});
+
+describe("updateLiveLocation", () => {
+  it("rejects a caller who is not signed in", async () => {
+    await expectCallableError(updateLiveLocation(HERE), "unauthenticated");
+  });
+
+  it.each(["trusted", "admin"])("rejects a %s caller", async (role) => {
+    const uid = await signInAs(c, role, role);
+
+    await expectCallableError(updateLiveLocation(HERE), "permission-denied");
+
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it.each([
+    ["no arguments", undefined],
+    ["a missing latitude", { longitude: 1, accuracyMeters: 1 }],
+    ["a latitude above 90", { ...HERE, latitude: 90.0001 }],
+    ["a latitude below -90", { ...HERE, latitude: -91 }],
+    ["a longitude above 180", { ...HERE, longitude: 181 }],
+    ["a longitude below -180", { ...HERE, longitude: -180.5 }],
+    ["a negative accuracy", { ...HERE, accuracyMeters: -1 }],
+    ["an accuracy above 100 km", { ...HERE, accuracyMeters: 100_001 }],
+    ["a string coordinate", { ...HERE, latitude: "53.5" }],
+    ["a null accuracy", { ...HERE, accuracyMeters: null }],
+  ])("rejects %s", async (_label, data) => {
+    const uid = await signInAs(c, "survivor", "survivor");
+
+    await expectCallableError(updateLiveLocation(data), "invalid-argument");
+
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it("writes exactly the contract fields with viewers from accepted pairings, and creates a safe status", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await updateLiveLocation({ ...HERE, viewers: ["attacker"], extra: "ignored" });
+
+    expect(result.data).toEqual({ viewerCount: 2 });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE,
+      viewers: ["trusted-a", "trusted-b"],
+      updatedAt: expect.any(Timestamp),
+    });
+    expect(await doc(`userStatus/${uid}`)).toEqual({
+      status: "safe",
+      lastSeenAt: expect.any(Timestamp),
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("accepts the boundary values", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+
+    await updateLiveLocation({ latitude: -90, longitude: 180, accuracyMeters: 0 });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ latitude: -90, longitude: 180, accuracyMeters: 0, viewers: [] });
+  });
+
+  it("never overwrites an in_danger status or other status fields", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const old = Timestamp.fromMillis(1_700_000_000_000);
+    await adminDb().doc(`userStatus/${uid}`).set({
+      status: "in_danger",
+      activeAlertId: "alert-1",
+      assignedStaffUid: "staff-1",
+      lastSeenAt: old,
+      updatedAt: old,
+    });
+
+    await updateLiveLocation(HERE);
+
+    const status = await doc(`userStatus/${uid}`);
+    expect(status).toMatchObject({ status: "in_danger", activeAlertId: "alert-1", assignedStaffUid: "staff-1" });
+    expect((status?.lastSeenAt as Timestamp).toMillis()).toBeGreaterThan(old.toMillis());
+  });
+
+  it("drops a viewer whose pairing is no longer accepted on the next update", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation(HERE);
+    await adminDb().doc("pairings/p1").update({ status: "removed" });
+
+    await updateLiveLocation(HERE);
+
+    expect((await doc(`liveLocations/${uid}`))?.viewers).toEqual(["trusted-a"]);
+  });
+});
+
+describe("stopLiveLocation", () => {
+  it("rejects a caller who is not signed in or not a survivor", async () => {
+    await expectCallableError(stopLiveLocation(), "unauthenticated");
+    await signInAs(c, "trusted", "trusted");
+    await expectCallableError(stopLiveLocation(), "permission-denied");
+  });
+
+  it("deletes only the caller's live location", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await updateLiveLocation(HERE);
+    await adminDb().doc("liveLocations/other-survivor").set({ ...HERE, viewers: [] });
+
+    expect((await stopLiveLocation()).data).toEqual({ stopped: true });
+
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+    expect(await doc("liveLocations/other-survivor")).toBeDefined();
+  });
+
+  it("succeeds when nothing is being shared", async () => {
+    await signInAs(c, "survivor", "survivor");
+
+    await expect(stopLiveLocation()).resolves.toBeDefined();
+  });
+});
+
+describe("sendDistressAlert", () => {
+  const alertIdFor = (uid: string, clientAlertId: string) =>
+    createHash("sha256").update(`alert:${uid}:${clientAlertId}`).digest("hex");
+
+  it("rejects a caller who is not signed in", async () => {
+    await expectCallableError(sendDistressAlert({ clientAlertId: "client-alert-1" }), "unauthenticated");
+  });
+
+  it.each(["trusted", "admin"])("rejects a %s caller", async (role) => {
+    await signInAs(c, role, role);
+
+    await expectCallableError(sendDistressAlert({ clientAlertId: "client-alert-1" }), "permission-denied");
+
+    expect((await adminDb().collection("alerts").get()).empty).toBe(true);
+  });
+
+  it.each([
+    ["a missing id", {}],
+    ["a short id", { clientAlertId: "short" }],
+    ["an id with a slash", { clientAlertId: "client/alert-1" }],
+    ["an over-long id", { clientAlertId: "x".repeat(65) }],
+    ["a latitude without a longitude", { clientAlertId: "client-alert-1", latitude: 1 }],
+    ["an out-of-range latitude", { clientAlertId: "client-alert-1", latitude: 91, longitude: 0 }],
+    ["a negative accuracy", { clientAlertId: "client-alert-1", latitude: 1, longitude: 1, accuracyMeters: -2 }],
+  ])("rejects %s", async (_label, data) => {
+    await signInAs(c, "survivor", "survivor");
+
+    await expectCallableError(sendDistressAlert(data), "invalid-argument");
+
+    expect((await adminDb().collection("alerts").get()).empty).toBe(true);
+  });
+
+  it("creates the alert, marks the survivor in danger and updates the live location", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const before = Date.now();
+
+    const result = await sendDistressAlert({ clientAlertId: "client-alert-1", ...HERE });
+
+    const alertId = alertIdFor(uid, "client-alert-1");
+    expect(result.data).toEqual({ alertId });
+    const alert = await doc(`alerts/${alertId}`);
+    expect(alert).toEqual({
+      survivorUid: uid,
+      ...HERE,
+      status: "active",
+      recipientUids: ["trusted-a", "trusted-b"],
+      acknowledgements: {},
+      mapLinkToken: "",
+      mapLinkExpiresAt: expect.any(Timestamp),
+      createdAt: expect.any(Timestamp),
+    });
+    const expiresAt = (alert?.mapLinkExpiresAt as Timestamp).toMillis();
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000 - 60_000);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000 + 60_000);
+    expect(await doc(`userStatus/${uid}`)).toEqual({
+      status: "in_danger",
+      activeAlertId: alertId,
+      lastSeenAt: expect.any(Timestamp),
+      updatedAt: expect.any(Timestamp),
+    });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE,
+      viewers: ["trusted-a", "trusted-b"],
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("works without a location, leaving latitude and longitude out and accuracy 0", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+
+    const result = await sendDistressAlert({ clientAlertId: "client-alert-2" });
+
+    const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+    expect(alert).toMatchObject({ survivorUid: uid, accuracyMeters: 0, status: "active", recipientUids: [] });
+    expect(alert).not.toHaveProperty("latitude");
+    expect(alert).not.toHaveProperty("longitude");
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it("is idempotent per clientAlertId", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const first = await sendDistressAlert({ clientAlertId: "client-alert-3", ...HERE });
+    const alertId = (first.data as { alertId: string }).alertId;
+    const createdAt = (await doc(`alerts/${alertId}`))?.createdAt;
+    await adminDb().doc(`alerts/${alertId}`).update({ status: "resolved" });
+    await adminDb().doc(`userStatus/${uid}`).update({ status: "safe", activeAlertId: null });
+
+    const second = await sendDistressAlert({ clientAlertId: "client-alert-3", ...HERE });
+
+    expect(second.data).toEqual({ alertId });
+    expect((await adminDb().collection("alerts").get()).size).toBe(1);
+    expect(await doc(`alerts/${alertId}`)).toMatchObject({ status: "resolved", createdAt });
+    expect(await doc(`userStatus/${uid}`)).toMatchObject({ status: "safe", activeAlertId: null });
+  });
+
+  it("keeps an existing assigned staff member", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await adminDb().doc(`userStatus/${uid}`).set({ status: "safe", assignedStaffUid: "staff-1", updatedAt: Timestamp.now() });
+
+    await sendDistressAlert({ clientAlertId: "client-alert-4" });
+
+    expect(await doc(`userStatus/${uid}`)).toMatchObject({ status: "in_danger", assignedStaffUid: "staff-1" });
+  });
+});

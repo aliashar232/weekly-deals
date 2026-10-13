@@ -10,9 +10,11 @@ class RoleLandingTest {
         assertEquals(Landing.TrustedDashboard, landingFor(Role.TRUSTED))
     }
 
+    // The admin dashboard enforces the admin second factor and links to the support inbox
+    // (backlog 35.1, 35.5, #34), so support staff land there rather than on the inbox itself.
     @Test
-    fun `support staff land on the support inbox`() {
-        assertEquals(Landing.SupportInbox, landingFor(Role.ADMIN))
+    fun `support staff land on the admin dashboard`() {
+        assertEquals(Landing.AdminDashboard, landingFor(Role.ADMIN))
     }
 
     @Test

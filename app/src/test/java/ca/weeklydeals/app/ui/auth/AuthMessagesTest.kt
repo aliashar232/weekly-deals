@@ -48,11 +48,21 @@ class AuthMessagesTest {
             "safety", "safe", "survivor", "trusted", "trust", "support", "pairing", "admin", "pin", "role", "abuse", "hidden",
             "private space",
         )
-        val messages = allErrors.map(AuthMessages::forError) + AuthMessages.RESET_SENT + AuthMessages.RESET_NEEDS_EMAIL
+        val messages = allErrors.map(AuthMessages::forError) + allErrors.map(AuthMessages::forMfaError) +
+            AuthMessages.RESET_SENT + AuthMessages.RESET_NEEDS_EMAIL + AuthMessages.MFA_PROMPT +
+            AuthMessages.MFA_CODE_FORMAT + AuthMessages.MFA_CODE_REJECTED
         for (message in messages) {
             for (word in giveaways) {
                 assertFalse("\"$message\" mentions \"$word\"", Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(message))
             }
         }
+    }
+
+    @Test
+    fun `mfa challenge asks for the authenticator code`() {
+        val challenge = object : MfaChallenge { override val factorIds = listOf("totp") }
+        assertEquals(AuthMessages.MFA_PROMPT, AuthMessages.forError(AuthError.MfaRequired(challenge)))
+        assertEquals(AuthMessages.MFA_CODE_REJECTED, AuthMessages.forMfaError(AuthError.InvalidCredentials))
+        assertEquals(AuthMessages.forError(AuthError.Network), AuthMessages.forMfaError(AuthError.Network))
     }
 }

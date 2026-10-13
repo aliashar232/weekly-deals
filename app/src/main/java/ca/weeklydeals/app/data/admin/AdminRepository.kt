@@ -1,0 +1,41 @@
+package ca.weeklydeals.app.data.admin
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
+/**
+ * Data behind the admin dashboard (backlog 35.2–35.5). Every read is also enforced by
+ * firestore.rules, which allow these collections to admins only; the UI gate is a second line.
+ */
+interface AdminRepository {
+    /** Every survivor account with its status, newest activity first. */
+    fun observeUserStatuses(): Flow<List<UserStatusEntry>>
+
+    /** Alerts with status `active`, newest first. */
+    fun observeActiveAlerts(): Flow<List<AlertEntry>>
+
+    /** The survivor's last shared position, or null if they are not sharing. */
+    fun observeLiveLocation(uid: String): Flow<LiveLocationEntry?>
+
+    /** Staff profiles keyed by uid. */
+    fun observeStaff(): Flow<Map<String, StaffProfile>>
+
+    suspend fun resolveAlert(alertId: String): Boolean
+
+    suspend fun assignStaff(survivorUid: String, staffUid: String): Boolean
+}
+
+/** Used when Firebase is not configured, and in previews. */
+object UnavailableAdminRepository : AdminRepository {
+    override fun observeUserStatuses(): Flow<List<UserStatusEntry>> = flowOf(emptyList())
+
+    override fun observeActiveAlerts(): Flow<List<AlertEntry>> = flowOf(emptyList())
+
+    override fun observeLiveLocation(uid: String): Flow<LiveLocationEntry?> = flowOf(null)
+
+    override fun observeStaff(): Flow<Map<String, StaffProfile>> = flowOf(emptyMap())
+
+    override suspend fun resolveAlert(alertId: String): Boolean = false
+
+    override suspend fun assignStaff(survivorUid: String, staffUid: String): Boolean = false
+}

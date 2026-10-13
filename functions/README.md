@@ -24,6 +24,7 @@ The Android app uses Firebase Authentication and Firestore directly for account 
 | `npm run typecheck` | Type-checks source, tests and scripts. |
 | `npm run serve` | Starts the emulators for manual testing, saves Auth/Firestore data in the ignored `.emulator-data` folder, and forwards their ports to a running Android emulator or device. |
 | `npm run android` | Forwards the ports again, after the Android emulator or adb restarts. |
+| `npm run seed-demo` | Seeds the local emulators with demo accounts for the admin dashboard demo. See [Demo seed](#demo-seed-emulators-only). |
 
 ## Legacy callable account roles (design doc 3.2.4)
 
@@ -32,7 +33,8 @@ These callable functions are retained for local emulator tests and a future bill
 | Callable | Who may call | Errors |
 | --- | --- | --- |
 | `completeSignUp({ role, inviteCode?, publicKey? })` | Any signed-in account without a role. `role` is `"survivor"` or `"trusted"`. A trusted sign-up must send the survivor's `inviteCode` and the device's message `publicKey`: the invite is redeemed and the pairing created in the same transaction, and on any failure no role, `users` doc or pairing is left behind. A survivor request must not send `inviteCode`. | `unauthenticated`, `invalid-argument` (any other role, including `"admin"`, or a missing/extra invite field), `already-exists`, plus the invite errors of `acceptTrustedContactInvite` |
-| `setAdminRole({ uid })` | Admins only (`token.role == "admin"`). Writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
+| `setRole({ uid, role })` | Admins only (see [Admin access](#admin-access-and-mfa)). `role` is `"survivor"`, `"trusted"` or `"admin"`. An admin can't change their own role. Keeps the account's other claims, mirrors `users/{uid}.role` and writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `failed-precondition` (own role), `not-found` |
+| `setAdminRole({ uid })` | Admins only. Same as `setRole` with `role: "admin"`, kept for existing callers. Writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
 
 The callable flow above is not used by the Spark app.
 
@@ -90,6 +92,38 @@ bucket, set `firebase.storageBucket` in ignored `local.properties` (or `FIREBASE
 and deploy the document callables plus Firestore/Storage rules through the team's approved
 deployment process. The client bucket must match the backend's configured default bucket.
 
+## Admin access and MFA
+
+An admin is an account with `role == "admin"` **and** a second factor on the current sign-in: Identity Platform puts `firebase.sign_in_second_factor` (for example `"totp"`) in the ID token. Every admin-only callable checks this through `requireAdmin()` in `src/auth.ts`, and the Firestore rules apply the same check in `isAdmin()`. The decision itself is in `src/adminGate.ts`.
+
+`config/adminSecurity` holds `{ mfaRequired: boolean }`. A missing document or field means MFA is required. Only `false` switches the check off, and only the emulator demo seed sets it. Clients can read `config` but no client can write it.
+
+## Location, alerts and the admin dashboard (backlog 3.4, 35)
+
+All of these documents are written only by these callables; the rules deny every client write. Coordinates are never logged.
+
+| Callable | Who may call | Effect | Errors |
+| --- | --- | --- | --- |
+| `updateLiveLocation({ latitude, longitude, accuracyMeters })` | Survivors | Writes `liveLocations/{uid}` with exactly `latitude`, `longitude`, `accuracyMeters`, `viewers` and a server `updatedAt`. `viewers` is recomputed on every call from the caller's accepted pairings. Upserts `userStatus/{uid}.lastSeenAt` (created as `safe`; an existing status is never changed). Returns `{ viewerCount }`. | `unauthenticated`, `permission-denied`, `invalid-argument` (latitude -90..90, longitude -180..180, accuracy 0..100000 m, finite numbers) |
+| `stopLiveLocation()` | Survivors | Deletes `liveLocations/{uid}`. | `unauthenticated`, `permission-denied` |
+| `sendDistressAlert({ clientAlertId, latitude?, longitude?, accuracyMeters? })` | Survivors | Minimal piece for the 35.6 demo; the full SOS flow is another story. Creates `alerts/{sha256("alert:" + uid + ":" + clientAlertId)}` with status `active`, the accepted pairings' trusted uids as `recipientUids`, and a 24-hour `mapLinkExpiresAt`. Without a location, `latitude`/`longitude` are left out and `accuracyMeters` is 0. Sets `userStatus` to `in_danger` with `activeAlertId`, and updates `liveLocations` if a location was given. Idempotent per `clientAlertId`. Returns `{ alertId }`. | `unauthenticated`, `permission-denied`, `invalid-argument` (`clientAlertId` must match `^[A-Za-z0-9_-]{8,64}$`) |
+| `resolveAlert({ alertId })` | Admins | Sets the alert's status to `resolved` with `resolvedAt` and `resolvedBy`. If it was the survivor's active alert, sets `userStatus` back to `safe` with `activeAlertId: null`. Writes an `auditLog` entry. Resolving a resolved alert does nothing. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
+| `upsertStaffProfile({ displayName, title, phone, email })` | Admins | Replaces `staffProfiles/{callerUid}`. `displayName` is required (1-100 characters); `title` up to 100, `phone` up to 32, `email` up to 254 and must look like an email. | `unauthenticated`, `permission-denied`, `invalid-argument` |
+| `assignSupportStaff({ survivorUid, staffUid })` | Admins | The survivor's `users` doc must have role `survivor`; the staff member's must have role `admin` and a `staffProfiles` doc. Sets `userStatus/{survivorUid}.assignedStaffUid` and writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found`, `failed-precondition` |
+
+## Demo seed (emulators only)
+
+`scripts/seedDemo.ts` prepares the local emulators for the admin dashboard demo. It refuses to run unless `FIREBASE_AUTH_EMULATOR_HOST` and `FIRESTORE_EMULATOR_HOST` point at localhost, the project id starts with `demo-`, and `GOOGLE_APPLICATION_CREDENTIALS` is unset.
+
+```sh
+# with `npm run serve` running in another terminal
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run seed-demo
+```
+
+It sets `config/adminSecurity.mfaRequired` to `false`, then creates or resets three accounts that share the printed demo password: `demo-admin@example.test` (admin, with a staff profile), `demo-survivor@example.test` and `demo-trusted@example.test`. It assigns the admin as the survivor's support staff. It's safe to run again.
+
+It does not pair the survivor and trusted accounts. The app checks that a pairing's public keys match the keys in each phone's Android Keystore, so a seeded pairing would break messaging. Pair them in the app with an invite code, which also makes the trusted account a viewer of the survivor's live location and a recipient of alerts.
+
 ## Creating the first admin
 
 Admin accounts are created only by the support organization. The first one is made with `scripts/bootstrapAdmin.ts`, and every later admin is granted by an existing admin through `setAdminRole`.
@@ -103,7 +137,7 @@ Admin accounts are created only by the support organization. The first one is ma
    ```
 
 3. Type the admin's email and a password of at least 12 characters at the prompts. The password isn't echoed, and neither value goes into shell history. The script prints only the new account's uid.
-4. Sign in as the new admin and enroll an authenticator app (TOTP).
+4. Sign in as the new admin and enroll an authenticator app (TOTP). Until then the account is not treated as an admin, because admin access needs a second factor.
 
 Safety checks:
 - The script refuses to run if an admin already exists. Pass `--allow-additional` only for a deliberate recovery.

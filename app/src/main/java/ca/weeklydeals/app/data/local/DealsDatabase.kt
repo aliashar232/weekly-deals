@@ -5,11 +5,14 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import ca.weeklydeals.app.data.local.dao.ChatTurnDao
 import ca.weeklydeals.app.data.local.dao.ContactDao
 import ca.weeklydeals.app.data.local.dao.ConversationDao
 import ca.weeklydeals.app.data.local.dao.DocumentDao
 import ca.weeklydeals.app.data.local.dao.DocumentKeysetDao
+import ca.weeklydeals.app.data.local.dao.LastLocationDao
 import ca.weeklydeals.app.data.local.dao.MessageDao
 import ca.weeklydeals.app.data.local.dao.NoteDao
 import ca.weeklydeals.app.data.local.dao.ProfileDao
@@ -20,6 +23,7 @@ import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.local.entity.ConversationEntity
 import ca.weeklydeals.app.data.local.entity.DocumentEntity
 import ca.weeklydeals.app.data.local.entity.DocumentKeysetEntity
+import ca.weeklydeals.app.data.local.entity.LastLocationEntity
 import ca.weeklydeals.app.data.local.entity.MessageEntity
 import ca.weeklydeals.app.data.local.entity.NoteEntity
 import ca.weeklydeals.app.data.local.entity.ProfileEntity
@@ -47,8 +51,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         UnlockAttemptEntity::class,
         DocumentKeysetEntity::class,
         ca.weeklydeals.app.data.local.entity.DeletedConversationEntity::class,
+        LastLocationEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -63,14 +68,31 @@ abstract class DealsDatabase : RoomDatabase() {
     abstract val chatTurnDao: ChatTurnDao
     abstract val unlockAttemptDao: UnlockAttemptDao
     abstract val documentKeysetDao: DocumentKeysetDao
+    abstract val lastLocationDao: LastLocationDao
 
     companion object {
-        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        /** Version 2 adds the documents `sensitive` flag and `deleted_conversations` (#20, #24). */
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE documents ADD COLUMN sensitive INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("CREATE TABLE IF NOT EXISTS deleted_conversations (id TEXT NOT NULL PRIMARY KEY)")
             }
         }
+
+        /** Version 3 adds the single-row `last_location` table (backlog 3.3). */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `last_location` (`id` INTEGER NOT NULL, " +
+                        "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL, " +
+                        "`accuracyMeters` REAL NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
+        /** Every migration, in order; [open] and the migration tests share this list. */
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
         const val FILE_NAME = "deals.db"
 
         /** The trusted person's store (#10): same schema, Keystore-only key (`TrustedVaultKeyStore`). */
@@ -90,7 +112,7 @@ abstract class DealsDatabase : RoomDatabase() {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, DealsDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(key))
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(*ALL_MIGRATIONS)
                 .build()
                 .also { it.openHelper.writableDatabase }
         }

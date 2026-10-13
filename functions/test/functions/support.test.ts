@@ -2,7 +2,16 @@ import { deleteApp } from "firebase/app";
 import { signOut } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { Timestamp } from "firebase-admin/firestore";
-import { adminDb, clearEmulators, Client, client, expectCallableError, signInAs } from "../support/emulator";
+import {
+  adminDb,
+  callWithSecondFactor,
+  clearEmulators,
+  Client,
+  client,
+  expectCallableError,
+  setAdminMfaRequired,
+  signInAs,
+} from "../support/emulator";
 
 let survivor: Client;
 let other: Client;
@@ -24,6 +33,8 @@ beforeAll(() => {
 beforeEach(async () => {
   await Promise.all([survivor, other, staff].map((c) => signOut(c.auth)));
   await clearEmulators();
+  // Staff replies need the admin second factor (backlog 35.1/35.5); off here like the emulator demo.
+  await setAdminMfaRequired(false);
 });
 
 afterAll(async () => {
@@ -189,6 +200,18 @@ describe("replySupportMessage", () => {
     const auditEntry = audit.docs[0].data();
     expect(Object.keys(auditEntry).sort()).toEqual(["action", "actorUid", "at", "caseId"]);
     expect(auditEntry).toMatchObject({ action: "supportReply", actorUid: adminUid, caseId });
+  });
+
+  it("refuses a password-only staff member once two-step verification is required", async () => {
+    const { caseId } = await openCase();
+    await signInAs(staff, "admin", "admin");
+    await setAdminMfaRequired(null);
+
+    await expectCallableError(reply(staff, { caseId, clientMessageId: "r-1", text: "Reply" }), "permission-denied");
+    expect((await supportCase(caseId).collection("messages").doc("r-1").get()).exists).toBe(false);
+
+    await callWithSecondFactor(staff, "replySupportMessage", { caseId, clientMessageId: "r-1", text: "Reply" });
+    expect((await supportCase(caseId).collection("messages").doc("r-1").get()).exists).toBe(true);
   });
 
   it("stores a retried reply, its inbox entry and audit entry once", async () => {

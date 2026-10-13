@@ -100,7 +100,7 @@ class DocumentsArchiveTest {
             legacy.execSQL("INSERT INTO notes (id,type,title,body,createdAt,updatedAt,shared) VALUES ('old-note','NOTE','Private','Preserved note',100,100,0)")
             legacy.version = 1
         } finally { legacy.close() }
-        val migrated = Room.databaseBuilder(context, DealsDatabase::class.java, name).addMigrations(DealsDatabase.MIGRATION_1_2).allowMainThreadQueries().build()
+        val migrated = Room.databaseBuilder(context, DealsDatabase::class.java, name).addMigrations(*DealsDatabase.ALL_MIGRATIONS).allowMainThreadQueries().build()
         try {
             val document = migrated.documentDao.get("old-document")!!
             assertEquals("old.txt", document.fileName)

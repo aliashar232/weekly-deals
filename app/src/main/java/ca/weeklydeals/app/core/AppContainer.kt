@@ -2,6 +2,9 @@ package ca.weeklydeals.app.core
 
 import android.content.Context
 import android.database.SQLException
+import ca.weeklydeals.app.data.admin.AdminModule
+import ca.weeklydeals.app.data.admin.AdminRepository
+import ca.weeklydeals.app.data.auth.AdminMfaRepository
 import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.AuthRepository
 import ca.weeklydeals.app.data.auth.FirebaseAuthRepository
@@ -10,14 +13,20 @@ import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
+import ca.weeklydeals.app.data.location.DistressAlertSender
+import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationModule
+import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.notifications.InboxSource
 import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
-import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
-import ca.weeklydeals.app.data.remote.FirebaseResourceDataSource
+import ca.weeklydeals.app.data.remote.FirebaseCallableInvoker
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
+import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
+import ca.weeklydeals.app.data.remote.FirebaseLiveLocationDataSource
+import ca.weeklydeals.app.data.remote.FirebaseResourceDataSource
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.data.remote.FirebasePushTokenRepository
@@ -157,6 +166,22 @@ class AppContainer(private val context: Context) {
     val lastSeenSharing: LastSeenSharingGateway?
         get() = firebaseClients?.let { FirebaseLastSeenSharing(it.functions) }
 
+    /** Admin TOTP enrollment and sign-in (backlog 35.1). */
+    val adminMfaRepository: AdminMfaRepository by lazy { AdminModule.createMfaRepository(firebaseClients) }
+
+    /** Admin dashboard data (backlog 35.2-35.5); Security Rules allow it to admins only. */
+    val adminRepository: AdminRepository by lazy { AdminModule.createRepository(firebaseClients) }
+
+    private val liveLocationSource by lazy {
+        firebaseClients?.let { FirebaseLiveLocationDataSource(FirebaseCallableInvoker(it.functions)) }
+    }
+
+    /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
+    val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
+
+    /** Starts a distress alert (35.6 demo); null without Firebase. */
+    val distressAlertSender: DistressAlertSender? get() = liveLocationSource
+
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }
 
@@ -188,6 +213,7 @@ class AppContainer(private val context: Context) {
     private var messages: MessageRepository? = null
     private var documents: DocumentRepository? = null
     private var resources: ResourceRepository? = null
+    private var location: LocationRepository? = null
 
     /** Null while locked. */
     val contactRepository: ContactRepository? get() = contacts
@@ -206,6 +232,9 @@ class AppContainer(private val context: Context) {
 
     /** Null while locked. */
     val resourceRepository: ResourceRepository? get() = resources
+
+    /** Null while locked: the last known fix lives in the encrypted database (backlog 3.3). */
+    val locationRepository: LocationRepository? get() = location
 
     /**
      * Creates the Privacy PIN for a brand-new install: [keyManager] wraps a fresh database key
@@ -247,6 +276,7 @@ class AppContainer(private val context: Context) {
             keysetDao = db.documentKeysetDao,
             docsDir = File(context.filesDir, DOCS_DIR),
         )
+        location = LocationModule.create(context, db)
         val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })
         resources = seeded
         seeding = appScope.launch {
@@ -307,6 +337,7 @@ class AppContainer(private val context: Context) {
         messages = null
         documents = null
         resources = null
+        location = null
         database?.close()
         database = null
         databaseKey?.let { Arrays.fill(it, 0) }

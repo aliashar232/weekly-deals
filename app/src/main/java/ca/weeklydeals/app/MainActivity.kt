@@ -29,6 +29,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.AuthState
+import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
@@ -41,7 +43,6 @@ import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.remote.ProfileSharing
-import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.support.SupportGateway
 import ca.weeklydeals.app.data.support.SupportStaffGateway
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
@@ -57,6 +58,8 @@ import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
 import ca.weeklydeals.app.ui.auth.AuthViewModel
+import ca.weeklydeals.app.ui.admin.AdminRoute
+import ca.weeklydeals.app.ui.location.ShareLocationRoute
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
@@ -68,6 +71,7 @@ import ca.weeklydeals.app.ui.dashboard.messagingContact
 import ca.weeklydeals.app.ui.dashboard.TrustedContactUiModel
 import ca.weeklydeals.app.ui.dashboard.TrustedContactsUiState
 import ca.weeklydeals.app.ui.securityevents.SecurityEventsViewModel
+import ca.weeklydeals.app.ui.dashboard.saveTrustedContact
 import ca.weeklydeals.app.ui.dashboard.NotesIncidentsUiState
 import ca.weeklydeals.app.ui.dashboard.UpdatesUiState
 import ca.weeklydeals.app.ui.updates.UpdatesViewModel
@@ -109,7 +113,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         container.startPushRegistration()
         setContent {
-            val authViewModel: AuthViewModel = viewModel { AuthViewModel(container.authManager) }
+            val authViewModel: AuthViewModel = viewModel {
+                AuthViewModel(container.authManager, container.adminMfaRepository)
+            }
             WeeklyDealsTheme {
                 WeeklyDealsApp(
                     authViewModel = authViewModel,
@@ -144,6 +150,23 @@ class MainActivity : ComponentActivity() {
                         notificationOffer.markOffered()
                         if (allow) notificationPermission.launch(NotificationOffer.PERMISSION)
                     },
+                    shareLocationContent = { modifier ->
+                        ShareLocationRoute(
+                            getLocationRepository = { container.locationRepository },
+                            getLiveLocationPublisher = { container.liveLocationPublisher },
+                            getDistressAlertSender = { container.distressAlertSender },
+                            modifier = modifier,
+                        )
+                    },
+                    adminContent = { authState, onExit, onOpenSupportInbox ->
+                        AdminRoute(
+                            authState = authState,
+                            repository = container.adminRepository,
+                            mfa = container.adminMfaRepository,
+                            onExit = onExit,
+                            onOpenSupportInbox = onOpenSupportInbox,
+                        )
+                    },
                 )
             }
         }
@@ -158,7 +181,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Cover, Login, CreateAccount, Dashboard, TrustedDashboard, SupportInbox }
+private enum class Screen { Cover, Login, CreateAccount, Dashboard, TrustedDashboard, SupportInbox, Admin }
 
 /**
  * Accounts are real (through [authViewModel]). The Privacy PIN chosen on Create Account is not
@@ -200,6 +223,9 @@ fun WeeklyDealsApp(
     onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
+    shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
+    /** The admin dashboard (35.x); the third argument opens the support inbox (#34). */
+    adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
@@ -221,6 +247,7 @@ fun WeeklyDealsApp(
     var trustedContactsUiState by remember { mutableStateOf(TrustedContactsUiState()) }
     val authUi by authViewModel.state.collectAsStateWithLifecycle()
     val signedIn by authViewModel.signedIn.collectAsStateWithLifecycle()
+    val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
@@ -233,6 +260,10 @@ fun WeeklyDealsApp(
     val routingLock = remember { Mutex() }
 
     fun exitToCover() {
+        // Admin sessions never linger on a phone that looks like a deals app: Back, backgrounding,
+        // Quick Exit and sign-out from the admin dashboard or the support inbox all end the
+        // admin's sign-in, not only the database lock (backlog 35.5).
+        if (screen == Screen.Admin || screen == Screen.SupportInbox) authViewModel.signOut()
         archiveLabels = emptyMap()
         pendingDocumentUri = null
         chatOperationJob?.cancel()
@@ -264,6 +295,12 @@ fun WeeklyDealsApp(
         if (landing == Landing.Cover) return
         routingLock.withLock {
             if (screen != Screen.Cover) return
+            if (landing == Landing.AdminDashboard) {
+                // The admin dashboard checks the role and second factor before showing anything;
+                // without it (previews, tests) support staff go straight to the inbox.
+                screen = if (adminContent != null) Screen.Admin else Screen.SupportInbox
+                return
+            }
             if (landing == Landing.SupportInbox) {
                 screen = Screen.SupportInbox
                 return
@@ -693,6 +730,9 @@ fun WeeklyDealsApp(
                     onForgotPassword = authViewModel::sendPasswordReset,
                     busy = authUi.busy,
                     message = authUi.message,
+                    mfaPending = authUi.mfaPending,
+                    onSubmitMfaCode = authViewModel::submitMfaCode,
+                    onCancelMfa = authViewModel::cancelMfa,
                 )
                 Screen.Dashboard -> {
                     val journalOwner = remember {
@@ -860,31 +900,7 @@ fun WeeklyDealsApp(
                         } else if (!trustedContactsUiState.isSaving) scope.launch {
                             trustedContactsUiState = trustedContactsUiState.copy(isSaving = true, errorMessage = null)
                             try {
-                                val old = id?.let { contacts.get(it) }
-                                check(id == null || old != null) { "Contact no longer exists" }
-                                if (old == null) {
-                                    contacts.add(
-                                        name = draft.name,
-                                        phoneE164 = draft.phoneE164,
-                                        relationship = draft.relationship,
-                                        email = draft.email.takeIf(String::isNotBlank),
-                                        privateNote = draft.privateNote,
-                                        safeToStay = draft.safeToStay,
-                                        sosRecipient = draft.sosRecipient,
-                                    )
-                                } else {
-                                    contacts.update(
-                                        old.copy(
-                                            name = draft.name,
-                                            phoneE164 = draft.phoneE164,
-                                            relationship = draft.relationship,
-                                            email = draft.email.takeIf(String::isNotBlank),
-                                            privateNote = draft.privateNote,
-                                            safeToStay = draft.safeToStay,
-                                            sosRecipient = draft.sosRecipient,
-                                        ),
-                                    )
-                                }
+                                saveTrustedContact(contacts, id, draft)
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null,
                                     saveRevision = trustedContactsUiState.saveRevision + 1)
                             } catch (error: CancellationException) {
@@ -997,6 +1013,7 @@ fun WeeklyDealsApp(
                             }
                         }
                     },
+                    shareLocationContent = shareLocationContent,
                     notesIncidentsState = journalState,
                     onRetryNotes = { journal?.retry() },
                     onSaveJournalEntry = { id, draft -> journal?.saveEntry(id, draft) },
@@ -1129,6 +1146,14 @@ fun WeeklyDealsApp(
                         if (documentsState.preview != null) documents?.closePreview() else documentsOpen = false
                     }
                     Column(Modifier.fillMaxSize()) {
+                        if (adminContent != null && !documentsOpen) {
+                            TextButton(
+                                onClick = { screen = Screen.Admin },
+                                modifier = Modifier.testTag("staffAdminDashboard"),
+                            ) {
+                                Text("← Admin dashboard")
+                            }
+                        }
                         TextButton(
                             onClick = {
                                 documents?.closePreview()
@@ -1160,14 +1185,15 @@ fun WeeklyDealsApp(
                                 onSelectCase = { inbox?.select(it) },
                                 onBack = { inbox?.closeCase() },
                                 onReply = { inbox?.reply(it) },
-                                onSignOut = {
-                                    authViewModel.signOut()
-                                    exitToCover()
-                                },
+                                // exitToCover signs support staff out (backlog 35.5).
+                                onSignOut = ::exitToCover,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
+                }
+                Screen.Admin -> adminContent?.invoke(authState, ::exitToCover) {
+                    screen = Screen.SupportInbox
                 }
             }
         }

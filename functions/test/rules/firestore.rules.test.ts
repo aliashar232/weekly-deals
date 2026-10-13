@@ -9,6 +9,12 @@ import {
 import { serverTimestamp } from "firebase/firestore";
 import { PROJECT_ID } from "../support/emulator";
 
+/**
+ * Tests for firebase/firestore.rules, including admin MFA, server-only liveLocations and the
+ * dashboard collections (backlog 3.4, 35.1-35.5; audit SEC-3, SEC-5).
+ */
+const RULES_FILE = "../../../firebase/firestore.rules";
+
 let testEnv: RulesTestEnvironment;
 
 const ALICE = "alice-uid";
@@ -19,14 +25,22 @@ const INVITE_ID = "a".repeat(64);
 const PUBLIC_KEY = "A".repeat(124);
 
 const asSurvivor = (uid: string) => testEnv.authenticatedContext(uid, { role: "survivor" }).firestore();
-const asAdmin = () => testEnv.authenticatedContext(ADMIN, { role: "admin" }).firestore();
+// Token claims after a password + TOTP sign-in (Identity Platform). A variable, not a literal,
+// because the library's token type does not list sign_in_second_factor.
+const SECOND_FACTOR = { sign_in_provider: "password", sign_in_second_factor: "totp" } as const;
+// An admin who signed in with a second factor.
+const asAdmin = () =>
+  testEnv.authenticatedContext(ADMIN, { role: "admin", firebase: SECOND_FACTOR }).firestore();
+// An admin with only a password sign-in: not an admin unless config/adminSecurity.mfaRequired is false.
+const asAdminWithoutMfa = () =>
+  testEnv.authenticatedContext(ADMIN, { role: "admin", firebase: { sign_in_provider: "password" } }).firestore();
 const asSignedOut = () => testEnv.unauthenticatedContext().firestore();
 const asTrusted = (uid: string) => testEnv.authenticatedContext(uid, { role: "trusted" }).firestore();
 
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
-    firestore: { rules: readFileSync(resolve(__dirname, "../../../firebase/firestore.rules"), "utf8") },
+    firestore: { rules: readFileSync(resolve(__dirname, RULES_FILE), "utf8") },
   });
 });
 
@@ -44,7 +58,15 @@ beforeEach(async () => {
     await db.doc(`pairings/${ALICE}:${BOB}`).set({ survivorUid: ALICE, trustedUid: BOB, status: "accepted" });
     await db.doc(`sharedProfiles/${ALICE}`).set({ fields: { situationSummary: "Shared" }, updatedAt: new Date(0) });
     await db.doc("conversations/conv-1/messages/msg-1").set({ senderUid: ALICE, body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", sentAt: new Date(0) });
-    await db.doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 53.5, lng: -113.5, at: new Date(0) });
+    await db.doc(`liveLocations/${ALICE}`).set({
+      latitude: 53.5,
+      longitude: -113.5,
+      accuracyMeters: 10,
+      viewers: [BOB],
+      updatedAt: new Date(0),
+    });
+    await db.doc(`userStatus/${ALICE}`).set({ status: "safe", lastSeenAt: new Date(0), updatedAt: new Date(0) });
+    await db.doc(`staffProfiles/${ADMIN}`).set({ displayName: "Staff", title: "", phone: "", email: "", updatedAt: new Date(0) });
     await db.doc("alerts/alert-1").set({ survivorUid: ALICE, recipientUids: [BOB], at: new Date(0) });
     await db.doc("supportCases/case-alice").set({ caseNumber: "CASE-ABC234", status: "open", displayName: null, createdAt: new Date(0), lastMessageAt: new Date(0) });
     await db.doc("supportCases/case-alice/messages/smsg-1").set({ body: "hello", fromStaff: false, sentAt: new Date(0) });
@@ -347,24 +369,218 @@ describe("conversations", () => {
 });
 
 describe("liveLocations", () => {
-  it("lets the owner write their own location", async () => {
-    await assertSucceeds(asSurvivor(ALICE).doc(`liveLocations/${ALICE}`).set({ viewers: [BOB], lat: 1, lng: 2, at: new Date() }));
+  const valid = { latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [BOB], updatedAt: serverTimestamp() };
+
+  it("stops the owner writing their own location at all (server-only, audit SEC-3)", async () => {
+    const db = asSurvivor(ALICE);
+    await assertFails(db.doc(`liveLocations/${ALICE}`).set(valid));
+    await assertFails(db.doc(`liveLocations/${ALICE}`).update({ latitude: 0 }));
+    await assertFails(db.doc(`liveLocations/${ALICE}`).delete());
+    await assertFails(db.doc(`liveLocations/${CAROL}`).set(valid));
+  });
+
+  it("stops the owner adding an arbitrary viewer or extra fields", async () => {
+    const db = asSurvivor(ALICE);
+    await assertFails(db.doc(`liveLocations/${ALICE}`).update({ viewers: [BOB, CAROL] }));
+    await assertFails(db.doc(`liveLocations/${ALICE}`).update({ notes: "anything" }));
+    await assertFails(db.doc(`liveLocations/${ALICE}`).set({ ...valid, viewers: [CAROL], extra: "x".repeat(1000) }));
+  });
+
+  it("stops other roles creating their own location doc", async () => {
+    await assertFails(asTrusted(BOB).doc(`liveLocations/${BOB}`).set(valid));
+    await assertFails(asAdmin().doc(`liveLocations/${ADMIN}`).set(valid));
   });
 
   it("stops anyone writing another user's location", async () => {
-    await assertFails(asTrusted(BOB).doc(`liveLocations/${ALICE}`).update({ lat: 0 }));
-    await assertFails(asAdmin().doc(`liveLocations/${ALICE}`).update({ lat: 0 }));
+    await assertFails(asTrusted(BOB).doc(`liveLocations/${ALICE}`).update({ latitude: 0 }));
+    await assertFails(asAdmin().doc(`liveLocations/${ALICE}`).update({ latitude: 0 }));
   });
 
-  it("lets the owner, a viewer and an admin read the location", async () => {
+  it("lets the owner, a viewer and an admin with MFA read the location", async () => {
     await assertSucceeds(asSurvivor(ALICE).doc(`liveLocations/${ALICE}`).get());
     await assertSucceeds(asTrusted(BOB).doc(`liveLocations/${ALICE}`).get());
     await assertSucceeds(asAdmin().doc(`liveLocations/${ALICE}`).get());
   });
 
+  it("lets the owner and an admin read a location doc that does not exist (sharing stopped)", async () => {
+    await assertSucceeds(asSurvivor(CAROL).doc(`liveLocations/${CAROL}`).get());
+    await assertSucceeds(asAdmin().doc(`liveLocations/${CAROL}`).get());
+  });
+
   it("stops a stranger or signed-out caller reading the location", async () => {
     await assertFails(asSurvivor(CAROL).doc(`liveLocations/${ALICE}`).get());
+    await assertFails(asTrusted(CAROL).doc(`liveLocations/${ALICE}`).get());
     await assertFails(asSignedOut().doc(`liveLocations/${ALICE}`).get());
+  });
+});
+
+describe("admin MFA gate", () => {
+  async function setConfig(data: object | null) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const ref = context.firestore().doc("config/adminSecurity");
+      if (data === null) await ref.delete();
+      else await ref.set(data);
+    });
+  }
+
+  it("denies an admin without a second factor when config/adminSecurity is missing", async () => {
+    const db = asAdminWithoutMfa();
+    await assertFails(db.doc(`liveLocations/${ALICE}`).get());
+    await assertFails(db.doc(`userStatus/${ALICE}`).get());
+    await assertFails(db.doc(`staffProfiles/${ADMIN}`).get());
+    await assertFails(db.doc("alerts/alert-1").get());
+    await assertFails(db.collection("auditLog").get());
+    await assertFails(db.doc(`users/${ALICE}`).get());
+    await assertFails(db.collection("users").where("role", "==", "survivor").get());
+  });
+
+  it("denies an admin without a second factor when mfaRequired is missing or not exactly false", async () => {
+    for (const data of [{ mfaRequired: true }, { mfaRequired: "false" }, { mfaRequired: 0 }, { other: 1 }]) {
+      await setConfig(data);
+      await assertFails(asAdminWithoutMfa().doc(`userStatus/${ALICE}`).get());
+    }
+  });
+
+  it("allows an admin without a second factor only when mfaRequired is false", async () => {
+    await setConfig({ mfaRequired: false });
+    const db = asAdminWithoutMfa();
+    await assertSucceeds(db.doc(`liveLocations/${ALICE}`).get());
+    await assertSucceeds(db.doc(`userStatus/${ALICE}`).get());
+    await assertSucceeds(db.collection("staffProfiles").get());
+    await assertSucceeds(db.collection("users").where("role", "==", "survivor").get());
+  });
+
+  it("allows an admin with a second factor while MFA is required", async () => {
+    await setConfig({ mfaRequired: true });
+    await assertSucceeds(asAdmin().doc(`userStatus/${ALICE}`).get());
+  });
+
+  it("never lets a second factor or the config switch make a non-admin an admin", async () => {
+    await setConfig({ mfaRequired: false });
+    const db = testEnv.authenticatedContext(CAROL, { role: "survivor", firebase: SECOND_FACTOR }).firestore();
+    await assertFails(db.doc(`userStatus/${ALICE}`).get());
+    await assertFails(db.collection("staffProfiles").get());
+    await assertFails(db.collection("users").where("role", "==", "survivor").get());
+  });
+});
+
+describe("userStatus", () => {
+  it("lets the owner and an admin read a status", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc(`userStatus/${ALICE}`).get());
+    await assertSucceeds(asAdmin().doc(`userStatus/${ALICE}`).get());
+    await assertSucceeds(asAdmin().collection("userStatus").get());
+  });
+
+  it("stops a viewer, a stranger or a signed-out caller reading a status", async () => {
+    await assertFails(asTrusted(BOB).doc(`userStatus/${ALICE}`).get());
+    await assertFails(asSurvivor(CAROL).doc(`userStatus/${ALICE}`).get());
+    await assertFails(asSurvivor(ALICE).collection("userStatus").get());
+    await assertFails(asSignedOut().doc(`userStatus/${ALICE}`).get());
+  });
+
+  it("stops every client writing a status", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asAdmin()]) {
+      await assertFails(db.doc(`userStatus/${ALICE}`).update({ status: "safe" }));
+      await assertFails(db.doc(`userStatus/${ALICE}`).delete());
+      await assertFails(db.doc(`userStatus/${CAROL}`).set({ status: "safe" }));
+    }
+  });
+});
+
+describe("staffProfiles", () => {
+  it("lets an admin read and list staff profiles", async () => {
+    await assertSucceeds(asAdmin().doc(`staffProfiles/${ADMIN}`).get());
+    await assertSucceeds(asAdmin().collection("staffProfiles").get());
+  });
+
+  it("stops non-admins reading staff profiles", async () => {
+    await assertFails(asSurvivor(ALICE).doc(`staffProfiles/${ADMIN}`).get());
+    await assertFails(asTrusted(BOB).collection("staffProfiles").get());
+    await assertFails(asSignedOut().doc(`staffProfiles/${ADMIN}`).get());
+  });
+
+  it("stops every client, even the admin it belongs to, writing a staff profile", async () => {
+    await assertFails(asAdmin().doc(`staffProfiles/${ADMIN}`).update({ title: "Boss" }));
+    await assertFails(asAdmin().doc("staffProfiles/other").set({ displayName: "x" }));
+    await assertFails(asSurvivor(ALICE).doc(`staffProfiles/${ALICE}`).set({ displayName: "x" }));
+  });
+});
+
+describe("config", () => {
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("config/adminSecurity").set({ mfaRequired: true });
+    });
+  });
+
+  it("lets any signed-in user read config", async () => {
+    await assertSucceeds(asSurvivor(ALICE).doc("config/adminSecurity").get());
+    await assertSucceeds(asTrusted(BOB).doc("config/adminSecurity").get());
+    await assertSucceeds(asAdminWithoutMfa().doc("config/adminSecurity").get());
+  });
+
+  it("stops a signed-out caller reading config", async () => {
+    await assertFails(asSignedOut().doc("config/adminSecurity").get());
+  });
+
+  it("stops every client, including an admin, switching MFA off", async () => {
+    for (const db of [asSurvivor(ALICE), asAdmin(), asAdminWithoutMfa()]) {
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }));
+      await assertFails(db.doc("config/adminSecurity").update({ mfaRequired: false }));
+      await assertFails(db.doc("config/adminSecurity").delete());
+    }
+  });
+
+  // config/adminSecurity.mfaRequired == false turns the admin second-factor check off, so no
+  // client may ever write it: not a signed-in user, and not an admin, with or without MFA.
+  it("denies a signed-in user and a signed-in admin writing mfaRequired, even when the doc is missing", async () => {
+    const writers = {
+      survivor: asSurvivor(ALICE),
+      trusted: asTrusted(BOB),
+      adminWithMfa: asAdmin(),
+      adminWithoutMfa: asAdminWithoutMfa(),
+    };
+    for (const db of Object.values(writers)) {
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }));
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }, { merge: true }));
+      await assertFails(db.doc("config/adminSecurity").update({ mfaRequired: false }));
+    }
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const stored = await context.firestore().doc("config/adminSecurity").get();
+      expect(stored.data()).toEqual({ mfaRequired: true });
+    });
+
+    // A missing doc means MFA is required; a client must not be able to create it as false.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("config/adminSecurity").delete();
+    });
+    for (const db of Object.values(writers)) {
+      await assertFails(db.doc("config/adminSecurity").set({ mfaRequired: false }));
+    }
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const stored = await context.firestore().doc("config/adminSecurity").get();
+      expect(stored.exists).toBe(false);
+    });
+  });
+});
+
+describe("admin dashboard queries", () => {
+  it("lets an admin list survivors from users and join their statuses", async () => {
+    const db = asAdmin();
+    const survivors = await assertSucceeds(db.collection("users").where("role", "==", "survivor").get());
+    expect(survivors.docs.map((d) => d.id)).toEqual([ALICE]);
+    await assertSucceeds(db.collection("userStatus").get());
+    await assertSucceeds(db.collection("alerts").where("status", "==", "active").get());
+  });
+
+  it("stops non-admins running the dashboard queries", async () => {
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asSignedOut()]) {
+      await assertFails(db.collection("users").where("role", "==", "survivor").get());
+      await assertFails(db.collection("userStatus").get());
+      await assertFails(db.collection("staffProfiles").get());
+      await assertFails(db.collection("alerts").where("status", "==", "active").get());
+      await assertFails(db.collection("liveLocations").get());
+    }
   });
 });
 

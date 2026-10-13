@@ -29,17 +29,23 @@ private class DocumentSharingUnavailable : IllegalStateException(
     "Remote document sharing is unavailable. Private imports and previews still work. A document Storage bucket and the approved sharing backend are required.",
 )
 
-class DocumentsViewModel(context: Context, private val repository: DocumentRepository,
+private class DocumentVaultLocked : IllegalStateException("Unlock the document vault first.")
+
+/** A null [repository] means staff mode: the local vault is never touched. */
+class DocumentsViewModel(context: Context, private val repository: DocumentRepository?,
     private val sharing: FirebaseDocumentSharing?, private val currentRole: suspend () -> Role?) : ViewModel() {
     private val resolver = context.applicationContext.contentResolver
     private val mutable = MutableStateFlow(DocumentsUiState())
     val state = mutable.asStateFlow()
     private fun documentService() = sharing ?: throw DocumentSharingUnavailable()
+    private fun vault() = repository ?: throw DocumentVaultLocked()
     init {
-        viewModelScope.launch {
-            try { repository.observeAll().collect { rows -> mutable.update { it.copy(documents = rows) } } }
-            catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutable.update { it.copy(error = "Private storage closed. Unlock again to load documents.") } }
+        repository?.let { vault ->
+            viewModelScope.launch {
+                try { vault.observeAll().collect { rows -> mutable.update { it.copy(documents = rows) } } }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { mutable.update { it.copy(error = "Private storage closed. Unlock again to load documents.") } }
+            }
         }
         refresh()
     }
@@ -53,10 +59,10 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             val cases = service.refreshCases()
             val shared = if (role == Role.ADMIN) service.sharedDocuments() else emptyList()
             val confirmed = if (role == Role.SURVIVOR) service.ownerSharedIds() else emptySet()
-            if (role == Role.SURVIVOR) repository.observeAll().first().forEach { row ->
-                if (row.shared != (row.id in confirmed)) repository.setShared(row.id, row.id in confirmed)
+            if (role == Role.SURVIVOR) vault().observeAll().first().forEach { row ->
+                if (row.shared != (row.id in confirmed)) vault().setShared(row.id, row.id in confirmed)
             }
-            val verified = if (role == Role.SURVIVOR) repository.observeAll().first().map { it.id }.toSet() else emptySet()
+            val verified = if (role == Role.SURVIVOR) vault().observeAll().first().map { it.id }.toSet() else emptySet()
             mutable.update { it.copy(cases = cases, shared = shared, confirmedShared = confirmed, verifiedIds = verified) }
         }
         mutable.update { it.copy(status = "Connections refreshed. Private documents stay on this device.") }
@@ -72,6 +78,7 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         mutable.update { it.copy(cases = cases, status = "Support case paired. Refresh to view documents explicitly shared with you.") }
     }
     fun import(uri: Uri, category: DocCategory, sensitive: Boolean, done: () -> Unit) = operation("Encrypting and saving on this device…") {
+        val vault = vault()
         val document = withContext(Dispatchers.IO) {
             var name = "Selected document"
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -91,32 +98,35 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
                 } finally { buffer.fill(0); output.wipe() }
             } ?: error("The selected file cannot be read")
             require(bytes.isNotEmpty()) { "Choose a nonempty file" }
-            repository.add(name, resolver.getType(uri) ?: "application/octet-stream", bytes, category, sensitive = sensitive)
+            vault.add(name, resolver.getType(uri) ?: "application/octet-stream", bytes, category, sensitive = sensitive)
         }
         done()
         mutable.update { it.copy(verifiedIds = it.verifiedIds + document.id, status = "${document.fileName} saved encrypted and private. Nothing was uploaded.") }
     }
     fun share(id: String, case: DocumentCase) = operation("Encrypting and uploading for the selected admin…") {
+        val vault = vault()
         mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id) }
-        val document = requireNotNull(repository.get(id))
+        val document = requireNotNull(vault.get(id))
         check(!document.shared) { "Stop the existing share before choosing another viewer" }
         require(document.sizeBytes <= DocumentTransferCipher.MAX_BYTES) { "Document exceeds the share size limit" }
-        val bytes = requireNotNull(repository.read(id)) { "Document file is unavailable" }
+        val bytes = requireNotNull(vault.read(id)) { "Document file is unavailable" }
         try { documentService().share(document, bytes, case) } finally { bytes.fill(0) }
-        repository.setShared(id, true)
+        vault.setShared(id, true)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared + id, status = "Encrypted upload confirmed. Authorized viewer: ${case.partnerUid}") }
     }
     fun revoke(id: String) = operation("Revoking remote document access…") {
+        val vault = vault()
         mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id) }
         documentService().revoke(id)
-        repository.setShared(id, false)
+        vault.setShared(id, false)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = "Future remote access revoked. Previously downloaded copies cannot be recalled.") }
     }
     fun preview(id: String) = operation("Opening encrypted document…",
         "Cannot preview this document. Its encrypted file may be missing or damaged. Close the preview and try another file.") {
-        val row = requireNotNull(repository.get(id))
+        val vault = vault()
+        val row = requireNotNull(vault.get(id))
         require(row.sizeBytes <= DocumentTransferCipher.MAX_BYTES) { "Document exceeds the preview size limit" }
-        val bytes = requireNotNull(repository.read(id))
+        val bytes = requireNotNull(vault.read(id))
         closePreview()
         mutable.update { it.copy(preview = DocumentPreview(row.fileName, row.mimeType, bytes), status = null) }
     }
@@ -140,7 +150,7 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
                 if (error !is TimeoutCancellationException) throw error
                 mutable.update { it.copy(error = "Operation timed out. Remote sharing changes are not confirmed; refresh or retry before relying on them.", status = null) }
             } catch (error: Exception) {
-                val message = if (error is DocumentSharingUnavailable) error.message else failureMessage
+                val message = if (error is DocumentSharingUnavailable || error is DocumentVaultLocked) error.message else failureMessage
                 mutable.update { it.copy(error = message, status = null) }
             } finally { mutable.update { it.copy(busy = false) } }
         }

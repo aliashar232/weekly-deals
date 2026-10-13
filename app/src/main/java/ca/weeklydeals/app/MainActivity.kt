@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.ui.documents.DocumentsViewModel
+import ca.weeklydeals.app.ui.documents.DocumentsScreen
 import ca.weeklydeals.app.ui.documents.DocumentsUiState
 import ca.weeklydeals.app.ui.archive.ArchiveViewModel
 import ca.weeklydeals.app.ui.archive.ArchiveUiState
@@ -1112,17 +1113,61 @@ fun WeeklyDealsApp(
                     } else null
                     val inboxState = inbox?.state?.collectAsStateWithLifecycle()?.value
                         ?: SupportInboxUiState(isLoading = false, errorMessage = "The support inbox isn't available right now.")
-                    BackHandler(enabled = inboxState.selectedCaseId != null) { inbox?.closeCase() }
-                    SupportInboxScreen(
-                        state = inboxState,
-                        onSelectCase = { inbox?.select(it) },
-                        onBack = { inbox?.closeCase() },
-                        onReply = { inbox?.reply(it) },
-                        onSignOut = {
-                            authViewModel.signOut()
-                            exitToCover()
-                        },
-                    )
+                    var documentsOpen by remember { mutableStateOf(false) }
+                    val documentContext = LocalContext.current.applicationContext
+                    val documentSharing = remember { getDocumentSharing() }
+                    // Staff have no private vault: a null repository keeps the view model in admin-only mode.
+                    val documents = if (documentSharing != null) {
+                        viewModel<DocumentsViewModel>(viewModelStoreOwner = inboxOwner) {
+                            DocumentsViewModel(documentContext, null, documentSharing, getCurrentRole)
+                        }
+                    } else null
+                    val documentsState = documents?.state?.collectAsStateWithLifecycle()?.value
+                        ?: DocumentsUiState(role = Role.ADMIN, error = "Document sharing is unavailable.")
+                    BackHandler(enabled = !documentsOpen && inboxState.selectedCaseId != null) { inbox?.closeCase() }
+                    BackHandler(enabled = documentsOpen) {
+                        if (documentsState.preview != null) documents?.closePreview() else documentsOpen = false
+                    }
+                    Column(Modifier.fillMaxSize()) {
+                        TextButton(
+                            onClick = {
+                                documents?.closePreview()
+                                documentsOpen = !documentsOpen
+                            },
+                            modifier = Modifier.testTag("staffDocuments"),
+                        ) {
+                            Text(if (documentsOpen) "← Support inbox" else "Shared documents")
+                        }
+                        if (documentsOpen) {
+                            DocumentsScreen(
+                                state = documentsState,
+                                pendingUri = null,
+                                onPick = {},
+                                onImport = { _, _, _ -> },
+                                onCreateInvite = {},
+                                onAcceptInvite = { documents?.acceptInvite(it) },
+                                onRefresh = { documents?.refresh() },
+                                onShare = { _, _ -> },
+                                onRevoke = {},
+                                onPreview = {},
+                                onPreviewShared = { documents?.previewShared(it) },
+                                onClosePreview = { documents?.closePreview() },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            SupportInboxScreen(
+                                state = inboxState,
+                                onSelectCase = { inbox?.select(it) },
+                                onBack = { inbox?.closeCase() },
+                                onReply = { inbox?.reply(it) },
+                                onSignOut = {
+                                    authViewModel.signOut()
+                                    exitToCover()
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }

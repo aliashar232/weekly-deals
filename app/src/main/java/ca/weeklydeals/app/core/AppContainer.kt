@@ -71,9 +71,10 @@ class AppContainer(private val context: Context) {
                 FirebaseAuthRepository(
                     auth = clients.auth,
                     firestore = clients.firestore,
-                    functions = clients.functions,
-                    // Trusted sign-up sends this device's public key; null without a cipher.
-                    currentUserPublicKey = conversationCipher?.let { cipher -> { cipher.publicKeyForCurrentUser() } },
+                    redeemTrustedInvite = { code ->
+                        checkNotNull(firebasePairingDataSource) { "Firebase pairing is unavailable." }
+                            .acceptInviteForTrustedSignup(code)
+                    },
                 )
             }
             ?: UnavailableAuthRepository

@@ -5,6 +5,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import ca.weeklydeals.app.data.auth.TrustedInviteException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Date
@@ -149,6 +150,85 @@ class FirebasePairingDataSource(
             myPublicKey = key,
         )
         return pairing.also {
+            cipher.requireCurrentPublicKey(it.myPublicKey)
+            remember(it)
+        }
+    }
+
+    /**
+     * Redeems a survivor invite while creating a new trusted account. The role document, invite
+     * consumption, pairing, and conversation are one Firestore batch so a rejected code cannot
+     * leave a half-created account role or pairing behind. Firestore rules validate the matching
+     * after-write documents in the same batch.
+     */
+    suspend fun acceptInviteForTrustedSignup(code: String): TrustedContactPairing {
+        val trustedUid = auth.currentUser?.uid ?: error("Sign in to accept an invite.")
+        val normalizedCode = normalizeCode(code)
+        val key = cipher.publicKeyForCurrentUser()
+        val inviteId = sha256(normalizedCode)
+        val inviteRef = firestore.collection(INVITES).document(inviteId)
+        val invite = inviteRef.get().await()
+        if (!invite.exists()) throw TrustedInviteException.Invalid()
+
+        val survivorUid = invite.getString("survivorUid") ?: throw TrustedInviteException.Invalid()
+        if (survivorUid == trustedUid) throw TrustedInviteException.Invalid()
+        if (invite.getString("status") != "pending") throw TrustedInviteException.Invalid()
+        val expiresAt = invite.getTimestamp("expiresAt")?.toDate()?.time
+            ?: throw TrustedInviteException.Invalid()
+        if (expiresAt <= System.currentTimeMillis()) throw TrustedInviteException.Expired()
+
+        val survivorKey = invite.getString("survivorPublicKey") ?: throw TrustedInviteException.Invalid()
+        val contactId = invite.getString("contactId") ?: throw TrustedInviteException.Invalid()
+        val pairingId = pairingId(survivorUid, trustedUid)
+        val conversationId = pairingId
+        val userRef = firestore.collection("users").document(trustedUid)
+        val pairingRef = firestore.collection(PAIRINGS).document(pairingId)
+        val conversationRef = firestore.collection(CONVERSATIONS).document(conversationId)
+        val batch = firestore.batch()
+        batch.set(userRef, mapOf("role" to "trusted", "createdAt" to FieldValue.serverTimestamp()))
+        batch.update(
+            inviteRef,
+            mapOf(
+                "trustedUid" to trustedUid,
+                "trustedPublicKey" to key,
+                "status" to "accepted",
+                "acceptedAt" to FieldValue.serverTimestamp(),
+            ),
+        )
+        batch.set(
+            pairingRef,
+            mapOf(
+                "survivorUid" to survivorUid,
+                "trustedUid" to trustedUid,
+                "status" to "accepted",
+                "contactId" to contactId,
+                "conversationId" to conversationId,
+                "inviteId" to inviteId,
+                "survivorPublicKey" to survivorKey,
+                "trustedPublicKey" to key,
+                "createdAt" to FieldValue.serverTimestamp(),
+            ),
+        )
+        batch.set(
+            conversationRef,
+            mapOf(
+                "members" to listOf(survivorUid, trustedUid),
+                "kind" to "TRUSTED",
+                "pairingId" to pairingId,
+                "archived" to false,
+                "createdAt" to FieldValue.serverTimestamp(),
+            ),
+        )
+        batch.commit().await()
+
+        return TrustedContactPairing(
+            pairingId = pairingId,
+            conversationId = conversationId,
+            contactId = "",
+            partnerUid = survivorUid,
+            partnerPublicKey = survivorKey,
+            myPublicKey = key,
+        ).also {
             cipher.requireCurrentPublicKey(it.myPublicKey)
             remember(it)
         }

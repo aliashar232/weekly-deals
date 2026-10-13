@@ -12,6 +12,8 @@ import org.junit.Test
 
 class AuthManagerTest {
 
+    private val invite = "ABCDEFGHJKLMNPQRSTUV"
+
     private val repository = FakeAuthRepository()
     private val manager = AuthManager(repository)
 
@@ -79,9 +81,9 @@ class AuthManagerTest {
 
     @Test
     fun `signUp normalises an invite code and passes it with the trusted role`() = runTest {
-        assertEquals(AuthResult.Success(Role.TRUSTED), manager.signUp("sam@example.test", "password1", Role.TRUSTED, " abcd2345 "))
+        assertEquals(AuthResult.Success(Role.TRUSTED), manager.signUp("sam@example.test", "password1", Role.TRUSTED, " abcdefgh-jklmnpqrstuv "))
 
-        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.TRUSTED, "ABCD2345")), repository.calls)
+        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.TRUSTED, invite)), repository.calls)
     }
 
     @Test
@@ -92,17 +94,27 @@ class AuthManagerTest {
     }
 
     @Test
+    fun `trusted sign-up requires the survivor invite`() = runTest {
+        assertEquals(
+            AuthResult.Failure(AuthError.InviteRequired),
+            manager.signUp("sam@example.test", "password1", Role.TRUSTED),
+        )
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test
     fun `signUp rejects an invite code for a non-trusted role or in the wrong format without calling the repository`() = runTest {
-        assertEquals(AuthResult.Failure(AuthError.PermissionDenied), manager.signUp("sam@example.test", "password1", Role.SURVIVOR, "ABCD2345"))
+        assertEquals(AuthResult.Failure(AuthError.PermissionDenied), manager.signUp("sam@example.test", "password1", Role.SURVIVOR, invite))
         assertEquals(AuthResult.Failure(AuthError.InvalidInvite), manager.signUp("sam@example.test", "password1", Role.TRUSTED, "ABC"))
         assertEquals(AuthResult.Failure(AuthError.InvalidInvite), manager.signUp("sam@example.test", "password1", Role.TRUSTED, "ABCD234!"))
         assertTrue(repository.calls.isEmpty())
     }
 
     @Test
-    fun `invite code is eight characters from A-Z and 2-9, case-insensitive`() {
-        listOf("ABCD2345", "abcd2345", " ZZZZ9999 ").forEach { assertTrue(it, AuthManager.isValidInviteCode(it)) }
-        listOf("", "ABCD234", "ABCD23456", "ABCD2341", "ABCD2340", "ABCD-234").forEach { assertFalse(it, AuthManager.isValidInviteCode(it)) }
+    fun `invite code is twenty characters from the survivor code alphabet`() {
+        listOf(invite, invite.lowercase(), " abcdefgh-jklmnpqrstuv ").forEach { assertTrue(it, AuthManager.isValidInviteCode(it)) }
+        listOf("", "ABCDEFGHJKLMNPQRSTU", "ABCDEFGHJKLMNPQRSTUVX", "ABCDEFGHJKLMNPQRSTU0", "ABCDEFGHJKLMNPQRSTUI")
+            .forEach { assertFalse(it, AuthManager.isValidInviteCode(it)) }
     }
 
     @Test

@@ -13,17 +13,18 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import java.io.IOException
 
-/** Maps Firebase Authentication, Firestore and Cloud Functions failures to [AuthError]. */
+/** Maps Firebase Authentication, Firestore and invite-redemption failures to [AuthError]. */
 internal object AuthErrorMapper {
     private const val INVALID_EMAIL = "ERROR_INVALID_EMAIL"
     private const val EXPIRED = "expired"
 
     /**
      * [inviteSignUp] is true for a trusted sign-up that redeems an invite code (#10). Then the
-     * callable's not-found, invalid-argument and failed-precondition mean a bad code, and its
-     * deadline-exceeded whose message says "expired" means an expired code.
+     * malformed, unknown, or expired direct-Firestore invite becomes a safe sign-up message.
      */
     fun map(error: Throwable, inviteSignUp: Boolean = false): AuthError = when (error) {
+        is TrustedInviteException.Expired -> AuthError.InviteExpired
+        is TrustedInviteException.Invalid -> AuthError.InvalidInvite
         // Before its parent, FirebaseAuthInvalidCredentialsException.
         is FirebaseAuthWeakPasswordException -> AuthError.WeakPassword
         is FirebaseAuthInvalidCredentialsException ->

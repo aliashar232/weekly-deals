@@ -16,6 +16,9 @@ sealed interface AuthError {
     data object RoleAlreadySet : AuthError
     data object PermissionDenied : AuthError
 
+    /** Trusted-person sign-up always starts with an invite from the survivor. */
+    data object InviteRequired : AuthError
+
     /** The sign-up invite code is unknown, malformed or already used (#10). */
     data object InvalidInvite : AuthError
 
@@ -28,4 +31,10 @@ sealed interface AuthError {
 interface MfaChallenge {
     /** Second factors the account has enrolled, e.g. "totp". */
     val factorIds: List<String>
+}
+
+/** Domain failures from redeeming a survivor's one-time invite during trusted sign-up. */
+sealed class TrustedInviteException(message: String) : Exception(message) {
+    class Invalid : TrustedInviteException("That invite code is invalid or already used.")
+    class Expired : TrustedInviteException("That invite code has expired.")
 }

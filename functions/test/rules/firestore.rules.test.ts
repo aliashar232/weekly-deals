@@ -21,6 +21,7 @@ const ALICE = "alice-uid";
 const BOB = "bob-uid";
 const ADMIN = "admin-uid";
 const CAROL = "carol-uid";
+const NEW_TRUSTED = "new-trusted-signup";
 const INVITE_ID = "a".repeat(64);
 const PUBLIC_KEY = "A".repeat(124);
 
@@ -691,6 +692,55 @@ describe("pairings, invites and supportCases", () => {
     await assertSucceeds(asSurvivor(ALICE).doc(`pairings/${pairingId}`).get());
     await assertSucceeds(asTrusted(CAROL).doc(`conversations/${pairingId}`).get());
     await assertFails(asTrusted(BOB).doc(`pairings/${pairingId}`).get());
+  });
+
+  it("creates a trusted role and redeems its invite atomically during sign-up", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`invites/${INVITE_ID}`).set({
+        survivorUid: ALICE,
+        trustedUid: "",
+        status: "pending",
+        contactId: "local-contact-1",
+        survivorPublicKey: PUBLIC_KEY,
+        trustedPublicKey: "",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+    });
+
+    const db = testEnv.authenticatedContext(NEW_TRUSTED).firestore();
+    const pairingId = `${ALICE}:${NEW_TRUSTED}`;
+    const batch = db.batch();
+    batch.set(db.doc(`users/${NEW_TRUSTED}`), { role: "trusted", createdAt: serverTimestamp() });
+    batch.update(db.doc(`invites/${INVITE_ID}`), {
+      trustedUid: NEW_TRUSTED,
+      trustedPublicKey: PUBLIC_KEY,
+      status: "accepted",
+      acceptedAt: serverTimestamp(),
+    });
+    batch.set(db.doc(`pairings/${pairingId}`), {
+      survivorUid: ALICE,
+      trustedUid: NEW_TRUSTED,
+      status: "accepted",
+      contactId: "local-contact-1",
+      conversationId: pairingId,
+      inviteId: INVITE_ID,
+      survivorPublicKey: PUBLIC_KEY,
+      trustedPublicKey: PUBLIC_KEY,
+      createdAt: serverTimestamp(),
+    });
+    batch.set(db.doc(`conversations/${pairingId}`), {
+      members: [ALICE, NEW_TRUSTED],
+      kind: "TRUSTED",
+      pairingId,
+      archived: false,
+      createdAt: serverTimestamp(),
+    });
+
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(db.doc(`users/${NEW_TRUSTED}`).get());
+    await assertSucceeds(db.doc(`pairings/${pairingId}`).get());
+    await assertSucceeds(db.doc(`conversations/${pairingId}`).get());
   });
 
   it("does not let a client invent a pairing without consuming a matching invite", async () => {

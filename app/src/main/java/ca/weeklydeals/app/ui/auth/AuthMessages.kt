@@ -21,6 +21,7 @@ internal object AuthMessages {
         AuthError.Network -> "Can't connect right now. Check your connection and try again."
         AuthError.TooManyRequests -> "Too many attempts. Try again later."
         is AuthError.MfaRequired -> MFA_PROMPT
+        AuthError.InviteRequired -> "Enter the invite code shared by the survivor."
         AuthError.InvalidInvite -> "That code isn't valid. Check it and try again."
         AuthError.InviteExpired -> "That code has expired. Ask for a new one."
         AuthError.RoleAlreadySet,

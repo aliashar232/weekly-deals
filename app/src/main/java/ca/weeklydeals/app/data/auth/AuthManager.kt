@@ -12,7 +12,7 @@ class AuthManager(private val repository: AuthRepository) {
 
     /**
      * A non-blank [inviteCode] (#10) is normalised with [normalizeInviteCode], must match
-     * [isValidInviteCode] and is only accepted with [Role.TRUSTED]. A blank code is no code.
+     * [isValidInviteCode] and is only accepted with [Role.TRUSTED]. Trusted sign-up requires one.
      */
     suspend fun signUp(email: String, password: String, role: Role, inviteCode: String? = null): AuthResult<Role> {
         val trimmed = email.trim()
@@ -20,6 +20,7 @@ class AuthManager(private val repository: AuthRepository) {
         return when {
             !isValidEmail(trimmed) -> AuthResult.Failure(AuthError.InvalidEmail)
             !isValidPassword(password) -> AuthResult.Failure(AuthError.WeakPassword)
+            role == Role.TRUSTED && code == null -> AuthResult.Failure(AuthError.InviteRequired)
             code != null && role != Role.TRUSTED -> AuthResult.Failure(AuthError.PermissionDenied)
             code != null && !isValidInviteCode(code) -> AuthResult.Failure(AuthError.InvalidInvite)
             else -> repository.signUp(trimmed, password, role, code)
@@ -49,11 +50,12 @@ class AuthManager(private val repository: AuthRepository) {
     companion object {
         const val MIN_PASSWORD_LENGTH = 8
         const val PIN_LENGTH = 6
-        const val INVITE_CODE_LENGTH = 8
+        const val INVITE_CODE_LENGTH = 20
         private const val MAX_EMAIL_LENGTH = 254
+        private const val INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
         private val EMAIL = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$")
-        private val INVITE_CODE = Regex("^[A-Z2-9]{$INVITE_CODE_LENGTH}$")
+        private val INVITE_CODE = Regex("^[$INVITE_CODE_ALPHABET]{$INVITE_CODE_LENGTH}$")
 
         /** Plain email format check; surrounding spaces are ignored. */
         fun isValidEmail(email: String): Boolean {
@@ -67,9 +69,11 @@ class AuthManager(private val repository: AuthRepository) {
         fun isValidPin(pin: String): Boolean = pin.length == PIN_LENGTH && pin.all { it in '0'..'9' }
 
         /** Invite codes are entered case-insensitively; surrounding spaces are ignored. */
-        fun normalizeInviteCode(code: String): String = code.trim().uppercase()
+        fun normalizeInviteCode(code: String): String = code.trim().uppercase().filterNot { it.isWhitespace() || it == '-' }
 
-        /** Eight characters from A-Z and 2-9, after [normalizeInviteCode]. */
+        /** Twenty characters from the survivor invite alphabet, after [normalizeInviteCode]. */
         fun isValidInviteCode(code: String): Boolean = INVITE_CODE.matches(normalizeInviteCode(code))
+
+        fun isInviteCodeCharacter(character: Char): Boolean = character.uppercaseChar() in INVITE_CODE_ALPHABET
     }
 }

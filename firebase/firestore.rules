@@ -51,6 +51,12 @@ service cloud.firestore {
       return signedIn() && hasRole(request.auth.uid, role);
     }
 
+    // A new trusted account's role may be created in the same batch that consumes its invite.
+    function currentRoleAfter(role) {
+      return signedIn()
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == role;
+    }
+
     // New accounts store their immutable role in Firestore. Claims are only a legacy
     // fallback when that document does not exist; stale claims cannot override it.
     function documentRole(role) {
@@ -78,7 +84,7 @@ service cloud.firestore {
     }
 
     function inviteCanBePaired(inviteId, pairing) {
-      let invite = get(/databases/$(database)/documents/invites/$(inviteId)).data;
+      let invite = getAfter(/databases/$(database)/documents/invites/$(inviteId)).data;
       return inviteId is string
         && inviteId.matches('^[a-f0-9]{64}$')
         && invite.status == 'accepted'
@@ -239,7 +245,7 @@ service cloud.firestore {
         && request.resource.data.survivorUid is string
         && request.resource.data.trustedUid == request.auth.uid
         && request.resource.data.survivorUid != request.auth.uid
-        && currentRole('trusted')
+        && currentRoleAfter('trusted')
         && hasRole(request.resource.data.survivorUid, 'survivor')
         && request.resource.data.status == 'accepted'
         && request.resource.data.contactId is string
@@ -282,7 +288,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.expiresAt > request.time;
-      allow update: if currentRole('trusted')
+      allow update: if currentRoleAfter('trusted')
         && resource.data.status == 'pending'
         && resource.data.expiresAt > request.time
         && request.auth.uid != resource.data.survivorUid

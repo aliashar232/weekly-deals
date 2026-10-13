@@ -63,10 +63,10 @@ class AuthViewModelTest {
 
     @Test
     fun `an invite code signs up a trusted account with the code`() = runTest(dispatcher) {
-        viewModel.createAccount("sam@example.test", "password1", "abcd2345")
+        viewModel.createAccount("sam@example.test", "password1", "abcdefghjklmnpqrstuv")
         runCurrent()
 
-        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.TRUSTED, "ABCD2345")), repository.calls)
+        assertEquals(listOf(Call.SignUp("sam@example.test", "password1", Role.TRUSTED, "ABCDEFGHJKLMNPQRSTUV")), repository.calls)
         assertEquals(AuthFormState(completed = AuthCompletion.AccountCreated(Role.TRUSTED)), viewModel.state.value)
     }
 
@@ -74,7 +74,7 @@ class AuthViewModelTest {
     fun `a rejected invite code shows the cover-safe message`() = runTest(dispatcher) {
         repository.signUpResult = AuthResult.Failure(AuthError.InvalidInvite)
 
-        viewModel.createAccount("sam@example.test", "password1", "ABCD2345")
+        viewModel.createAccount("sam@example.test", "password1", "ABCDEFGHJKLMNPQRSTUV")
         runCurrent()
 
         assertEquals(

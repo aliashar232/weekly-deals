@@ -17,10 +17,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.functions.FirebaseFunctions
-import com.google.firebase.functions.FirebaseFunctionsException
-import com.google.firebase.functions.HttpsCallableReference
-import com.google.firebase.functions.HttpsCallableResult
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.just
@@ -41,13 +37,16 @@ class FirebaseAuthRepositoryTest {
     private val firestore = mockk<FirebaseFirestore>()
     private val users = mockk<CollectionReference>()
     private val userDocument = mockk<DocumentReference>()
-    private val functions = mockk<FirebaseFunctions>()
-    private val completeSignUp = mockk<HttpsCallableReference>()
     private val user = mockk<FirebaseUser> { every { uid } returns UID }
     private val logs = mutableListOf<String>()
-    private val repository = FirebaseAuthRepository(auth, firestore, functions, log = { logs += it })
-    private val inviteRepository =
-        FirebaseAuthRepository(auth, firestore, functions, log = { logs += it }, currentUserPublicKey = { PUBLIC_KEY })
+    private val redeemedCodes = mutableListOf<String>()
+    private val repository = FirebaseAuthRepository(auth, firestore, log = { logs += it })
+    private val inviteRepository = FirebaseAuthRepository(
+        auth,
+        firestore,
+        log = { logs += it },
+        redeemTrustedInvite = { code -> redeemedCodes += code },
+    )
 
     private fun <T> failed(error: Exception): Task<T> = Tasks.forException(error)
 
@@ -72,11 +71,6 @@ class FirebaseAuthRepositoryTest {
         every { userDocument.get() } returns Tasks.forResult(snapshot)
     }
 
-    private fun givenCompleteSignUpReturns(task: Task<HttpsCallableResult>) {
-        every { functions.getHttpsCallable("completeSignUp") } returns completeSignUp
-        every { completeSignUp.call(any()) } returns task
-    }
-
     // signUp
 
     @Test
@@ -96,19 +90,16 @@ class FirebaseAuthRepositoryTest {
     }
 
     @Test
-    fun `signUp saves the trusted role value`() = runTest {
-        givenCreateUserSucceeds()
-        every { user.getIdToken(true) } returns token(null)
-
-        assertEquals(AuthResult.Success(Role.TRUSTED), repository.signUp(EMAIL, PASSWORD, Role.TRUSTED))
-        verify { userDocument.set(match<Map<String, Any>> { it["role"] == "trusted" }) }
+    fun `signUp requires a pairing invite for a trusted account`() = runTest {
+        assertEquals(AuthResult.Failure(AuthError.InviteRequired), repository.signUp(EMAIL, PASSWORD, Role.TRUSTED))
+        verify { listOf(auth, firestore) wasNot Called }
     }
 
     @Test
     fun `signUp refuses ADMIN without touching Firebase`() = runTest {
         assertEquals(AuthResult.Failure(AuthError.PermissionDenied), repository.signUp(EMAIL, PASSWORD, Role.ADMIN))
 
-        verify { listOf(auth, firestore, functions) wasNot Called }
+        verify { listOf(auth, firestore) wasNot Called }
     }
 
     @Test
@@ -133,7 +124,7 @@ class FirebaseAuthRepositoryTest {
         every { userDocument.set(any()) } returns failed(firestoreError(FirebaseFirestoreException.Code.ALREADY_EXISTS))
         every { user.delete() } returns failed(FirebaseNetworkException("offline"))
 
-        val result = repository.signUp(EMAIL, PASSWORD, Role.TRUSTED)
+        val result = repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR)
 
         assertEquals(AuthResult.Failure(AuthError.RoleAlreadySet), result)
         verify { auth.signOut() }
@@ -145,7 +136,7 @@ class FirebaseAuthRepositoryTest {
             failed(FirebaseAuthUserCollisionException("ERROR_EMAIL_ALREADY_IN_USE", "taken"))
 
         assertEquals(AuthResult.Failure(AuthError.EmailAlreadyInUse), repository.signUp(EMAIL, PASSWORD, Role.SURVIVOR))
-        verify { listOf(firestore, functions) wasNot Called }
+        verify { listOf(firestore) wasNot Called }
     }
 
     @Test
@@ -172,17 +163,16 @@ class FirebaseAuthRepositoryTest {
     // signUp with an invite code (#10)
 
     @Test
-    fun `trusted sign-up sends the normalised invite code and the public key`() = runTest {
+    fun `trusted sign-up redeems the normalized survivor invite before completing`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(Tasks.forResult(callableResult()))
         every { user.getIdToken(true) } returns token("trusted")
 
-        val result = inviteRepository.signUp(EMAIL, PASSWORD, Role.TRUSTED, " abcd2345 ")
+        val result = inviteRepository.signUp(EMAIL, PASSWORD, Role.TRUSTED, " abcdefgh-jklmnpqrstuv ")
 
         assertEquals(AuthResult.Success(Role.TRUSTED), result)
+        assertEquals(listOf(INVITE_CODE), redeemedCodes)
         verifyOrder {
             auth.createUserWithEmailAndPassword(EMAIL, PASSWORD)
-            completeSignUp.call(mapOf("role" to "trusted", "inviteCode" to INVITE_CODE, "publicKey" to PUBLIC_KEY))
             user.getIdToken(true)
         }
         verify(exactly = 0) { user.delete() }
@@ -196,7 +186,7 @@ class FirebaseAuthRepositoryTest {
 
         assertEquals(AuthResult.Success(Role.SURVIVOR), inviteRepository.signUp(EMAIL, PASSWORD, Role.SURVIVOR, "  "))
         verify { userDocument.set(match<Map<String, Any>> { it.keys == setOf("role", "createdAt") && it["role"] == "survivor" }) }
-        verify { functions wasNot Called }
+        assertTrue(redeemedCodes.isEmpty())
     }
 
     @Test
@@ -206,16 +196,21 @@ class FirebaseAuthRepositoryTest {
             inviteRepository.signUp(EMAIL, PASSWORD, Role.SURVIVOR, INVITE_CODE),
         )
 
-        verify { listOf(auth, firestore, functions) wasNot Called }
+        verify { listOf(auth, firestore) wasNot Called }
     }
 
     @Test
     fun `trusted sign-up discards the account when the invite is rejected`() = runTest {
         givenCreateUserSucceeds()
-        givenCompleteSignUpReturns(failed(functionsError(FirebaseFunctionsException.Code.NOT_FOUND)))
         every { user.delete() } returns Tasks.forResult(null)
+        val rejectInvite = FirebaseAuthRepository(
+            auth,
+            firestore,
+            log = { logs += it },
+            redeemTrustedInvite = { throw TrustedInviteException.Invalid() },
+        )
 
-        val result = inviteRepository.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE)
+        val result = rejectInvite.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE)
 
         assertEquals(AuthResult.Failure(AuthError.InvalidInvite), result)
         verifyOrder {
@@ -224,49 +219,41 @@ class FirebaseAuthRepositoryTest {
         }
         verify(exactly = 0) { user.getIdToken(any()) }
         assertEquals(listOf("signUp failed: InvalidInvite"), logs)
-        assertTrue(logs.none { INVITE_CODE in it || PUBLIC_KEY in it })
+        assertTrue(logs.none { INVITE_CODE in it })
     }
 
     @Test
     fun `trusted sign-up reports an expired invite and discards the account`() = runTest {
         givenCreateUserSucceeds()
-        val expired = mockk<FirebaseFunctionsException>(relaxed = true) {
-            every { code } returns FirebaseFunctionsException.Code.DEADLINE_EXCEEDED
-            every { message } returns "That invite code has expired."
-        }
-        givenCompleteSignUpReturns(failed(expired))
         every { user.delete() } returns Tasks.forResult(null)
+        val expiredInvite = FirebaseAuthRepository(
+            auth,
+            firestore,
+            log = { logs += it },
+            redeemTrustedInvite = { throw TrustedInviteException.Expired() },
+        )
 
-        assertEquals(AuthResult.Failure(AuthError.InviteExpired), inviteRepository.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE))
+        assertEquals(AuthResult.Failure(AuthError.InviteExpired), expiredInvite.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE))
         verify { user.delete() }
     }
 
     @Test
-    fun `trusted sign-up discards the account when there is no public key`() = runTest {
+    fun `trusted sign-up discards the account when atomic invite redemption fails`() = runTest {
         givenCreateUserSucceeds()
         every { user.delete() } returns Tasks.forResult(null)
+        val offlineRedeemer = FirebaseAuthRepository(
+            auth,
+            firestore,
+            log = { logs += it },
+            redeemTrustedInvite = { throw FirebaseNetworkException("offline") },
+        )
 
-        val result = repository.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE)
-
-        assertEquals(AuthResult.Failure(AuthError.Unknown), result)
+        assertEquals(AuthResult.Failure(AuthError.Network), offlineRedeemer.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE))
         verifyOrder {
             user.delete()
             auth.signOut()
         }
-        verify(exactly = 0) { completeSignUp.call(any()) }
-    }
-
-    @Test
-    fun `trusted sign-up discards the account when reading the public key fails`() = runTest {
-        givenCreateUserSucceeds()
-        every { user.delete() } returns Tasks.forResult(null)
-        val failingKey = FirebaseAuthRepository(
-            auth, firestore, functions, log = { logs += it }, currentUserPublicKey = { error("keystore unavailable") },
-        )
-
-        assertEquals(AuthResult.Failure(AuthError.Unknown), failingKey.signUp(EMAIL, PASSWORD, Role.TRUSTED, INVITE_CODE))
-        verify { user.delete() }
-        verify(exactly = 0) { completeSignUp.call(any()) }
+        verify(exactly = 0) { user.getIdToken(any()) }
     }
 
     // signIn
@@ -396,7 +383,6 @@ class FirebaseAuthRepositoryTest {
         const val UID = "uid-1"
         const val EMAIL = "sam@example.test"
         const val PASSWORD = "fake-password-1"
-        const val INVITE_CODE = "ABCD2345"
-        const val PUBLIC_KEY = "fake-public-key"
+        const val INVITE_CODE = "ABCDEFGHJKLMNPQRSTUV"
     }
 }

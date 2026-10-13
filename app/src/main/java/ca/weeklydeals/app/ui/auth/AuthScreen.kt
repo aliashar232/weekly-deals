@@ -122,9 +122,13 @@ fun AuthScreen(
     val pinConfirmationError = if (confirmedPin != pin || confirmedPin.isEmpty()) {
         "PINs must match."
     } else null
-    val inviteCodeError = if (usingInvite && !AuthManager.isValidInviteCode(inviteCode)) {
-        "Enter the ${AuthManager.INVITE_CODE_LENGTH}-character code."
-    } else null
+    val inviteCodeError = when {
+        creatingAccount && effectiveRole == Role.TRUSTED && inviteCode.isBlank() ->
+            "Enter the invite code shared by the survivor."
+        usingInvite && !AuthManager.isValidInviteCode(inviteCode) ->
+            "Enter the ${AuthManager.INVITE_CODE_LENGTH}-character code."
+        else -> null
+    }
 
     // Inputs stay filled after a failed attempt so they can be corrected; leaving the screen clears them.
     val submit: () -> Unit = submit@{
@@ -238,22 +242,22 @@ fun AuthScreen(
                     keyboardType = KeyboardType.Password,
                 )
                 Spacer(Modifier.height(16.dp))
-                if (inviteCodeShown) {
+                if (inviteCodeShown || accountRole == Role.TRUSTED || usingInvite) {
                     AuthField(
                         label = "Invite code",
                         tag = "inviteCode",
                         value = inviteCode,
                         onValueChange = { value ->
                             inviteCode = value.uppercase()
-                                .filter { character -> character in 'A'..'Z' || character in '2'..'9' }
+                                .filter(AuthManager::isInviteCodeCharacter)
                                 .take(AuthManager.INVITE_CODE_LENGTH)
                         },
-                        placeholder = "${AuthManager.INVITE_CODE_LENGTH}-character code (optional)",
+                        placeholder = "${AuthManager.INVITE_CODE_LENGTH}-character code from the survivor",
                         error = inviteCodeError.takeIf { submitted },
                         imeAction = if (needsPin) ImeAction.Next else ImeAction.Done,
                         onDone = submit,
                     )
-                } else {
+                } else if (accountRole != Role.TRUSTED) {
                     TextButton(
                         onClick = { inviteCodeShown = true },
                         modifier = Modifier.testTag("inviteCodeToggle"),

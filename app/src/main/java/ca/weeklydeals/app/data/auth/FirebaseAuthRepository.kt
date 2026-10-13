@@ -7,7 +7,6 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -24,16 +23,17 @@ import kotlinx.coroutines.withContext
  * role in users/{uid} directly, which works on Firebase's free Spark plan without Cloud Functions.
  * Logs only the operation and error type, never emails, passwords, invite codes or messages.
  *
- * A trusted sign-up with an invite code (#10) instead calls the completeSignUp callable in
- * functions/, which redeems the code, pairs the accounts and saves the role in one step.
- * [currentUserPublicKey] returns this device's message public key, which that call sends.
+ * A trusted sign-up with an invite code (#10) redeems the Spark-compatible Firestore invite,
+ * creates the role, and creates the pairing and conversation in one atomic batch. The pairing
+ * source is injected so account creation stays independent of Firebase implementation details.
  */
 class FirebaseAuthRepository(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val functions: FirebaseFunctions,
     private val log: (String) -> Unit = ::debugLog,
-    private val currentUserPublicKey: (() -> String)? = null,
+    private val redeemTrustedInvite: suspend (String) -> Unit = {
+        error("Trusted-contact pairing is unavailable.")
+    },
 ) : AuthRepository {
 
     // Runs to the end even if the caller is cancelled, so a half-done sign-up still cleans up.
@@ -42,6 +42,7 @@ class FirebaseAuthRepository(
             if (role == Role.ADMIN) return@withContext failed("signUp", AuthError.PermissionDenied)
             val code = inviteCode?.let { AuthManager.normalizeInviteCode(it) }?.takeIf { it.isNotEmpty() }
             if (code != null && role != Role.TRUSTED) return@withContext failed("signUp", AuthError.PermissionDenied)
+            if (role == Role.TRUSTED && code == null) return@withContext failed("signUp", AuthError.InviteRequired)
 
             val user = try {
                 auth.createUserWithEmailAndPassword(email, password).await().user
@@ -49,31 +50,17 @@ class FirebaseAuthRepository(
                 return@withContext failed("signUp", e)
             } ?: return@withContext failed("signUp", AuthError.Unknown)
 
-            val inviteRequest = code?.let { redeemed ->
-                val publicKey = try {
-                    currentUserPublicKey?.invoke()?.takeIf { it.isNotBlank() }
-                } catch (_: Exception) {
-                    null
-                }
-                if (publicKey == null) {
-                    // The server cannot pair without the key, so no account is kept.
-                    discardAccount(user)
-                    return@withContext failed("signUp", AuthError.Unknown)
-                }
-                mapOf("role" to role.claim, "inviteCode" to redeemed, "publicKey" to publicKey)
-            }
-
             try {
-                if (inviteRequest == null) {
+                if (code == null) {
                     firestore.collection(USERS).document(user.uid).set(
                         mapOf("role" to role.claim, "createdAt" to FieldValue.serverTimestamp()),
                     ).await()
                 } else {
-                    functions.getHttpsCallable(COMPLETE_SIGN_UP).call(inviteRequest).await()
+                    redeemTrustedInvite(code)
                 }
             } catch (e: Exception) {
                 discardAccount(user)
-                return@withContext failed("signUp", AuthErrorMapper.map(e, inviteSignUp = code != null))
+                return@withContext failed("signUp", e, inviteSignUp = code != null)
             }
 
             try {
@@ -168,8 +155,8 @@ class FirebaseAuthRepository(
             failed(operation, e)
         }
 
-    private fun failed(operation: String, error: Throwable): AuthResult.Failure =
-        failed(operation, AuthErrorMapper.map(error))
+    private fun failed(operation: String, error: Throwable, inviteSignUp: Boolean = false): AuthResult.Failure =
+        failed(operation, AuthErrorMapper.map(error, inviteSignUp))
 
     private fun failed(operation: String, error: AuthError): AuthResult.Failure {
         log("$operation failed: ${error.name}")
@@ -178,7 +165,6 @@ class FirebaseAuthRepository(
 
     private companion object {
         const val USERS = "users"
-        const val COMPLETE_SIGN_UP = "completeSignUp"
         const val ROLE_CLAIM = "role"
         const val TAG = "AuthRepository"
 

@@ -27,7 +27,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ca.weeklydeals.app.core.AutoLock
+import ca.weeklydeals.app.core.ReportTyping
 import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.auth.Role
@@ -107,6 +110,7 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private var backgroundExit: (() -> Unit)? = null
+    private val autoLock by lazy { AutoLock(lifecycleScope) }
     private val container by lazy { (application as WeeklyDealsApplication).container }
     private val notificationOffer by lazy { NotificationOffer(this) }
 
@@ -122,58 +126,62 @@ class MainActivity : ComponentActivity() {
                 AuthViewModel(container.authManager, container.adminMfaRepository)
             }
             WeeklyDealsTheme {
-                WeeklyDealsApp(
-                    authViewModel = authViewModel,
-                    onPrivacyChanged = { privateScreen ->
-                        if (privateScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    },
-                    registerBackgroundExit = { backgroundExit = it },
-                    passcodeGate = container.passcodeGate,
-                    onSetUpPin = container::setUpPin,
-                    onUnlock = container::unlock,
-                    onLock = container::lock,
-                    getMessageRepository = { container.messageRepository },
-                    getContactRepository = { container.contactRepository },
-                    getDealRepository = { container.dealRepository },
-                    getNoteRepository = { container.noteRepository },
-                    getResourceRepository = { container.resourceRepository },
-                    getProfileRepository = { container.profileRepository },
-                    getDocumentRepository = { container.documentRepository },
-                    getDocumentSharing = { container.documentSharing },
-                    getProfileSharing = { container.profileSharing },
-                    getCurrentRole = { container.authManager.currentRole() },
-                    getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
-                    getFirebasePairingDataSource = { container.firebasePairingDataSource },
-                    getInboxSource = { container.inboxSource },
-                    getSupportGateway = { container.supportGateway },
-                    getSupportStaffGateway = { container.supportStaffGateway },
-                    getTrustedDashboardGateway = { container.trustedDashboardGateway },
-                    getLastSeenSharing = { container.lastSeenSharing },
-                    onUnlockTrustedVault = container::unlockTrustedVault,
-                    offerNotifications = notificationOffer::shouldOffer,
-                    onNotificationOfferAnswered = { allow ->
-                        notificationOffer.markOffered()
-                        if (allow) notificationPermission.launch(NotificationOffer.PERMISSION)
-                    },
-                    shareLocationContent = { modifier ->
-                        ShareLocationRoute(
-                            getLocationRepository = { container.locationRepository },
-                            getLiveLocationPublisher = { container.liveLocationPublisher },
-                            getDistressAlertSender = { container.distressAlertSender },
-                            modifier = modifier,
-                        )
-                    },
-                    adminContent = { authState, onExit, onOpenSupportInbox ->
-                        AdminRoute(
-                            authState = authState,
-                            repository = container.adminRepository,
-                            mfa = container.adminMfaRepository,
-                            onExit = onExit,
-                            onOpenSupportInbox = onOpenSupportInbox,
-                        )
-                    },
-                )
+                // Keyboard edits count as activity for the auto lock (#14).
+                ReportTyping(onTyping = autoLock::touch) {
+                    WeeklyDealsApp(
+                        authViewModel = authViewModel,
+                        onPrivacyChanged = { privateScreen ->
+                            if (privateScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        },
+                        registerBackgroundExit = { backgroundExit = it },
+                        registerAutoLock = { exit -> if (exit != null) autoLock.start(exit) else autoLock.stop() },
+                        passcodeGate = container.passcodeGate,
+                        onSetUpPin = container::setUpPin,
+                        onUnlock = container::unlock,
+                        onLock = container::lock,
+                        getMessageRepository = { container.messageRepository },
+                        getContactRepository = { container.contactRepository },
+                        getDealRepository = { container.dealRepository },
+                        getNoteRepository = { container.noteRepository },
+                        getResourceRepository = { container.resourceRepository },
+                        getProfileRepository = { container.profileRepository },
+                        getDocumentRepository = { container.documentRepository },
+                        getDocumentSharing = { container.documentSharing },
+                        getProfileSharing = { container.profileSharing },
+                        getCurrentRole = { container.authManager.currentRole() },
+                        getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
+                        getFirebasePairingDataSource = { container.firebasePairingDataSource },
+                        getInboxSource = { container.inboxSource },
+                        getSupportGateway = { container.supportGateway },
+                        getSupportStaffGateway = { container.supportStaffGateway },
+                        getTrustedDashboardGateway = { container.trustedDashboardGateway },
+                        getLastSeenSharing = { container.lastSeenSharing },
+                        onUnlockTrustedVault = container::unlockTrustedVault,
+                        offerNotifications = notificationOffer::shouldOffer,
+                        onNotificationOfferAnswered = { allow ->
+                            notificationOffer.markOffered()
+                            if (allow) notificationPermission.launch(NotificationOffer.PERMISSION)
+                        },
+                        shareLocationContent = { modifier ->
+                            ShareLocationRoute(
+                                getLocationRepository = { container.locationRepository },
+                                getLiveLocationPublisher = { container.liveLocationPublisher },
+                                getDistressAlertSender = { container.distressAlertSender },
+                                modifier = modifier,
+                            )
+                        },
+                        adminContent = { authState, onExit, onOpenSupportInbox ->
+                            AdminRoute(
+                                authState = authState,
+                                repository = container.adminRepository,
+                                mfa = container.adminMfaRepository,
+                                onExit = onExit,
+                                onOpenSupportInbox = onOpenSupportInbox,
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -184,6 +192,12 @@ class MainActivity : ComponentActivity() {
         backgroundExit?.invoke()
         // Also covers the cover screen, where the exit above is skipped; lock() is idempotent.
         container.lock()
+    }
+
+    /** Any touch restarts the auto lock countdown (#14). */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        autoLock.touch()
     }
 }
 
@@ -206,6 +220,8 @@ fun WeeklyDealsApp(
     authViewModel: AuthViewModel,
     onPrivacyChanged: (Boolean) -> Unit = {},
     registerBackgroundExit: ((() -> Unit)?) -> Unit = {},
+    /** Arms the auto lock with an exit while the survivor's real app is open, and disarms it with null (#14). */
+    registerAutoLock: ((() -> Unit)?) -> Unit = {},
     passcodeGate: PasscodeGate? = null,
     onSetUpPin: (String) -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
@@ -707,6 +723,12 @@ fun WeeklyDealsApp(
             if (screen != Screen.Cover) exitToCover()
         }
         onDispose { registerBackgroundExit(null) }
+    }
+    // The survivor's real app returns to the cover after a minute with no touch or typing (#14).
+    // Trusted, admin and support screens are not part of it.
+    DisposableEffect(screen == Screen.Dashboard) {
+        registerAutoLock(if (screen == Screen.Dashboard) ({ exitToCover() }) else null)
+        onDispose { registerAutoLock(null) }
     }
     // Trusted and admin screens have no cover behind them: Back leaves the app, which locks it.
     BackHandler(

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resources_personal_header">Your saved services</string>
+    <string name="resources_personal_empty">No services added yet.</string>
+    <string name="resources_added_by_you">Added by you</string>
+    <string name="resources_directory_header">Default directory</string>
+</resources>

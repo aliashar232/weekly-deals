@@ -46,7 +46,8 @@ import javax.crypto.spec.SecretKeySpec
 class KeyManager(
     context: Context,
     val gateFile: File = File(context.noBackupFilesDir, GATE_FILE_NAME),
-    private val wrapKeys: WrapKeyProvider = KeystoreWrapKeyProvider(context),
+    /** Also encrypts the gate's [PendingAttempts], under its own alias. */
+    internal val wrapKeys: WrapKeyProvider = KeystoreWrapKeyProvider(context),
 ) {
 
     private val random = SecureRandom()

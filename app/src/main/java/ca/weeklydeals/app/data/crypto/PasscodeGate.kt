@@ -49,12 +49,18 @@ sealed interface GateResult {
  * "DEALSGST" (8 ASCII bytes) | version u8 = 1 | failures i32 | blockedUntil i64 (UTC epoch ms)
  * ```
  * A missing or corrupt file means zero failures and no lockout.
+ *
+ * Every rejected code, including one typed during a lockout, also queues its time (never the
+ * text) in [attempts]; `AppContainer.unlock` moves the queue into the login history (#17).
+ * An ordinary search, or a code typed before any PIN exists, is not an attempt.
  */
 class PasscodeGate(
     private val keyManager: KeyManager,
     private val stateFile: File = keyManager.gateFile.resolveSibling(STATE_FILE_NAME),
     private val clock: () -> Long = System::currentTimeMillis,
     private val wait: suspend (Long) -> Unit = { delay(it) },
+    private val attempts: PendingAttempts =
+        PendingAttempts(keyManager.gateFile.resolveSibling(PendingAttempts.FILE_NAME), keyManager.wrapKeys),
 ) {
 
     private val mutex = Mutex()
@@ -71,6 +77,7 @@ class PasscodeGate(
             // A clock moved backwards must not stretch the lockout past the policy maximum.
             val remaining = (state.blockedUntil - clock()).coerceAtMost(MAX_DELAY_MS)
             if (remaining > 0) {
+                withContext(Dispatchers.IO) { attempts.add(clock()) }
                 wait(remaining)
                 return@withLock GateResult.Rejected
             }
@@ -86,8 +93,12 @@ class PasscodeGate(
 
             val failures = if (state.failures == Int.MAX_VALUE) Int.MAX_VALUE else state.failures + 1
             val delayMs = lockoutDelayMillis(failures)
-            val blockedUntil = if (delayMs > 0) clock() + delayMs else 0L
-            withContext(Dispatchers.IO) { writeState(GateState(failures, blockedUntil)) }
+            val now = clock()
+            val blockedUntil = if (delayMs > 0) now + delayMs else 0L
+            withContext(Dispatchers.IO) {
+                writeState(GateState(failures, blockedUntil))
+                attempts.add(now)
+            }
             if (delayMs > 0) wait(delayMs)
             GateResult.Rejected
         }

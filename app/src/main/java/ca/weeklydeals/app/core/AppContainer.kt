@@ -11,6 +11,7 @@ import ca.weeklydeals.app.data.auth.FirebaseAuthRepository
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
+import ca.weeklydeals.app.data.crypto.PendingAttempts
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
@@ -43,6 +44,7 @@ import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
+import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.support.SupportGateway
 import ca.weeklydeals.app.data.support.SupportStaffGateway
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
@@ -200,7 +202,12 @@ class AppContainer(private val context: Context) {
     val keyManager: KeyManager by lazy { KeyManager(context) }
 
     /** The hidden `#` + six digits entry of the cover search box, with its brute-force lockout. */
-    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager) }
+    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager, attempts = pendingAttempts) }
+
+    /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */
+    private val pendingAttempts: PendingAttempts by lazy {
+        PendingAttempts(keyManager.gateFile.resolveSibling(PendingAttempts.FILE_NAME), keyManager.wrapKeys)
+    }
 
     /**
      * The encrypted upload queue. It is independent of the PIN gate so queued SOS alerts can be
@@ -228,12 +235,16 @@ class AppContainer(private val context: Context) {
     private var documents: DocumentRepository? = null
     private var resources: ResourceRepository? = null
     private var location: LocationRepository? = null
+    private var unlockHistory: UnlockHistoryRepository? = null
 
     /** Null while locked. */
     val contactRepository: ContactRepository? get() = contacts
 
     /** Null while locked. */
     val noteRepository: NoteRepository? get() = notes
+
+    /** The login history (#17). Null while locked. */
+    val unlockHistoryRepository: UnlockHistoryRepository? get() = unlockHistory
 
     /** Null while locked. */
     val profileRepository: ProfileRepository? get() = profiles
@@ -291,6 +302,7 @@ class AppContainer(private val context: Context) {
             docsDir = File(context.filesDir, DOCS_DIR),
         )
         location = LocationModule.create(context, db)
+        unlockHistory = UnlockHistoryRepository(db.unlockAttemptDao).also(::recordUnlock)
         val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })
         resources = seeded
         seeding = appScope.launch {
@@ -352,10 +364,25 @@ class AppContainer(private val context: Context) {
         documents = null
         resources = null
         location = null
+        unlockHistory = null
         database?.close()
         database = null
         databaseKey?.let { Arrays.fill(it, 0) }
         databaseKey = null
+    }
+
+    /**
+     * Writes this unlock and the wrong codes queued since the last one into the login history,
+     * then empties the queue. Best effort: a failure keeps the queue for the next unlock and
+     * never stops the dashboard from opening.
+     */
+    private fun recordUnlock(history: UnlockHistoryRepository) {
+        try {
+            history.recordUnlock(failedAt = pendingAttempts.read())
+            pendingAttempts.clear()
+        } catch (e: RuntimeException) {
+            // Nothing to log: Logcat must not show unlock activity.
+        }
     }
 
     private companion object {

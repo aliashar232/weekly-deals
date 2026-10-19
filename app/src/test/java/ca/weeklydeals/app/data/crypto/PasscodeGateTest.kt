@@ -26,6 +26,7 @@ class PasscodeGateTest {
     private lateinit var dir: File
     private lateinit var gateFile: File
     private lateinit var stateFile: File
+    private lateinit var attempts: PendingAttempts
     private lateinit var keyManager: KeyManager
     private lateinit var gate: PasscodeGate
 
@@ -41,7 +42,8 @@ class PasscodeGateTest {
         gateFile = File(dir, KeyManager.GATE_FILE_NAME)
         stateFile = File(dir, PasscodeGate.STATE_FILE_NAME)
         keyManager = KeyManager(context, gateFile, wrapKeys)
-        gate = PasscodeGate(keyManager, clock = { now }, wait = { ms -> waits += ms })
+        attempts = PendingAttempts(File(dir, PendingAttempts.FILE_NAME), wrapKeys)
+        gate = PasscodeGate(keyManager, clock = { now }, wait = { ms -> waits += ms }, attempts = attempts)
     }
 
     @After
@@ -84,6 +86,7 @@ class PasscodeGateTest {
 
         assertFalse(stateFile.exists())
         assertTrue(waits.isEmpty())
+        assertEquals(emptyList<Long>(), attempts.read())
     }
 
     @Test
@@ -92,6 +95,38 @@ class PasscodeGateTest {
 
         assertFalse(stateFile.exists())
         assertTrue(waits.isEmpty())
+        assertEquals(emptyList<Long>(), attempts.read())
+    }
+
+    @Test
+    fun `each wrong code queues its time for the login history`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+
+        failTimes(1)
+        now += 5_000L
+        failTimes(1)
+
+        assertEquals(listOf(1_000_000L, 1_005_000L), attempts.read())
+    }
+
+    @Test
+    fun `a code typed during a lockout is queued as a failed attempt`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(4)
+
+        now += 10_000L
+        assertEquals(GateResult.Rejected, gate.submit(CODE))
+
+        assertEquals(List(4) { 1_000_000L } + 1_010_000L, attempts.read())
+    }
+
+    @Test
+    fun `the right code queues nothing`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+
+        assertTrue(gate.submit(CODE) is GateResult.Unlocked)
+
+        assertEquals(emptyList<Long>(), attempts.read())
     }
 
     @Test

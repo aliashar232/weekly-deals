@@ -12,6 +12,10 @@ interface UnlockAttemptDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun record(attempt: UnlockAttemptEntity)
 
+    /** Blocking, for the unlock's background thread; all rows are written or none. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    fun recordAll(attempts: List<UnlockAttemptEntity>)
+
     /** The most recent 50 attempts, newest first. */
     @Query("SELECT * FROM unlock_attempts ORDER BY at DESC LIMIT 50")
     fun observeRecent(): Flow<List<UnlockAttemptEntity>>

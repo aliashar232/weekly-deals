@@ -41,7 +41,7 @@ import javax.crypto.spec.SecretKeySpec
  * whose plaintext is the [KEY_BYTES]-byte database key.
  *
  * Calling [setUp] again replaces the stored key: anything encrypted under the old one
- * becomes unreadable.
+ * becomes unreadable. [rewrap] changes the PIN and keeps the key.
  */
 class KeyManager(
     context: Context,
@@ -61,6 +61,32 @@ class KeyManager(
      */
     fun setUp(pin: String) {
         val databaseKey = ByteArray(KEY_BYTES).also(random::nextBytes)
+        try {
+            wrap(databaseKey, pin)
+        } finally {
+            Arrays.fill(databaseKey, 0)
+        }
+    }
+
+    /**
+     * Changes the PIN (#42): unwraps the database key with [currentPin] and stores the same key
+     * wrapped under [newPin] with a fresh salt and IVs, so no data has to be re-encrypted
+     * (design doc 3.3.4). Returns false, leaving [gateFile] untouched, when [currentPin] is wrong
+     * or no key is stored. Throws if the Keystore or the file system fails; [gateFile] is
+     * replaced atomically, so it then still holds the old wrap.
+     */
+    fun rewrap(currentPin: String, newPin: String): Boolean {
+        val databaseKey = unlock(currentPin) ?: return false
+        try {
+            wrap(databaseKey, newPin)
+            return true
+        } finally {
+            Arrays.fill(databaseKey, 0)
+        }
+    }
+
+    /** Stores [databaseKey] wrapped under [pin] and the device key; the caller zeroes [databaseKey]. */
+    private fun wrap(databaseKey: ByteArray, pin: String) {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val innerIv = ByteArray(GCM_IV_BYTES).also(random::nextBytes)
         var inner: ByteArray? = null
@@ -77,7 +103,6 @@ class KeyManager(
 
             writeAtomically(gateFile, encodeGate(salt, outer))
         } finally {
-            Arrays.fill(databaseKey, 0)
             inner?.let { Arrays.fill(it, 0) }
         }
     }

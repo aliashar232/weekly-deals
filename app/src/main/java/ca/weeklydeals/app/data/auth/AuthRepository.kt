@@ -20,6 +20,13 @@ interface AuthRepository {
     /** Succeeds whether or not an account exists for [email], so the app never reveals that. */
     suspend fun sendPasswordReset(email: String): AuthResult<Unit>
 
+    /**
+     * Checks [password] against the signed-in account (forgotten Privacy PIN, #42) and returns
+     * its user ID. Fails with [AuthError.InvalidCredentials] when signed out or wrong. The default
+     * always fails, so an implementation that cannot verify never allows a reset.
+     */
+    suspend fun verifyPassword(password: String): AuthResult<String> = AuthResult.Failure(AuthError.Unknown)
+
     fun signOut()
 
     /** The role in the current ID token, or null if signed out, without a role, or unreadable. */

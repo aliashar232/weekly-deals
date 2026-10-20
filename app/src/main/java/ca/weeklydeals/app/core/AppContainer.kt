@@ -12,6 +12,7 @@ import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
+import ca.weeklydeals.app.data.crypto.PinOwner
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
@@ -57,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Manual dependency injection: creates app-wide objects on first use. If Firebase is not
@@ -270,15 +272,51 @@ class AppContainer(private val context: Context) {
      * cover app and sign-out is there too, so rewrapping would leave the survivor's notes,
      * documents and archived evidence permanently unreadable while handing the PIN to whoever
      * holds the phone. Re-entering the same PIN on a new install is a no-op too.
-     * Changing an existing PIN rewraps the existing key after unlocking with the old one; that
-     * is its own story. Wiping stored data belongs to #13 Data Erase, nowhere else.
+     * Changing an existing PIN is [changePin]; only the account recorded here as the PIN's owner
+     * can reset a forgotten one with [resetForgottenPin].
      *
      * Call while locked and off the main thread (PBKDF2, 600k iterations).
      */
     fun setUpPin(pin: String): Boolean {
         if (keyManager.isSetUp()) return false
+        firebaseClients?.auth?.currentUser?.uid?.let(pinOwner::record)
         keyManager.setUp(pin)
         return true
+    }
+
+    /** The account allowed to reset a forgotten PIN (#42). */
+    private val pinOwner: PinOwner by lazy { PinOwner(keyManager.gateFile.resolveSibling(PinOwner.FILE_NAME)) }
+
+    /**
+     * Change Passcode (#42): the same database key, now under [newPin]. False for a wrong
+     * [currentPin], which counts as a failed attempt; see [PasscodeGate.changePin].
+     */
+    suspend fun changePin(currentPin: String, newPin: String): Boolean = passcodeGate.changePin(currentPin, newPin)
+
+    /**
+     * Forgotten PIN (#42). [uid] must come from a password check of the signed-in account. When
+     * a PIN exists, only the account that set it may reset it, because the reset erases everything
+     * the old PIN protected: that key cannot be recovered without the PIN (design doc 3.3.4).
+     * Then [newPin] gets a fresh, empty store. With no PIN yet (a survivor signing in on a new
+     * phone) this sets the first one. Returns false, touching nothing, for another account.
+     *
+     * The outbox keeps any queued SOS alert: its key is not tied to the PIN.
+     */
+    suspend fun resetForgottenPin(uid: String, newPin: String): Boolean {
+        val allowed = withContext(Dispatchers.IO) {
+            (!keyManager.isSetUp() || pinOwner.isOwner(uid)).also { if (it) pinOwner.record(uid) }
+        }
+        if (!allowed) return false
+        // Reached from the cover, so normally already locked; the files must be closed to delete.
+        lock()
+        passcodeGate.reset(newPin, ::eraseSurvivorStore)
+        return true
+    }
+
+    /** Deletes what only the PIN-wrapped key can read: the survivor database and documents. */
+    private fun eraseSurvivorStore() {
+        context.deleteDatabase(DealsDatabase.FILE_NAME)
+        File(context.filesDir, DOCS_DIR).deleteRecursively()
     }
 
     /**

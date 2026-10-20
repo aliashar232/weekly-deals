@@ -33,9 +33,17 @@ import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 
-/** Cover-app settings. Account status uses neutral wording: no email, no role. */
+/**
+ * Cover-app settings. Account status uses neutral wording: no email, no role. [onResetPin]
+ * opens the forgotten Privacy PIN reset (#42.2); null hides it.
+ */
 @Composable
-fun CoverSettingsContent(signedIn: Boolean, onOpenAccount: () -> Unit, onSignOut: () -> Unit) {
+fun CoverSettingsContent(
+    signedIn: Boolean,
+    onOpenAccount: () -> Unit,
+    onSignOut: () -> Unit,
+    onResetPin: (() -> Unit)? = null,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -54,6 +62,10 @@ fun CoverSettingsContent(signedIn: Boolean, onOpenAccount: () -> Unit, onSignOut
                 color = DealsText,
             )
             HorizontalDivider(color = DealsBorder)
+            if (onResetPin != null) {
+                SettingsRow("Reset Privacy PIN", onResetPin)
+                HorizontalDivider(color = DealsBorder)
+            }
             SettingsRow("Log out", onSignOut)
         } else {
             SettingsRow("Login / Sign up", onOpenAccount)

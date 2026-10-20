@@ -121,6 +121,36 @@ class KeyManagerTest {
     }
 
     @Test
+    fun `rewrap moves the same key to the new pin and the old pin stops working`() {
+        val before = keyManager.unlock(PIN)!!
+        val oldGate = gateFile.readBytes()
+
+        assertTrue(keyManager.rewrap(PIN, NEW_PIN))
+
+        assertFalse(gateFile.readBytes().contentEquals(oldGate))
+        assertNull(keyManager.unlock(PIN))
+        assertArrayEquals(before, keyManager.unlock(NEW_PIN))
+    }
+
+    @Test
+    fun `rewrap with a wrong current pin changes nothing`() {
+        val oldGate = gateFile.readBytes()
+
+        assertFalse(keyManager.rewrap(WRONG_PIN, NEW_PIN))
+
+        assertArrayEquals(oldGate, gateFile.readBytes())
+        assertNull(keyManager.unlock(NEW_PIN))
+    }
+
+    @Test
+    fun `rewrap without a stored key fails and creates nothing`() {
+        val fresh = KeyManager(context, File(dir, "fresh/${KeyManager.GATE_FILE_NAME}"), wrapKeys)
+
+        assertFalse(fresh.rewrap(PIN, NEW_PIN))
+        assertFalse(fresh.isSetUp())
+    }
+
+    @Test
     fun `a KeyManager on a fresh temp file is not set up and cannot unlock`() {
         val fresh = KeyManager(context, File(dir, "other-${KeyManager.GATE_FILE_NAME}"), wrapKeys)
 
@@ -131,6 +161,7 @@ class KeyManagerTest {
     companion object {
         private const val PIN = "482913"
         private const val WRONG_PIN = "000000"
+        private const val NEW_PIN = "715264"
 
         /**
          * Software stand-in for the AndroidKeyStore. KeyManager asks for [KeyManager.WRAP_ALIAS] in

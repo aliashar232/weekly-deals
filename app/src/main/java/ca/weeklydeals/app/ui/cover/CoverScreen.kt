@@ -63,6 +63,7 @@ fun CoverScreen(
     onOpenAccount: () -> Unit,
     signedIn: Boolean = false,
     onSignOut: () -> Unit = {},
+    onResetPin: (() -> Unit)? = null,
     uiState: CoverUiState = CoverUiState(),
     onRetry: () -> Unit = {},
     onClearSearch: () -> Unit = {},
@@ -125,7 +126,12 @@ fun CoverScreen(
             }
             if (tab == CoverTab.Settings) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    CoverSettingsContent(signedIn = signedIn, onOpenAccount = onOpenAccount, onSignOut = onSignOut)
+                    CoverSettingsContent(
+                        signedIn = signedIn,
+                        onOpenAccount = onOpenAccount,
+                        onSignOut = onSignOut,
+                        onResetPin = onResetPin,
+                    )
                 }
             } else {
                 Row(

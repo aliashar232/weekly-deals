@@ -4,6 +4,8 @@ import app.cash.turbine.test
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.AuthCredential
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -21,11 +23,14 @@ import io.mockk.Called
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.Runs
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -316,6 +321,47 @@ class FirebaseAuthRepositoryTest {
         every { auth.sendPasswordResetEmail(EMAIL) } returns failed(FirebaseNetworkException("offline"))
 
         assertEquals(AuthResult.Failure(AuthError.Network), repository.sendPasswordReset(EMAIL))
+    }
+
+    // verifyPassword (#42)
+
+    @After
+    fun tearDown() {
+        unmockkStatic(EmailAuthProvider::class)
+    }
+
+    private fun givenSignedInWithEmail(): AuthCredential {
+        val credential = mockk<AuthCredential>()
+        mockkStatic(EmailAuthProvider::class)
+        every { EmailAuthProvider.getCredential(EMAIL, PASSWORD) } returns credential
+        every { auth.currentUser } returns user
+        every { user.email } returns EMAIL
+        return credential
+    }
+
+    @Test
+    fun `verifyPassword reauthenticates the signed-in account and returns its uid`() = runTest {
+        val credential = givenSignedInWithEmail()
+        every { user.reauthenticate(credential) } returns Tasks.forResult(null)
+
+        assertEquals(AuthResult.Success(UID), repository.verifyPassword(PASSWORD))
+    }
+
+    @Test
+    fun `verifyPassword with a wrong password is InvalidCredentials and logs no secret`() = runTest {
+        val credential = givenSignedInWithEmail()
+        every { user.reauthenticate(credential) } returns
+            failed(FirebaseAuthInvalidCredentialsException("ERROR_WRONG_PASSWORD", "bad"))
+
+        assertEquals(AuthResult.Failure(AuthError.InvalidCredentials), repository.verifyPassword(PASSWORD))
+        assertTrue(logs.none { it.contains(PASSWORD) || it.contains(EMAIL) })
+    }
+
+    @Test
+    fun `verifyPassword when signed out is InvalidCredentials`() = runTest {
+        every { auth.currentUser } returns null
+
+        assertEquals(AuthResult.Failure(AuthError.InvalidCredentials), repository.verifyPassword(PASSWORD))
     }
 
     // signOut, currentRole

@@ -63,6 +63,7 @@ import ca.weeklydeals.app.ui.resources.ResourcesScreen
 import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import ca.weeklydeals.app.ui.components.QuickExitButton
+import ca.weeklydeals.app.ui.settings.SurvivorSettingsScreen
 
 private enum class DashboardIcon {
     Contacts, Location, Messages, Assistant, Documents, Notes, Resources, Support,
@@ -92,6 +93,7 @@ private enum class DashboardDestination(
     Support("Support"),
     Updates("Updates", DashboardTab.Updates),
     Settings("Settings", DashboardTab.Settings),
+    ChangePin("Change Privacy PIN", DashboardTab.Settings),
 }
 
 private data class DashboardFeature(
@@ -171,12 +173,14 @@ fun DashboardScreen(
     /** Last-seen sharing switch (#31.3) shown on Trusted contacts. */
     lastSeenSharingCard: (@Composable () -> Unit)? = null,
     shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Change Passcode (#42.1); null keeps the prototype placeholder on the Settings tab. */
+    changePinContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf(if (startInDocuments) DashboardDestination.Documents else DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
-        destination = DashboardDestination.Home
+        destination = if (destination == DashboardDestination.ChangePin) DashboardDestination.Settings else DashboardDestination.Home
     }
 
     Scaffold(
@@ -215,6 +219,9 @@ fun DashboardScreen(
                         DashboardDestination.Updates -> "What's new from the people you trust"
                         DashboardDestination.Support ->
                             if (supportContent != null) "Private help from a support worker" else "Prototype preview"
+                        DashboardDestination.Settings ->
+                            if (changePinContent != null) "Your space, your way" else "Prototype preview"
+                        DashboardDestination.ChangePin -> "Keep your code private"
                         else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -393,6 +400,21 @@ fun DashboardScreen(
                     Text("← Your space")
                 }
                 supportContent(Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.Settings && changePinContent != null) {
+            SurvivorSettingsScreen(
+                onChangePin = { destination = DashboardDestination.ChangePin },
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
+        } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Settings },
+                    modifier = Modifier.testTag("changePinBack"),
+                ) {
+                    Text("← Settings")
+                }
+                changePinContent(Modifier.weight(1f))
             }
         } else {
             DashboardPlaceholder(

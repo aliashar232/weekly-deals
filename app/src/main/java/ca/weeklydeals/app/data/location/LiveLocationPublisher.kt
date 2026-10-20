@@ -14,9 +14,31 @@ interface LiveLocationPublisher {
 }
 
 /**
- * Starts a distress alert (needed by the 35.6 demo; the full SOS flow belongs to its own
- * story). Idempotent per [clientAlertId], so retries never create a second alert.
+ * Queues a distress alert in the encrypted outbox (backlog 22.3, design doc 3.3.5). The outbox
+ * worker sends it through `sendDistressAlert` as soon as there is a connection, even after Exit;
+ * the server ignores a repeat of the same [clientAlertId], so retries never create a second alert.
  */
-interface DistressAlertSender {
-    suspend fun send(clientAlertId: String, reading: LocationReading?): Boolean
+interface SosQueue {
+    /**
+     * Saves the alert and starts delivery. Queuing an id again sends it again straight away.
+     * Returns false when it cannot be queued, for example while signed out.
+     */
+    suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean
+
+    /** Waits up to [timeoutMillis] for the alert to be delivered or refused. */
+    suspend fun awaitOutcome(clientAlertId: String, timeoutMillis: Long): SosOutcome
+
+    /** How many alerts the server refused since the last call; they are then forgotten. */
+    suspend fun takeRefused(): Int
+}
+
+enum class SosOutcome {
+    /** The server has the alert. */
+    Delivered,
+
+    /** Still in the outbox: offline, or the server has not answered yet. It keeps retrying. */
+    Queued,
+
+    /** The server refused it for good, for example an expired session. */
+    Refused,
 }

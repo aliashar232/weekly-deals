@@ -17,14 +17,19 @@ import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
-import ca.weeklydeals.app.data.location.DistressAlertSender
+import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationModule
 import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.notifications.InboxSource
 import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
+import ca.weeklydeals.app.data.outbox.CloudOutboxSender
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
+import ca.weeklydeals.app.data.outbox.OutboxQueue
+import ca.weeklydeals.app.data.outbox.OutboxScheduler
+import ca.weeklydeals.app.data.outbox.OutboxSender
+import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
 import ca.weeklydeals.app.data.remote.FirebaseCallableInvoker
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
@@ -190,15 +195,28 @@ class AppContainer(private val context: Context) {
     /** Admin dashboard data (backlog 35.2-35.5); Security Rules allow it to admins only. */
     val adminRepository: AdminRepository by lazy { AdminModule.createRepository(firebaseClients) }
 
-    private val liveLocationSource by lazy {
-        firebaseClients?.let { FirebaseLiveLocationDataSource(FirebaseCallableInvoker(it.functions)) }
-    }
+    private val callableInvoker by lazy { firebaseClients?.let { FirebaseCallableInvoker(it.functions) } }
+
+    private val liveLocationSource by lazy { callableInvoker?.let(::FirebaseLiveLocationDataSource) }
 
     /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
     val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
 
-    /** Starts a distress alert (35.6 demo); null without Firebase. */
-    val distressAlertSender: DistressAlertSender? get() = liveLocationSource
+    /** The signed-in account, stored with each outbox item (22.3); null without Firebase or signed out. */
+    private fun currentUid(): String? = firebaseClients?.auth?.currentUser?.uid
+
+    /** Queues SOS alerts and chat messages until there is a connection (backlog 22.3). */
+    val outboxQueue: OutboxQueue by lazy {
+        OutboxQueue({ outboxDatabase.outboxDao }, ::currentUid, OutboxScheduler(context)::enqueue)
+    }
+
+    /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
+    val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
+
+    /** Delivers outbox items from `OutboxWorker`, also while the app is locked or closed (22.3). */
+    val outboxSender: OutboxSender by lazy {
+        CloudOutboxSender(::currentUid, { callableInvoker }, { firebaseMessageDataSource })
+    }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }
@@ -333,7 +351,7 @@ class AppContainer(private val context: Context) {
         contacts = ContactRepository(db.contactDao)
         notes = NoteRepository(db.noteDao)
         profiles = ProfileRepository(db.profileDao)
-        messages = MessageRepository(db.conversationDao, db.messageDao)
+        messages = MessageRepository(db.conversationDao, db.messageDao).also(::showRefusedMessages)
         documents = DocumentRepository(
             documentDao = db.documentDao,
             keysetDao = db.documentKeysetDao,
@@ -407,6 +425,20 @@ class AppContainer(private val context: Context) {
         database = null
         databaseKey?.let { Arrays.fill(it, 0) }
         databaseKey = null
+    }
+
+    /**
+     * Messages the server refused for good while the app was locked turn "Not sent" in their chat
+     * (design doc 3.3.4) and leave the outbox. Best effort, like [recordUnlock].
+     */
+    private fun showRefusedMessages(repository: MessageRepository) {
+        appScope.launch {
+            try {
+                outboxQueue.takeRefusedIds(OutboxKind.MESSAGE).forEach { repository.markFailed(it) }
+            } catch (e: Exception) {
+                // The next unlock tries again; lock() may have closed the database meanwhile.
+            }
+        }
     }
 
     /**

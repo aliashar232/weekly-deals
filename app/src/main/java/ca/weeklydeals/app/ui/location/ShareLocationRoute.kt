@@ -24,7 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ca.weeklydeals.app.data.location.DistressAlertSender
+import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationRepository
 
@@ -44,12 +44,12 @@ private val LOCATION_PERMISSIONS = arrayOf(
 fun ShareLocationRoute(
     getLocationRepository: () -> LocationRepository?,
     getLiveLocationPublisher: () -> LiveLocationPublisher?,
-    getDistressAlertSender: () -> DistressAlertSender?,
+    getSosQueue: () -> SosQueue?,
     modifier: Modifier = Modifier,
 ) {
     val repository = getLocationRepository()
     val publisher = getLiveLocationPublisher()
-    val sender = getDistressAlertSender()
+    val sender = getSosQueue()
     // A new unlock builds a new repository on a new database, so key the ViewModel on the
     // dependencies' identities rather than reusing one bound to a closed database.
     val key = "shareLocation:" + listOf(repository, publisher, sender).joinToString(":") {

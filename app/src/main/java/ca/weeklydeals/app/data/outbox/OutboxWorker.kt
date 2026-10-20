@@ -19,9 +19,10 @@ import kotlinx.coroutines.CancellationException
  *
  * An alert that cannot be delivered must stay queued, because the
  * recipient's safety depends on it. So while PENDING items remain after a
- * pass the worker returns [ListenableWorker.Result.retry], and WorkManager
- * runs it again (default exponential backoff, still behind the network
- * constraint set by [OutboxScheduler]).
+ * pass the worker books one more run, through [rescheduleAfter], for when the
+ * earliest of them is due. It runs behind the same network constraint set by
+ * [OutboxScheduler], so queued items go out once the phone reconnects. Only an
+ * unexpected failure of the outbox itself falls back to WorkManager's backoff.
  *
  * The worker never holds a key: [dbProvider] hands it the DAO of the
  * already-open [OutboxDatabase] owned by `AppContainer`, and is only called
@@ -34,13 +35,17 @@ class OutboxWorker(
     params: WorkerParameters,
     private val dbProvider: () -> OutboxDao,
     private val sender: OutboxSender,
+    private val rescheduleAfter: (delayMillis: Long) -> Unit,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result =
         try {
             val dao = dbProvider()
-            drain(dao, System.currentTimeMillis())
-            if (dao.pendingCount() == 0) Result.success() else Result.retry()
+            val now = clock()
+            drain(dao, now)
+            dao.nextDueAt()?.let { dueAt -> rescheduleAfter((dueAt - now).coerceAtLeast(0L)) }
+            Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -82,6 +87,7 @@ class OutboxWorker(
     class Factory(
         private val dbProvider: () -> OutboxDao,
         private val sender: OutboxSender,
+        private val rescheduleAfter: (delayMillis: Long) -> Unit,
     ) : WorkerFactory() {
         override fun createWorker(
             appContext: Context,
@@ -89,7 +95,7 @@ class OutboxWorker(
             workerParameters: WorkerParameters,
         ): ListenableWorker? =
             if (workerClassName == OutboxWorker::class.java.name) {
-                OutboxWorker(appContext, workerParameters, dbProvider, sender)
+                OutboxWorker(appContext, workerParameters, dbProvider, sender, rescheduleAfter)
             } else {
                 null
             }

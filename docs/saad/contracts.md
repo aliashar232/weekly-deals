@@ -10,7 +10,7 @@ This covers backlog stories 3 (Location) and 35 (Admin Dashboard), plus the cont
 | `LocationRepository` with `refresh(): LocationResult`, `lastKnown()` and `observeLastKnown()` | `data/location/LocationRepository.kt` | `LocationResult` is `Success`, `PermissionMissing` or `Unavailable`. The repository exists only while the app is unlocked. |
 | `LocationModule.create(context, db)` | `data/location/LocationModule.kt` | Called by `AppContainer.unlock`. It currently returns `UnavailableLocationRepository`. |
 | `LiveLocationPublisher` with `publish(reading)` and `stopSharing()` | `data/location/LiveLocationPublisher.kt` | Calls the `updateLiveLocation` and `stopLiveLocation` callables (3.4). |
-| `DistressAlertSender.send(clientAlertId, reading?)` | `data/location/LiveLocationPublisher.kt` | Calls the `sendDistressAlert` callable. This is the minimal piece for the 35.6 demo (flagged: SOS belongs to another story). |
+| `SosQueue.queue(clientAlertId, reading?)` | `data/location/LiveLocationPublisher.kt` | Saves the alert in the outbox (22.3). `CloudOutboxSender` then calls the `sendDistressAlert` callable once there is a connection, with the outbox client ID as `clientAlertId`. |
 | `UserStatus` with `SAFE("safe")`, `IN_DANGER("in_danger")` and `UNKNOWN("unknown")` | `data/admin/AdminModels.kt` | `fromWire()` maps anything it doesn't recognise to `UNKNOWN`. |
 | `UserStatusEntry`, `AlertEntry`, `StaffProfile`, `LiveLocationEntry` | `data/admin/AdminModels.kt` | |
 | `AdminRepository` | `data/admin/AdminRepository.kt` | Provides `observeUserStatuses`, `observeActiveAlerts`, `observeLiveLocation(uid)`, `observeStaff`, `resolveAlert` and `assignStaff`. |
@@ -22,7 +22,7 @@ This covers backlog stories 3 (Location) and 35 (Admin Dashboard), plus the cont
 | Admin custom claim | `role == "admin"` | The claim key is `FirebaseAuthRepository.ROLE_CLAIM` (`"role"`) and the value is `Role.ADMIN.claim`. |
 
 ### Navigation (lead-owned)
-- **Survivor dashboard:** the `ShareLocation` destination renders `ShareLocationRoute(getLocationRepository, getLiveLocationPublisher, getDistressAlertSender, modifier)` from `ui/location/ShareLocationRoute.kt`. It's passed in through the `shareLocationContent` slot of `DashboardScreen`.
+- **Survivor dashboard:** the `ShareLocation` destination renders `ShareLocationRoute(getLocationRepository, getLiveLocationPublisher, getSosQueue, modifier)` from `ui/location/ShareLocationRoute.kt`. It's passed in through the `shareLocationContent` slot of `DashboardScreen`.
 - **Admin dashboard:** `Screen.Admin` in `MainActivity` renders `AdminRoute(authState, repository, mfa, onExit)` from `ui/admin/AdminRoute.kt`.
   - **Entry:** cover → Settings → Log in → a successful sign-in with `Role.ADMIN` (`AuthCompletion.SignedIn(ADMIN)`).
   - **Exit:** `onExit` signs the admin out and returns to the cover.

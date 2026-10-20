@@ -1,0 +1,116 @@
+package ca.weeklydeals.app.data.outbox
+
+import androidx.room.Room
+import ca.weeklydeals.app.data.location.LocationReading
+import ca.weeklydeals.app.data.location.SosOutcome
+import ca.weeklydeals.app.data.outbox.entity.OutboxKind
+import ca.weeklydeals.app.data.outbox.entity.OutboxStatus
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+// runBlocking, not runTest: Room's Flow emits on its own threads, which virtual time would skip.
+@RunWith(RobolectricTestRunner::class)
+class OutboxQueueTest {
+
+    private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), OutboxDatabase::class.java)
+        .allowMainThreadQueries()
+        .build()
+    private val dao = db.outboxDao
+    private var uid: String? = "survivor-uid"
+    private var scheduled = 0
+    private val queue = OutboxQueue({ dao }, { uid }, { scheduled++ }, clock = { 5_000L })
+    private val reading = LocationReading(53.5461, -113.4938, 12.0, 1_000L)
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun `an SOS is stored due now with its account and location, then the drain starts`() = runBlocking {
+        assertTrue(queue.queue("alert-1", reading))
+
+        val item = dao.get("alert-1")!!
+        assertEquals(OutboxKind.SOS, item.kind)
+        assertEquals(5_000L, item.nextAttemptAt)
+        assertEquals(SosPayload("survivor-uid", reading), SosPayload.fromJson(item.payloadJson))
+        assertEquals(1, scheduled)
+    }
+
+    @Test
+    fun `queuing the same alert again keeps one item and makes it due now`() = runBlocking {
+        queue.queue("alert-1", reading)
+        dao.reschedule("alert-1", attempts = 3, nextAttemptAt = 999_999L)
+
+        queue.queue("alert-1", reading)
+
+        assertEquals(1, dao.count())
+        assertEquals(5_000L, dao.get("alert-1")!!.nextAttemptAt)
+        assertEquals(0, dao.get("alert-1")!!.attempts)
+    }
+
+    @Test
+    fun `nothing is queued while signed out`() = runBlocking {
+        uid = null
+
+        assertFalse(queue.queue("alert-1", reading))
+        assertFalse(queue.queueMessage("message-1", "conversation-1", "Q2lwaGVy"))
+
+        assertEquals(0, dao.count())
+        assertEquals(0, scheduled)
+    }
+
+    @Test
+    fun `a message is stored with its ciphertext only`() = runBlocking {
+        assertTrue(queue.queueMessage("message-1", "conversation-1", "Q2lwaGVy"))
+
+        val item = dao.get("message-1")!!
+        assertEquals(OutboxKind.MESSAGE, item.kind)
+        assertEquals(MessagePayload("survivor-uid", "conversation-1", "Q2lwaGVy"), MessagePayload.fromJson(item.payloadJson))
+    }
+
+    @Test
+    fun `awaitOutcome reports delivered once the item leaves the outbox`() = runBlocking {
+        queue.queue("alert-1", reading)
+
+        val outcome = async { queue.awaitOutcome("alert-1", 5_000L) }
+        delay(100)
+        dao.delete("alert-1")
+
+        assertEquals(SosOutcome.Delivered, outcome.await())
+    }
+
+    @Test
+    fun `awaitOutcome reports refused and queued`() = runBlocking {
+        queue.queue("alert-1", reading)
+        queue.queue("alert-2", reading)
+        dao.markFailed("alert-1")
+
+        assertEquals(SosOutcome.Refused, queue.awaitOutcome("alert-1", 5_000L))
+        assertEquals(SosOutcome.Queued, queue.awaitOutcome("alert-2", 200L))
+    }
+
+    @Test
+    fun `refused items are handed over once and leave the outbox, pending ones stay`() = runBlocking {
+        queue.queueMessage("message-1", "conversation-1", "Q2lwaGVy")
+        queue.queueMessage("message-2", "conversation-1", "Q2lwaGVy")
+        queue.queue("alert-1", reading)
+        dao.markFailed("message-1")
+        dao.markFailed("alert-1")
+
+        assertEquals(listOf("message-1"), queue.takeRefusedIds(OutboxKind.MESSAGE))
+        assertEquals(1, queue.takeRefused())
+        assertEquals(emptyList<String>(), queue.takeRefusedIds(OutboxKind.MESSAGE))
+        assertEquals(OutboxStatus.PENDING, dao.get("message-2")!!.status)
+        assertEquals(1, dao.count())
+    }
+}

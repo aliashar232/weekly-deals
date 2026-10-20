@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import ca.weeklydeals.app.data.outbox.entity.OutboxItem
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface OutboxDao {
@@ -47,6 +48,21 @@ interface OutboxDao {
     /** Items still waiting to be delivered, due now or later; FAILED rows excluded. */
     @Query("SELECT COUNT(*) FROM outbox_items WHERE status = 'PENDING'")
     suspend fun pendingCount(): Int
+
+    /** When the next PENDING item is due, or null when nothing is waiting. */
+    @Query("SELECT MIN(nextAttemptAt) FROM outbox_items WHERE status = 'PENDING'")
+    suspend fun nextDueAt(): Long?
+
+    /** Emits the item, then null once it is delivered and deleted. */
+    @Query("SELECT * FROM outbox_items WHERE clientId = :clientId")
+    fun observe(clientId: String): Flow<OutboxItem?>
+
+    /** Items of [kind] (an [ca.weeklydeals.app.data.outbox.entity.OutboxKind] name) the server refused. */
+    @Query("SELECT * FROM outbox_items WHERE status = 'FAILED' AND kind = :kind")
+    suspend fun failed(kind: String): List<OutboxItem>
+
+    @Query("DELETE FROM outbox_items WHERE status = 'FAILED' AND kind = :kind")
+    suspend fun deleteFailed(kind: String)
 
     @Query("DELETE FROM outbox_items")
     suspend fun clear()

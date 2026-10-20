@@ -1,0 +1,124 @@
+package ca.weeklydeals.app.data.outbox
+
+import ca.weeklydeals.app.data.outbox.entity.OutboxItem
+import ca.weeklydeals.app.data.outbox.entity.OutboxKind
+import ca.weeklydeals.app.data.remote.CallableInvoker
+import ca.weeklydeals.app.data.remote.CloudFunctions
+import ca.weeklydeals.app.data.remote.EncryptedMessageWriter
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.functions.FirebaseFunctionsException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONException
+
+/**
+ * Delivers outbox items (backlog 22.3, design doc 3.3.5). The item's client ID is the
+ * idempotency key, so a retry after a lost response never creates a second alert or message:
+ * - SOS calls `sendDistressAlert` with the client ID as `clientAlertId`; the server ignores repeats.
+ * - MESSAGE writes the ciphertext with the client ID as its Firestore document ID. Messages are
+ *   append-only, so a repeat is refused; when that happens, a message already on the server
+ *   from the same account counts as delivered.
+ *
+ * Network trouble, timeouts and server errors retry with the worker's backoff. A refusal the
+ * server will repeat (bad request, no permission, signed out) marks the item FAILED; it is shown
+ * after the next unlock. An item queued by another account than the one signed in now is
+ * refused rather than sent under the wrong name. [invoker] and [messages] are null without
+ * Firebase; items then stay queued. Nothing about an item is logged.
+ */
+class CloudOutboxSender(
+    private val currentUid: () -> String?,
+    private val invoker: () -> CallableInvoker?,
+    private val messages: () -> EncryptedMessageWriter?,
+    private val timeoutMillis: Long = TIMEOUT_MS,
+) : OutboxSender {
+
+    override suspend fun send(item: OutboxItem): SendResult =
+        try {
+            when (item.kind) {
+                OutboxKind.SOS -> sendSos(item)
+                OutboxKind.MESSAGE -> sendMessage(item)
+                // Document shares and acknowledgements do not use the outbox yet; keep, never drop.
+                OutboxKind.DOC_SHARE, OutboxKind.ACK -> SendResult.Retry
+            }
+        } catch (e: JSONException) {
+            // A payload this version cannot read will never become readable.
+            SendResult.Rejected
+        }
+
+    private suspend fun sendSos(item: OutboxItem): SendResult {
+        val payload = SosPayload.fromJson(item.payloadJson)
+        accountCheck(payload.senderUid)?.let { return it }
+        val callable = invoker() ?: return SendResult.Retry
+        val data = mutableMapOf<String, Any?>("clientAlertId" to item.clientId)
+        payload.reading?.let {
+            data["latitude"] = it.latitude
+            data["longitude"] = it.longitude
+            data["accuracyMeters"] = it.accuracyMeters
+        }
+        return attempt { callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data) }
+    }
+
+    private suspend fun sendMessage(item: OutboxItem): SendResult {
+        val payload = MessagePayload.fromJson(item.payloadJson)
+        accountCheck(payload.senderUid)?.let { return it }
+        val writer = messages() ?: return SendResult.Retry
+        val result = attempt { writer.write(payload.remoteConversationId, item.clientId, payload.ciphertext) }
+        if (result != SendResult.Rejected) return result
+        // A lost response or an earlier timed-out write may have delivered it already.
+        return try {
+            when (withTimeoutOrNull(timeoutMillis) { writer.exists(payload.remoteConversationId, item.clientId, payload.senderUid) }) {
+                true -> SendResult.Ok
+                false -> SendResult.Rejected
+                null -> SendResult.Retry
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            classify(e)
+        }
+    }
+
+    /** Null when [senderUid] is signed in; otherwise the item cannot be sent as queued. */
+    private fun accountCheck(senderUid: String): SendResult? =
+        if (currentUid() == senderUid) null else SendResult.Rejected
+
+    private suspend fun attempt(block: suspend () -> Unit): SendResult =
+        try {
+            // Offline, a Firestore write never completes on its own; a timeout counts as a retry.
+            if (withTimeoutOrNull(timeoutMillis) { block() } == null) SendResult.Retry else SendResult.Ok
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            classify(e)
+        }
+
+    companion object {
+        const val TIMEOUT_MS = 15_000L
+
+        // NOT_FOUND is not here: for a callable it means the function is not deployed (the Spark
+        // plan), which deploying fixes, so an SOS keeps retrying instead of being given up.
+        private val PERMANENT_FUNCTIONS = setOf(
+            FirebaseFunctionsException.Code.INVALID_ARGUMENT,
+            FirebaseFunctionsException.Code.PERMISSION_DENIED,
+            FirebaseFunctionsException.Code.UNAUTHENTICATED,
+            FirebaseFunctionsException.Code.FAILED_PRECONDITION,
+            FirebaseFunctionsException.Code.OUT_OF_RANGE,
+        )
+
+        private val PERMANENT_FIRESTORE = setOf(
+            FirebaseFirestoreException.Code.INVALID_ARGUMENT,
+            FirebaseFirestoreException.Code.PERMISSION_DENIED,
+            FirebaseFirestoreException.Code.UNAUTHENTICATED,
+            FirebaseFirestoreException.Code.NOT_FOUND,
+            FirebaseFirestoreException.Code.FAILED_PRECONDITION,
+            FirebaseFirestoreException.Code.OUT_OF_RANGE,
+        )
+
+        /** Only a refusal the server will repeat is permanent; anything else may pass later. */
+        fun classify(error: Exception): SendResult = when (error) {
+            is FirebaseFunctionsException -> if (error.code in PERMANENT_FUNCTIONS) SendResult.Rejected else SendResult.Retry
+            is FirebaseFirestoreException -> if (error.code in PERMANENT_FIRESTORE) SendResult.Rejected else SendResult.Retry
+            else -> SendResult.Retry
+        }
+    }
+}

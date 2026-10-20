@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,12 +26,24 @@ interface ConversationMessageCipher {
     suspend fun decrypt(remoteConversationId: String, ciphertext: String): String
 }
 
+/**
+ * Writes chat messages that are already encrypted; what the outbox worker uses (backlog 22.3).
+ * The message ID is the document ID, so writing the same message twice can never add a copy.
+ */
+interface EncryptedMessageWriter {
+    /** Writes [ciphertext] as [messageId] in [remoteConversationId], as the signed-in account. */
+    suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String)
+
+    /** True when [messageId] is already on the server, written by [senderUid]. */
+    suspend fun exists(remoteConversationId: String, messageId: String, senderUid: String): Boolean
+}
+
 /** Firestore transport for append-only, ciphertext-only chat messages. */
 class FirebaseMessageDataSource(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth,
     private val cipher: ConversationMessageCipher,
-) {
+) : EncryptedMessageWriter {
     /**
      * Listens to the paired conversation and writes decrypted messages into the
      * SQLCipher-backed local repository. The returned registration must be removed when the
@@ -92,23 +105,31 @@ class FirebaseMessageDataSource(
             }
     }
 
-    /** Writes an encrypted outgoing message using its local ID as the immutable Firestore ID. */
-    suspend fun send(remoteConversationId: String, message: MessageEntity) {
+    /** Encrypts [message] for [remoteConversationId]; the outbox stores only this ciphertext. */
+    suspend fun encrypt(remoteConversationId: String, message: MessageEntity): String {
         require(remoteConversationId.isNotBlank()) { "Remote conversation ID is blank" }
+        return withContext(Dispatchers.IO) { cipher.encrypt(remoteConversationId, message.body) }
+    }
+
+    /** Writes an encrypted outgoing message using its local ID as the immutable Firestore ID. */
+    override suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String) {
         val uid = auth.currentUser?.uid ?: throw IllegalStateException("Sign in to send messages.")
-        val ciphertext = withContext(Dispatchers.IO) {
-            cipher.encrypt(remoteConversationId, message.body)
-        }
         val payload = mapOf(
             "senderUid" to uid,
             "body" to ciphertext,
             "sentAt" to FieldValue.serverTimestamp(),
         )
+        messageRef(remoteConversationId, messageId).set(payload).await()
+    }
+
+    override suspend fun exists(remoteConversationId: String, messageId: String, senderUid: String): Boolean {
+        val snapshot = messageRef(remoteConversationId, messageId).get(Source.SERVER).await()
+        return snapshot.exists() && snapshot.getString("senderUid") == senderUid
+    }
+
+    private fun messageRef(remoteConversationId: String, messageId: String) =
         firestore.collection(FirestorePaths.CONVERSATIONS)
             .document(remoteConversationId)
             .collection(FirestorePaths.MESSAGES)
-            .document(message.id)
-            .set(payload)
-            .await()
-    }
+            .document(messageId)
 }

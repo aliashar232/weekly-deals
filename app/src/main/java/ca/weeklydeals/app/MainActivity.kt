@@ -60,6 +60,7 @@ import ca.weeklydeals.app.ui.resources.ResourcesViewModel
 import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.NotePhotoImporter
+import ca.weeklydeals.app.data.outbox.OutboxQueue
 import ca.weeklydeals.app.data.remote.FirebaseMessageDataSource
 import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.ui.auth.AuthCompletion
@@ -158,6 +159,7 @@ class MainActivity : ComponentActivity() {
                         getProfileSharing = { container.profileSharing },
                         getCurrentRole = { container.authManager.currentRole() },
                         getFirebaseMessageDataSource = { container.firebaseMessageDataSource },
+                        getOutboxQueue = { container.outboxQueue },
                         getFirebasePairingDataSource = { container.firebasePairingDataSource },
                         getInboxSource = { container.inboxSource },
                         getSupportGateway = { container.supportGateway },
@@ -174,7 +176,7 @@ class MainActivity : ComponentActivity() {
                             ShareLocationRoute(
                                 getLocationRepository = { container.locationRepository },
                                 getLiveLocationPublisher = { container.liveLocationPublisher },
-                                getDistressAlertSender = { container.distressAlertSender },
+                                getSosQueue = { container.sosQueue },
                                 modifier = modifier,
                             )
                         },
@@ -250,6 +252,8 @@ fun WeeklyDealsApp(
     getProfileSharing: () -> ProfileSharing? = { null },
     getCurrentRole: suspend () -> Role? = { null },
     getFirebaseMessageDataSource: () -> FirebaseMessageDataSource? = { null },
+    /** Queues outgoing chat messages until there is a connection (backlog 22.3). */
+    getOutboxQueue: () -> OutboxQueue? = { null },
     getFirebasePairingDataSource: () -> FirebasePairingDataSource? = { null },
     getInboxSource: () -> InboxSource? = { null },
     getSupportGateway: () -> SupportGateway? = { null },
@@ -511,7 +515,8 @@ fun WeeklyDealsApp(
         // Capture the selected recipient before suspension; changing tabs must not reroute a message.
         val remoteId = chatRemoteConversationId
         val syncSource = getFirebaseMessageDataSource()
-        if (repository == null || conversationId == null || remoteId == null || syncSource == null ||
+        val outbox = getOutboxQueue()
+        if (repository == null || conversationId == null || remoteId == null || syncSource == null || outbox == null ||
             !chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) {
             chatState = chatState.copy(
                 errorMessage = "Select a verified paired contact before sending. Refresh connections if needed.",
@@ -525,18 +530,18 @@ fun WeeklyDealsApp(
                     repository.send(conversationId, body)
                 }
                 if (saved != null) {
-                    try {
+                    // The outbox sends it now, or once the phone reconnects, even after Exit
+                    // (backlog 22.3). It stays "awaiting server" until the chat listener sees it.
+                    val queued = try {
                         withContext(Dispatchers.IO) {
-                            kotlinx.coroutines.withTimeout(15_000) { syncSource.send(remoteId, saved) }
-                            repository.markSent(saved.id)
+                            outbox.queueMessage(saved.id, remoteId, syncSource.encrypt(remoteId, saved))
                         }
                     } catch (cancelled: CancellationException) {
-                        if (cancelled !is kotlinx.coroutines.TimeoutCancellationException) throw cancelled
-                        withContext(Dispatchers.IO) { repository.markFailed(saved.id) }
-                        chatState = chatState.copy(isSending = false,
-                            errorMessage = "Upload is not confirmed. Saved on this device; a queued upload may complete when connectivity returns.")
-                        return@launch
+                        throw cancelled
                     } catch (_: Exception) {
+                        false
+                    }
+                    if (!queued) {
                         withContext(Dispatchers.IO) {
                             repository.markFailed(saved.id)
                         }

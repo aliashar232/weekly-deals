@@ -18,14 +18,3 @@ sealed interface SendResult {
 fun interface OutboxSender {
     suspend fun send(item: OutboxItem): SendResult
 }
-
-/**
- * The sender bound until the backend exists. The real sender calls Cloud
- * Functions for alerts, invites and support replies, which are out of scope
- * for this story set (backlog #3 and #6). Until then every item answers
- * [SendResult.Retry], so it stays queued with backoff and nothing is silently
- * dropped or falsely reported as sent.
- */
-class NoopRetrySender : OutboxSender {
-    override suspend fun send(item: OutboxItem): SendResult = SendResult.Retry
-}

@@ -12,7 +12,7 @@ The project includes the Gradle wrapper. On Windows, `./gradlew.bat assembleDebu
 
 ## Review the mockups
 
-The app launches as **Weekly Deals**. A `#` followed by six digits typed into the grocery search field is tried as the Privacy PIN; anything else is an ordinary grocery search. The PIN is created by Create Account and wrapped by `data/crypto/KeyManager.kt`, so **there is no sample PIN any more** — until an account exists, every `#xxxxxx` behaves like a bad promo code. Create Account and Login use the configured Firebase project (live by default, or local emulators when enabled). Quick Exit returns to the grocery cover and closes the encrypted database.
+The app launches as **Weekly Deals**. A `#` followed by six digits typed into the grocery search field is tried as the Privacy PIN; anything else is an ordinary grocery search. The PIN is created by Create Account and wrapped by `data/crypto/KeyManager.kt`, so **there is no sample PIN any more** — until an account exists, every `#xxxxxx` behaves like a bad promo code. Create Account and Login use the configured Firebase project (live by default, or local emulators when enabled). Quick Exit returns to the grocery cover and closes the encrypted database. A survivor can also set an **emergency alert code** in the real app's Settings (backlog #12): typed the same way, it queues an SOS through the outbox without opening the app, and the cover just shows "No deals found". It is stored only as a salted hash encrypted under a Keystore key (`data/crypto/AlertCode.kt`).
 
 Each screen has an Android Studio `@Preview`: open `CoverScreen.kt`, `AuthScreen.kt`, or `DashboardScreen.kt` and select **Split** or **Design**. The Privacy PIN is never written in plaintext: it unwraps a random 32-byte SQLCipher key held in `noBackupFilesDir/gate.bin`. Grocery product thumbnails are original vector illustrations rather than retailer photographs.
 
@@ -34,7 +34,7 @@ On JVM unit tests the key is wrapped by an injected software AES key (`WrapKeyPr
 
 Robolectric resolves its `android-all` runtime jars as URLs and cannot read a cache path containing a space, which on Windows includes most home directories. `app/build.gradle.kts` therefore points Robolectric's Maven cache at `C:\robolectric-cache` on Windows, where it downloads the jars on first use; pass `-ProbolectricCache=<dir>` to put them elsewhere. Nothing else about Robolectric is configured here, so macOS and Linux use the default cache.
 
-`KeyManager.setUpPin` never replaces an existing PIN. Create Account is reachable from the cover app, so rewrapping the database key on a second sign-up would make the survivor's stored data permanently unreadable; changing an existing PIN is a separate story, and wiping data belongs to Data Erase (#13).
+`KeyManager.setUpPin` never replaces an existing PIN. Create Account is reachable from the cover app, so rewrapping the database key on a second sign-up would make the survivor's stored data permanently unreadable. Changing the PIN (#42) rewraps the same key after checking the current PIN; a forgotten PIN can only be reset by the account that set it, which erases the PIN-protected data.
 
 ## Frontend handoff
 

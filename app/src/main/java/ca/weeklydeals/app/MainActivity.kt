@@ -37,6 +37,7 @@ import ca.weeklydeals.app.data.auth.AuthResult
 import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
+import ca.weeklydeals.app.data.crypto.AlertCodeSettings
 import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.local.entity.ConversationKind
@@ -73,6 +74,7 @@ import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.cover.CoverStatus
 import ca.weeklydeals.app.ui.cover.CoverUiState
+import ca.weeklydeals.app.ui.settings.AlertCodeRoute
 import ca.weeklydeals.app.ui.settings.ChangePinRoute
 import ca.weeklydeals.app.ui.settings.ResetPinRoute
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
@@ -146,6 +148,8 @@ class MainActivity : ComponentActivity() {
                         changePin = container::changePin,
                         verifyPassword = container.authManager::verifyPassword,
                         resetPin = container::resetForgottenPin,
+                        alertCodeSettings = container.alertCodeSettings,
+                        onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
                         getMessageRepository = { container.messageRepository },
@@ -239,6 +243,10 @@ fun WeeklyDealsApp(
     verifyPassword: suspend (String) -> AuthResult<String> = { AuthResult.Failure(AuthError.Unknown) },
     /** Forgotten PIN reset from the cover's account settings (#42.2); null hides the entry. */
     resetPin: (suspend (uid: String, newPin: String) -> Boolean)? = null,
+    /** The emergency alert code in the real app's Settings (12.1); null hides it. */
+    alertCodeSettings: AlertCodeSettings? = null,
+    /** The cover search saw the alert code (12.2): queue an SOS, show nothing. */
+    onSecretAlert: () -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
     onLock: () -> Unit = {},
     getMessageRepository: () -> MessageRepository? = { null },
@@ -406,6 +414,11 @@ fun WeeklyDealsApp(
                 is GateResult.Search -> submittedQuery = result.text
                 // An unmatched code produces the same result as an ordinary empty search.
                 GateResult.Rejected -> submittedQuery = "\u0000"
+                // The alert code looks exactly like a wrong code; the SOS goes out in the background.
+                GateResult.Alert -> {
+                    submittedQuery = "\u0000"
+                    onSecretAlert()
+                }
                 is GateResult.Unlocked -> {
                     // Opening the database performs the SQLCipher key derivation, which blocks.
                     // A failure here (wrong key, unreadable file) must look like any other bad
@@ -821,6 +834,7 @@ fun WeeklyDealsApp(
                         verifyPassword = verifyPassword,
                         resetPin = resetPin ?: { _, _ -> false },
                         modifier = Modifier.weight(1f),
+                        isAlertCode = { pin -> alertCodeSettings?.isAlertCode(pin) == true },
                     )
                 }
                 Screen.Login, Screen.CreateAccount -> AuthScreen(
@@ -1124,7 +1138,16 @@ fun WeeklyDealsApp(
                     },
                     shareLocationContent = shareLocationContent,
                     changePinContent = changePin?.let { change ->
-                        { modifier -> ChangePinRoute(changePin = change, modifier = modifier) }
+                        { modifier ->
+                            ChangePinRoute(
+                                changePin = change,
+                                modifier = modifier,
+                                isAlertCode = { pin -> alertCodeSettings?.isAlertCode(pin) == true },
+                            )
+                        }
+                    },
+                    alertCodeContent = alertCodeSettings?.let { settings ->
+                        { modifier -> AlertCodeRoute(settings = settings, modifier = modifier) }
                     },
                     notesIncidentsState = journalState,
                     onRetryNotes = { journal?.retry() },

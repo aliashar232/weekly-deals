@@ -19,6 +19,12 @@ sealed interface GateResult {
     /** A passcode-shaped entry that did not unlock; the cover shows an ordinary "no results". */
     data object Rejected : GateResult
 
+    /**
+     * The secret alert code (backlog 12.2): start an SOS without opening the real app. The cover
+     * shows exactly what it shows for [Rejected].
+     */
+    data object Alert : GateResult
+
     /** The PIN opened [KeyManager]'s wrap; [key] is the 32-byte SQLCipher key, owned by the caller. */
     class Unlocked(val key: ByteArray) : GateResult {
         override fun equals(other: Any?): Boolean =
@@ -53,6 +59,10 @@ sealed interface GateResult {
  * Every rejected code, including one typed during a lockout, also queues its time (never the
  * text) in [attempts]; `AppContainer.unlock` moves the queue into the login history (#17).
  * An ordinary search, or a code typed before any PIN exists, is not an attempt.
+ *
+ * The secret alert code ([alertCode], backlog 12.1-12.2) is checked first, before any lockout,
+ * so an SOS is never delayed. It returns [GateResult.Alert], is not an attempt, resets nothing
+ * and is not logged; the cover shows it like a rejected code.
  */
 class PasscodeGate(
     private val keyManager: KeyManager,
@@ -61,6 +71,7 @@ class PasscodeGate(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val attempts: PendingAttempts =
         PendingAttempts(keyManager.gateFile.resolveSibling(PendingAttempts.FILE_NAME), keyManager.wrapKeys),
+    private val alertCode: AlertCode? = null,
 ) {
 
     private val mutex = Mutex()
@@ -71,6 +82,7 @@ class PasscodeGate(
         if (!CODE.matches(trimmed)) return GateResult.Search(trimmed)
         val pin = trimmed.substring(1)
 
+        if (alertCode != null && withContext(Dispatchers.IO) { alertCode.matches(pin) }) return GateResult.Alert
         return mutex.withLock {
             attempt { keyManager.unlock(pin) }?.let(GateResult::Unlocked) ?: GateResult.Rejected
         }

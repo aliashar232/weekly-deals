@@ -19,10 +19,12 @@ class ChangePinViewModelTest {
 
     private val calls = mutableListOf<Pair<String, String>>()
     private var result: suspend () -> Boolean = { true }
-    private val viewModel = ChangePinViewModel { current, new ->
-        calls += current to new
-        result()
-    }
+    private val viewModel = ChangePinViewModel(
+        changePin = { current, new ->
+            calls += current to new
+            result()
+        },
+    )
 
     @Before
     fun setUp() {
@@ -79,6 +81,16 @@ class ChangePinViewModelTest {
             viewModel.submit(input.first, input.second, input.third)
             assertEquals(message, viewModel.state.value.error)
         }
+        assertEquals(emptyList<Pair<String, String>>(), calls)
+    }
+
+    @Test
+    fun `a new PIN equal to the emergency alert code is refused`() = runTest {
+        val guarded = ChangePinViewModel(changePin = { current, new -> calls += current to new; true }, isAlertCode = { it == NEW })
+
+        guarded.submit(CURRENT, NEW, NEW)
+
+        assertEquals(PinFormState(error = AlertCodeMessages.PIN_IS_ALERT_CODE), guarded.state.value)
         assertEquals(emptyList<Pair<String, String>>(), calls)
     }
 

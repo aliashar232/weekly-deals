@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
 class ResetPinViewModel(
     private val verifyPassword: suspend (password: String) -> AuthResult<String>,
     private val resetPin: suspend (uid: String, newPin: String) -> Boolean,
+    /** A new PIN equal to the emergency alert code could never unlock (12.1). */
+    private val isAlertCode: suspend (pin: String) -> Boolean = { false },
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(PinFormState())
@@ -40,6 +42,10 @@ class ResetPinViewModel(
         mutableState.value = PinFormState(busy = true)
         viewModelScope.launch {
             mutableState.value = try {
+                if (isAlertCode(newPin)) {
+                    mutableState.value = PinFormState(error = AlertCodeMessages.PIN_IS_ALERT_CODE)
+                    return@launch
+                }
                 when (val verified = verifyPassword(password)) {
                     is AuthResult.Failure -> PinFormState(error = messageFor(verified.error))
                     is AuthResult.Success ->

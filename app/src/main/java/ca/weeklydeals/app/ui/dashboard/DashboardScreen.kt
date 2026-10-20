@@ -94,6 +94,7 @@ private enum class DashboardDestination(
     Updates("Updates", DashboardTab.Updates),
     Settings("Settings", DashboardTab.Settings),
     ChangePin("Change Privacy PIN", DashboardTab.Settings),
+    AlertCode("Emergency alert code", DashboardTab.Settings),
 }
 
 private data class DashboardFeature(
@@ -175,12 +176,17 @@ fun DashboardScreen(
     shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
     /** Change Passcode (#42.1); null keeps the prototype placeholder on the Settings tab. */
     changePinContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Emergency alert code (12.1); null hides its Settings entry. */
+    alertCodeContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf(if (startInDocuments) DashboardDestination.Documents else DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
-        destination = if (destination == DashboardDestination.ChangePin) DashboardDestination.Settings else DashboardDestination.Home
+        destination = when (destination) {
+            DashboardDestination.ChangePin, DashboardDestination.AlertCode -> DashboardDestination.Settings
+            else -> DashboardDestination.Home
+        }
     }
 
     Scaffold(
@@ -222,6 +228,7 @@ fun DashboardScreen(
                         DashboardDestination.Settings ->
                             if (changePinContent != null) "Your space, your way" else "Prototype preview"
                         DashboardDestination.ChangePin -> "Keep your code private"
+                        DashboardDestination.AlertCode -> "Send an alert without opening this space"
                         else -> "Prototype preview"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -405,7 +412,18 @@ fun DashboardScreen(
             SurvivorSettingsScreen(
                 onChangePin = { destination = DashboardDestination.ChangePin },
                 modifier = Modifier.fillMaxSize().padding(padding),
+                onAlertCode = if (alertCodeContent != null) ({ destination = DashboardDestination.AlertCode }) else null,
             )
+        } else if (destination == DashboardDestination.AlertCode && alertCodeContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = DashboardDestination.Settings },
+                    modifier = Modifier.testTag("alertCodeBack"),
+                ) {
+                    Text("← Settings")
+                }
+                alertCodeContent(Modifier.weight(1f))
+            }
         } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(

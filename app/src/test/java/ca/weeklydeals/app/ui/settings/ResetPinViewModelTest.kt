@@ -23,10 +23,13 @@ class ResetPinViewModelTest {
     private val auth = FakeAuthRepository()
     private val resets = mutableListOf<Pair<String, String>>()
     private var resetResult = true
-    private val viewModel = ResetPinViewModel(AuthManager(auth)::verifyPassword) { uid, pin ->
-        resets += uid to pin
-        resetResult
-    }
+    private val viewModel = ResetPinViewModel(
+        verifyPassword = AuthManager(auth)::verifyPassword,
+        resetPin = { uid, pin ->
+            resets += uid to pin
+            resetResult
+        },
+    )
 
     @Before
     fun setUp() {
@@ -74,6 +77,16 @@ class ResetPinViewModelTest {
         viewModel.submit(PASSWORD, NEW, NEW)
 
         assertEquals(PinFormState(error = PinMessages.RESET_FAILED), viewModel.state.value)
+    }
+
+    @Test
+    fun `a new PIN equal to the emergency alert code is refused before the account is checked`() = runTest {
+        val guarded = ResetPinViewModel(AuthManager(auth)::verifyPassword, { _, _ -> true }, isAlertCode = { it == NEW })
+
+        guarded.submit(PASSWORD, NEW, NEW)
+
+        assertEquals(PinFormState(error = AlertCodeMessages.PIN_IS_ALERT_CODE), guarded.state.value)
+        assertEquals(emptyList<Call>(), auth.calls)
     }
 
     @Test

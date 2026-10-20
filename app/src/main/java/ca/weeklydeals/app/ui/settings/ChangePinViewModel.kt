@@ -48,6 +48,8 @@ internal object PinMessages {
  */
 class ChangePinViewModel(
     private val changePin: suspend (currentPin: String, newPin: String) -> Boolean,
+    /** The emergency alert code is checked first, so a PIN equal to it could never unlock (12.1). */
+    private val isAlertCode: suspend (pin: String) -> Boolean = { false },
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(PinFormState())
@@ -72,8 +74,11 @@ class ChangePinViewModel(
         mutableState.value = PinFormState(busy = true)
         viewModelScope.launch {
             mutableState.value = try {
-                if (changePin(currentPin, newPin)) PinFormState(done = true)
-                else PinFormState(error = PinMessages.WRONG_CURRENT)
+                when {
+                    isAlertCode(newPin) -> PinFormState(error = AlertCodeMessages.PIN_IS_ALERT_CODE)
+                    changePin(currentPin, newPin) -> PinFormState(done = true)
+                    else -> PinFormState(error = PinMessages.WRONG_CURRENT)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

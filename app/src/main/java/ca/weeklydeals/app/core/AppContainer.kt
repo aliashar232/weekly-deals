@@ -9,6 +9,8 @@ import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.AuthRepository
 import ca.weeklydeals.app.data.auth.FirebaseAuthRepository
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
+import ca.weeklydeals.app.data.crypto.AlertCode
+import ca.weeklydeals.app.data.crypto.AlertCodeSettings
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
@@ -18,9 +20,12 @@ import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.location.SosQueue
+import ca.weeklydeals.app.data.location.AndroidLocationPermissions
+import ca.weeklydeals.app.data.location.FusedLocationSource
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationModule
 import ca.weeklydeals.app.data.location.LocationRepository
+import ca.weeklydeals.app.data.location.SecretAlertTrigger
 import ca.weeklydeals.app.data.notifications.InboxSource
 import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
@@ -222,7 +227,47 @@ class AppContainer(private val context: Context) {
     val keyManager: KeyManager by lazy { KeyManager(context) }
 
     /** The hidden `#` + six digits entry of the cover search box, with its brute-force lockout. */
-    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager, attempts = pendingAttempts) }
+    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager, attempts = pendingAttempts, alertCode = alertCode) }
+
+    /** The secret emergency alert code (backlog 12.1), checked by [passcodeGate] on the cover. */
+    private val alertCode: AlertCode by lazy {
+        AlertCode(keyManager.gateFile.resolveSibling(AlertCode.FILE_NAME), keyManager.wrapKeys)
+    }
+
+    /** The emergency alert code as the real app's Settings sees it (12.1). */
+    val alertCodeSettings: AlertCodeSettings = object : AlertCodeSettings {
+        override suspend fun isSet(): Boolean = withContext(Dispatchers.IO) { alertCode.isSet() }
+
+        // Never the Privacy PIN: the gate checks the alert code first, so the PIN would stop
+        // unlocking. The check is one PBKDF2 derivation, so it runs off the main thread.
+        override suspend fun set(code: String): Boolean = withContext(Dispatchers.Default) {
+            val unlocked = keyManager.unlock(code)
+            if (unlocked != null) {
+                Arrays.fill(unlocked, 0)
+                return@withContext false
+            }
+            alertCode.set(code)
+            true
+        }
+
+        override suspend fun clear() = withContext(Dispatchers.IO) { alertCode.clear() }
+
+        override suspend fun isAlertCode(pin: String): Boolean = withContext(Dispatchers.IO) { alertCode.matches(pin) }
+    }
+
+    /**
+     * The cover saw the alert code (12.2): queue an SOS in the background. It outlives the screen
+     * and never touches the locked database.
+     */
+    fun triggerSecretAlert() {
+        appScope.launch {
+            SecretAlertTrigger(
+                sos = { sosQueue },
+                source = FusedLocationSource(context),
+                permissions = AndroidLocationPermissions(context),
+            ).trigger()
+        }
+    }
 
     /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */
     private val pendingAttempts: PendingAttempts by lazy {

@@ -275,8 +275,52 @@ class PasscodeGateTest {
         assertTrue(gate.submit(NEW_CODE) is GateResult.Unlocked)
     }
 
+    private fun gateWithAlertCode(): PasscodeGate {
+        val alertCode = AlertCode(File(dir, AlertCode.FILE_NAME), wrapKeys).apply { set(ALERT_PIN) }
+        return PasscodeGate(keyManager, clock = { now }, wait = { ms -> waits += ms }, attempts = attempts, alertCode = alertCode)
+    }
+
+    @Test
+    fun `the alert code returns Alert and is not an attempt`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        val alertGate = gateWithAlertCode()
+
+        assertEquals(GateResult.Alert, alertGate.submit("#$ALERT_PIN"))
+
+        assertFalse(stateFile.exists())
+        assertEquals(emptyList<Long>(), attempts.read())
+        assertTrue(waits.isEmpty())
+        // The PIN still unlocks, and other codes are still wrong.
+        assertTrue(alertGate.submit(CODE) is GateResult.Unlocked)
+        assertEquals(GateResult.Rejected, alertGate.submit(WRONG_CODE))
+    }
+
+    @Test
+    fun `the alert code works at once during a lockout and leaves the lockout as it was`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        val alertGate = gateWithAlertCode()
+        repeat(4) { assertEquals(GateResult.Rejected, alertGate.submit(WRONG_CODE)) }
+        val lockout = stateFile.readBytes()
+        waits.clear()
+
+        assertEquals(GateResult.Alert, alertGate.submit("#$ALERT_PIN"))
+
+        assertTrue(waits.isEmpty())
+        assertArrayEquals(lockout, stateFile.readBytes())
+        assertEquals(4, attempts.read().size)
+    }
+
+    @Test
+    fun `the alert code works even before a PIN exists, and searches stay searches`() = runTest {
+        val alertGate = gateWithAlertCode()
+
+        assertEquals(GateResult.Alert, alertGate.submit("  #$ALERT_PIN "))
+        assertEquals(GateResult.Search(ALERT_PIN), alertGate.submit(ALERT_PIN))
+    }
+
     companion object {
         private const val PIN = "482913"
+        private const val ALERT_PIN = "246813"
         private const val CODE = "#$PIN"
         private const val WRONG_CODE = "#000000"
         private const val NEW_PIN = "715264"

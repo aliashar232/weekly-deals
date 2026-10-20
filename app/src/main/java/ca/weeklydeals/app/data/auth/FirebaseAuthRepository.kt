@@ -2,6 +2,7 @@ package ca.weeklydeals.app.data.auth
 
 import android.util.Log
 import ca.weeklydeals.app.BuildConfig
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
@@ -93,6 +94,13 @@ class FirebaseAuthRepository(
             // Same result as for a real account.
         }
         AuthResult.Success(Unit)
+    }
+
+    override suspend fun verifyPassword(password: String): AuthResult<String> = runCatchingAuth("verifyPassword") {
+        val user = auth.currentUser ?: return@runCatchingAuth failed("verifyPassword", AuthError.InvalidCredentials)
+        val email = user.email ?: return@runCatchingAuth failed("verifyPassword", AuthError.Unknown)
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+        AuthResult.Success(user.uid)
     }
 
     override fun signOut() {

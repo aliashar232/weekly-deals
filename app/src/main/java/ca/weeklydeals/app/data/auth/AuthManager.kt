@@ -43,6 +43,10 @@ class AuthManager(private val repository: AuthRepository) {
         return repository.sendPasswordReset(trimmed)
     }
 
+    /** The signed-in account's user ID when [password] is right (forgotten Privacy PIN, #42). */
+    suspend fun verifyPassword(password: String): AuthResult<String> =
+        if (password.isEmpty()) AuthResult.Failure(AuthError.InvalidCredentials) else repository.verifyPassword(password)
+
     fun signOut() = repository.signOut()
 
     suspend fun currentRole(): Role? = repository.currentRole()

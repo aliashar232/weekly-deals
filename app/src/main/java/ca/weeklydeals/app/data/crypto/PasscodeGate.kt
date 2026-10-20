@@ -72,36 +72,79 @@ class PasscodeGate(
         val pin = trimmed.substring(1)
 
         return mutex.withLock {
-            val state = withContext(Dispatchers.IO) { readState() }
-
-            // A clock moved backwards must not stretch the lockout past the policy maximum.
-            val remaining = (state.blockedUntil - clock()).coerceAtMost(MAX_DELAY_MS)
-            if (remaining > 0) {
-                withContext(Dispatchers.IO) { attempts.add(clock()) }
-                wait(remaining)
-                return@withLock GateResult.Rejected
-            }
-
-            // No account yet: every code is simply wrong, and there is nothing to brute-force.
-            if (!keyManager.isSetUp()) return@withLock GateResult.Rejected
-
-            val key = withContext(Dispatchers.Default) { keyManager.unlock(pin) }
-            if (key != null) {
-                if (state != GateState.CLEAR) withContext(Dispatchers.IO) { writeState(GateState.CLEAR) }
-                return@withLock GateResult.Unlocked(key)
-            }
-
-            val failures = if (state.failures == Int.MAX_VALUE) Int.MAX_VALUE else state.failures + 1
-            val delayMs = lockoutDelayMillis(failures)
-            val now = clock()
-            val blockedUntil = if (delayMs > 0) now + delayMs else 0L
-            withContext(Dispatchers.IO) {
-                writeState(GateState(failures, blockedUntil))
-                attempts.add(now)
-            }
-            if (delayMs > 0) wait(delayMs)
-            GateResult.Rejected
+            attempt { keyManager.unlock(pin) }?.let(GateResult::Unlocked) ?: GateResult.Rejected
         }
+    }
+
+    /**
+     * Change Passcode (#42): stores the same database key under [newPin] when [currentPin] is
+     * right (design doc 3.3.4). A wrong [currentPin] is a failed attempt like a wrong code in the
+     * search box: it is counted, queued for the login history and adds the same delay, so the
+     * change screen is no faster way to guess. Both PINs must be six digits.
+     *
+     * Returns false for a wrong [currentPin] or during a lockout. Throws if the Keystore or the
+     * file system fails; the old PIN then still works.
+     */
+    suspend fun changePin(currentPin: String, newPin: String): Boolean {
+        require(CODE.matches("#$currentPin") && CODE.matches("#$newPin")) { "A PIN is six digits" }
+        return mutex.withLock {
+            attempt { if (keyManager.rewrap(currentPin, newPin)) Unit else null } != null
+        }
+    }
+
+    /**
+     * Forgotten PIN (#42): runs [erase], then stores a brand-new database key under [newPin] and
+     * clears the lockout. The old key cannot be recovered without the old PIN, so whatever it
+     * protected must be erased first; [erase] runs before the new key exists, so a crash between
+     * the two leaves the old PIN opening an empty store rather than a store no PIN can open.
+     * Queued attempt times are kept for the new login history.
+     *
+     * The caller must have verified the account first. Blocking work runs off the main thread.
+     */
+    suspend fun reset(newPin: String, erase: () -> Unit) {
+        require(CODE.matches("#$newPin")) { "A PIN is six digits" }
+        mutex.withLock {
+            withContext(Dispatchers.IO) { erase() }
+            withContext(Dispatchers.Default) { keyManager.setUp(newPin) }
+            withContext(Dispatchers.IO) { writeState(GateState.CLEAR) }
+        }
+    }
+
+    /**
+     * One PIN check under the lockout policy: returns what [check] returns, or null when the PIN
+     * was wrong, a lockout was in force or no PIN exists. [check] returns null for a wrong PIN.
+     * Call with [mutex] held.
+     */
+    private suspend fun <T : Any> attempt(check: () -> T?): T? {
+        val state = withContext(Dispatchers.IO) { readState() }
+
+        // A clock moved backwards must not stretch the lockout past the policy maximum.
+        val remaining = (state.blockedUntil - clock()).coerceAtMost(MAX_DELAY_MS)
+        if (remaining > 0) {
+            withContext(Dispatchers.IO) { attempts.add(clock()) }
+            wait(remaining)
+            return null
+        }
+
+        // No account yet: every code is simply wrong, and there is nothing to brute-force.
+        if (!keyManager.isSetUp()) return null
+
+        val result = withContext(Dispatchers.Default) { check() }
+        if (result != null) {
+            if (state != GateState.CLEAR) withContext(Dispatchers.IO) { writeState(GateState.CLEAR) }
+            return result
+        }
+
+        val failures = if (state.failures == Int.MAX_VALUE) Int.MAX_VALUE else state.failures + 1
+        val delayMs = lockoutDelayMillis(failures)
+        val now = clock()
+        val blockedUntil = if (delayMs > 0) now + delayMs else 0L
+        withContext(Dispatchers.IO) {
+            writeState(GateState(failures, blockedUntil))
+            attempts.add(now)
+        }
+        if (delayMs > 0) wait(delayMs)
+        return null
     }
 
     private fun readState(): GateState {

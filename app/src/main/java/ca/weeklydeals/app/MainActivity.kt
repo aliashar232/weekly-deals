@@ -31,7 +31,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.core.AutoLock
 import ca.weeklydeals.app.core.ReportTyping
+import ca.weeklydeals.app.data.auth.AuthError
 import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.AuthResult
 import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
@@ -70,6 +72,8 @@ import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.cover.CoverStatus
 import ca.weeklydeals.app.ui.cover.CoverUiState
+import ca.weeklydeals.app.ui.settings.ChangePinRoute
+import ca.weeklydeals.app.ui.settings.ResetPinRoute
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatScreen
@@ -138,6 +142,9 @@ class MainActivity : ComponentActivity() {
                         registerAutoLock = { exit -> if (exit != null) autoLock.start(exit) else autoLock.stop() },
                         passcodeGate = container.passcodeGate,
                         onSetUpPin = container::setUpPin,
+                        changePin = container::changePin,
+                        verifyPassword = container.authManager::verifyPassword,
+                        resetPin = container::resetForgottenPin,
                         onUnlock = container::unlock,
                         onLock = container::lock,
                         getMessageRepository = { container.messageRepository },
@@ -201,7 +208,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Cover, Login, CreateAccount, Dashboard, TrustedDashboard, SupportInbox, Admin }
+private enum class Screen { Cover, Login, CreateAccount, ResetPin, Dashboard, TrustedDashboard, SupportInbox, Admin }
 
 /**
  * Accounts are real (through [authViewModel]). The Privacy PIN chosen on Create Account is not
@@ -224,6 +231,12 @@ fun WeeklyDealsApp(
     registerAutoLock: ((() -> Unit)?) -> Unit = {},
     passcodeGate: PasscodeGate? = null,
     onSetUpPin: (String) -> Unit = {},
+    /** Change Passcode in the real app's Settings (#42.1); null keeps its placeholder. */
+    changePin: (suspend (currentPin: String, newPin: String) -> Boolean)? = null,
+    /** Account password check for a forgotten PIN (#42.2); returns the account's user ID. */
+    verifyPassword: suspend (String) -> AuthResult<String> = { AuthResult.Failure(AuthError.Unknown) },
+    /** Forgotten PIN reset from the cover's account settings (#42.2); null hides the entry. */
+    resetPin: (suspend (uid: String, newPin: String) -> Boolean)? = null,
     onUnlock: (ByteArray) -> Unit = {},
     onLock: () -> Unit = {},
     getMessageRepository: () -> MessageRepository? = { null },
@@ -737,7 +750,14 @@ fun WeeklyDealsApp(
             Screen.TrustedDashboard, Screen.SupportInbox -> false
             else -> true
         },
-    ) { exitToCover() }
+    ) {
+        if (screen == Screen.ResetPin) {
+            screen = Screen.Cover
+            tab = CoverTab.Settings
+        } else {
+            exitToCover()
+        }
+    }
 
     if (showNotificationOffer) {
         val answer = { allow: Boolean ->
@@ -772,10 +792,32 @@ fun WeeklyDealsApp(
                     onOpenAccount = { screen = Screen.CreateAccount },
                     signedIn = signedIn,
                     onSignOut = authViewModel::signOut,
+                    onResetPin = if (resetPin != null) ({ screen = Screen.ResetPin }) else null,
                     uiState = dealsUiState,
                     onRetry = ::refreshDeals,
                     products = dealProducts,
                 )
+                Screen.ResetPin -> Column(Modifier.fillMaxSize()) {
+                    TextButton(
+                        onClick = {
+                            screen = Screen.Cover
+                            tab = CoverTab.Settings
+                        },
+                        modifier = Modifier.testTag("resetPinBack"),
+                    ) {
+                        Text("← Settings")
+                    }
+                    Text(
+                        "Reset Privacy PIN",
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    ResetPinRoute(
+                        verifyPassword = verifyPassword,
+                        resetPin = resetPin ?: { _, _ -> false },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Screen.Login, Screen.CreateAccount -> AuthScreen(
                     mode = if (screen == Screen.Login) AuthMode.Login else AuthMode.CreateAccount,
                     onBack = ::exitToCover,
@@ -1076,6 +1118,9 @@ fun WeeklyDealsApp(
                         }
                     },
                     shareLocationContent = shareLocationContent,
+                    changePinContent = changePin?.let { change ->
+                        { modifier -> ChangePinRoute(changePin = change, modifier = modifier) }
+                    },
                     notesIncidentsState = journalState,
                     onRetryNotes = { journal?.retry() },
                     onSaveJournalEntry = { id, draft ->

@@ -1,0 +1,275 @@
+package ca.weeklydeals.app.ui.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ca.weeklydeals.app.data.auth.AuthManager
+import ca.weeklydeals.app.data.auth.AuthResult
+import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsGreen
+import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
+
+/** The real app's Settings tab (#42.1): for now one entry, Change Privacy PIN. */
+@Composable
+fun SurvivorSettingsScreen(onChangePin: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+        Text("Security", style = MaterialTheme.typography.titleMedium, color = DealsGreen)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clickable(role = Role.Button, onClick = onChangePin)
+                .padding(vertical = 16.dp)
+                .testTag("settingsChangePin"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Change Privacy PIN", style = MaterialTheme.typography.bodyLarge, color = DealsText)
+                Text(
+                    "The code you type in the search bar to open this space",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DealsMuted,
+                )
+            }
+            Text("›", style = MaterialTheme.typography.titleLarge, color = DealsGreen)
+        }
+        HorizontalDivider(color = DealsBorder)
+    }
+}
+
+/** Change Passcode (#42.1); [changePin] is `AppContainer.changePin`. */
+@Composable
+fun ChangePinRoute(changePin: suspend (String, String) -> Boolean, modifier: Modifier = Modifier) {
+    val viewModel: ChangePinViewModel = viewModel(key = "changePin") { ChangePinViewModel(changePin) }
+    LaunchedEffect(Unit) { viewModel.restart() }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ChangePinScreen(state = state, onSubmit = viewModel::submit, modifier = modifier)
+}
+
+@Composable
+fun ChangePinScreen(
+    state: PinFormState,
+    onSubmit: (currentPin: String, newPin: String, confirmedPin: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Plain remember: PINs are never saved across process death or configuration restore.
+    var current by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var confirmed by remember { mutableStateOf("") }
+    PinForm(
+        intro = "Enter your current PIN, then choose a new one. Your saved information stays as it is.",
+        state = state,
+        doneMessage = PinMessages.CHANGED,
+        submitLabel = "Change PIN",
+        onSubmit = { onSubmit(current, new, confirmed) },
+        modifier = modifier,
+    ) {
+        PinField("Current PIN", current, { current = it }, "currentPin")
+        PinField("New PIN", new, { new = it }, "newPin")
+        PinField("Confirm new PIN", confirmed, { confirmed = it }, "confirmPin", ImeAction.Done)
+    }
+}
+
+/**
+ * Forgotten Privacy PIN (#42.2) from the cover's account settings: [verifyPassword] is
+ * `AuthManager.verifyPassword` and [resetPin] is `AppContainer.resetForgottenPin`.
+ */
+@Composable
+fun ResetPinRoute(
+    verifyPassword: suspend (String) -> AuthResult<String>,
+    resetPin: suspend (String, String) -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val viewModel: ResetPinViewModel = viewModel(key = "resetPin") { ResetPinViewModel(verifyPassword, resetPin) }
+    LaunchedEffect(Unit) { viewModel.restart() }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ResetPinScreen(state = state, onSubmit = viewModel::submit, modifier = modifier)
+}
+
+/** Ordinary account wording only: nothing says what the PIN protects. */
+@Composable
+fun ResetPinScreen(
+    state: PinFormState,
+    onSubmit: (password: String, newPin: String, confirmedPin: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var password by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var confirmed by remember { mutableStateOf("") }
+    PinForm(
+        intro = "A forgotten Privacy PIN can't be recovered. Resetting it clears anything it " +
+            "protected on this phone, then the new PIN takes its place.",
+        state = state,
+        doneMessage = PinMessages.RESET_DONE,
+        submitLabel = "Reset PIN",
+        onSubmit = { onSubmit(password, new, confirmed) },
+        modifier = modifier,
+    ) {
+        SecretField(
+            label = "Account password",
+            value = password,
+            onValueChange = { password = it },
+            tag = "resetPassword",
+            keyboardType = KeyboardType.Password,
+        )
+        PinField("New PIN", new, { new = it }, "newPin")
+        PinField("Confirm new PIN", confirmed, { confirmed = it }, "confirmPin", ImeAction.Done)
+    }
+}
+
+@Composable
+private fun PinForm(
+    intro: String,
+    state: PinFormState,
+    doneMessage: String,
+    submitLabel: String,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+    fields: @Composable () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (state.done) {
+            Text(
+                doneMessage,
+                modifier = Modifier.testTag("pinDone"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = DealsGreen,
+            )
+            return@Column
+        }
+        Text(intro, style = MaterialTheme.typography.bodyMedium, color = DealsText)
+        fields()
+        state.error?.let {
+            Text(
+                it,
+                modifier = Modifier.testTag("pinError"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Button(
+            onClick = onSubmit,
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pinSubmit"),
+        ) {
+            if (state.busy) {
+                CircularProgressIndicator(Modifier.height(20.dp), color = Color.White, strokeWidth = 2.dp)
+            } else {
+                Text(submitLabel, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Six digits at most, masked, on a numeric keyboard that does not learn what is typed. */
+@Composable
+private fun PinField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    tag: String,
+    imeAction: ImeAction = ImeAction.Next,
+) {
+    SecretField(
+        label = label,
+        value = value,
+        onValueChange = { typed -> onValueChange(typed.filter { it in '0'..'9' }.take(AuthManager.PIN_LENGTH)) },
+        tag = tag,
+        keyboardType = KeyboardType.NumberPassword,
+        imeAction = imeAction,
+    )
+}
+
+@Composable
+private fun SecretField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    tag: String,
+    keyboardType: KeyboardType,
+    imeAction: ImeAction = ImeAction.Next,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .semantics { contentDescription = label },
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        // Password keyboard types also keep the input out of the keyboard's learned words.
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            autoCorrectEnabled = false,
+            imeAction = imeAction,
+        ),
+    )
+}
+
+@Preview(showBackground = true, widthDp = 393, heightDp = 600)
+@Composable
+private fun ChangePinPreview() {
+    WeeklyDealsTheme {
+        Surface(color = Color.White) {
+            ChangePinScreen(PinFormState(error = PinMessages.MISMATCH), onSubmit = { _, _, _ -> }, Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 393, heightDp = 600)
+@Composable
+private fun ResetPinPreview() {
+    WeeklyDealsTheme {
+        Surface(color = Color.White) {
+            ResetPinScreen(PinFormState(), onSubmit = { _, _, _ -> }, Modifier.fillMaxSize())
+        }
+    }
+}

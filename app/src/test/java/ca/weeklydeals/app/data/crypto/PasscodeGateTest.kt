@@ -200,10 +200,87 @@ class PasscodeGateTest {
         assertTrue(gate.submit(CODE) is GateResult.Unlocked)
     }
 
+    @Test
+    fun `changePin keeps the database key and only the new code unlocks`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        val before = (gate.submit(CODE) as GateResult.Unlocked).key
+
+        assertTrue(gate.changePin(PIN, NEW_PIN))
+
+        assertEquals(GateResult.Rejected, gate.submit(CODE))
+        val after = gate.submit(NEW_CODE)
+        assertTrue(after is GateResult.Unlocked)
+        assertArrayEquals(before, (after as GateResult.Unlocked).key)
+    }
+
+    @Test
+    fun `a wrong current pin is a failed attempt and changes nothing`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(3)
+        now += 1_000L
+
+        assertFalse(gate.changePin("000000", NEW_PIN))
+
+        // The fourth failure overall, so the lockout starts as it would in the search box.
+        assertEquals(listOf(PasscodeGate.BASE_DELAY_MS), waits)
+        assertEquals(List(3) { 1_000_000L } + 1_001_000L, attempts.read())
+        now += PasscodeGate.BASE_DELAY_MS
+        assertTrue(gate.submit(CODE) is GateResult.Unlocked)
+    }
+
+    @Test
+    fun `during a lockout changePin is refused without evaluation`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(4)
+        val gateBytes = gateFile.readBytes()
+
+        assertFalse(gate.changePin(PIN, NEW_PIN))
+
+        assertArrayEquals(gateBytes, gateFile.readBytes())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `changePin rejects a new pin that is not six digits`() = runTest {
+        gate.changePin(PIN, "12345")
+    }
+
+    @Test
+    fun `reset erases first, then sets a fresh key and clears the lockout`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        val oldKey = (gate.submit(CODE) as GateResult.Unlocked).key
+        failTimes(4)
+        var gateAtErase: ByteArray? = null
+
+        gate.reset(NEW_PIN) { gateAtErase = gateFile.readBytes() }
+
+        // The old wrap was still in place while erasing: the new key did not exist yet.
+        assertArrayEquals(template, gateAtErase)
+        waits.clear()
+        assertEquals(GateResult.Rejected, gate.submit(CODE))
+        val unlocked = gate.submit(NEW_CODE)
+        assertTrue(unlocked is GateResult.Unlocked)
+        assertFalse(oldKey.contentEquals((unlocked as GateResult.Unlocked).key))
+        assertTrue(waits.isEmpty())
+        // Wrong codes from before the reset still reach the next login history.
+        assertEquals(5, attempts.read().size)
+    }
+
+    @Test
+    fun `reset with no pin yet sets the first one`() = runTest(timeout = TIMEOUT) {
+        var erased = false
+
+        gate.reset(NEW_PIN) { erased = true }
+
+        assertTrue(erased)
+        assertTrue(gate.submit(NEW_CODE) is GateResult.Unlocked)
+    }
+
     companion object {
         private const val PIN = "482913"
         private const val CODE = "#$PIN"
         private const val WRONG_CODE = "#000000"
+        private const val NEW_PIN = "715264"
+        private const val NEW_CODE = "#$NEW_PIN"
 
         /** Several real PBKDF2 derivations per test; leave room above runTest's 60 s default. */
         private val TIMEOUT = 5.minutes

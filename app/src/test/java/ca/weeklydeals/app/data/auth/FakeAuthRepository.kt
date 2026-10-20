@@ -13,6 +13,7 @@ class FakeAuthRepository : AuthRepository {
         data class SignUp(val email: String, val password: String, val role: Role, val inviteCode: String? = null) : Call
         data class SignIn(val email: String, val password: String) : Call
         data class SendPasswordReset(val email: String) : Call
+        data class VerifyPassword(val password: String) : Call
         data object SignOut : Call
     }
 
@@ -23,6 +24,7 @@ class FakeAuthRepository : AuthRepository {
     var signUpResult: AuthResult<Role>? = null
     var signInResult: AuthResult<Role> = AuthResult.Success(Role.SURVIVOR)
     var passwordResetResult: AuthResult<Unit> = AuthResult.Success(Unit)
+    var verifyPasswordResult: AuthResult<String> = AuthResult.Success(FAKE_UID)
 
     /** When set, sign-up and sign-in wait for it, so tests can observe the busy state. */
     var pause: CompletableDeferred<Unit>? = null
@@ -46,6 +48,11 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun sendPasswordReset(email: String): AuthResult<Unit> {
         calls += Call.SendPasswordReset(email)
         return passwordResetResult
+    }
+
+    override suspend fun verifyPassword(password: String): AuthResult<String> {
+        calls += Call.VerifyPassword(password)
+        return verifyPasswordResult
     }
 
     override fun signOut() {

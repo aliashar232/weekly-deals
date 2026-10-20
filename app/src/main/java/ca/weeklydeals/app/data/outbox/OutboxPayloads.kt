@@ -1,0 +1,71 @@
+package ca.weeklydeals.app.data.outbox
+
+import ca.weeklydeals.app.data.location.LocationReading
+import org.json.JSONObject
+
+/**
+ * What a queued SOS needs at delivery time: the account that raised it and the location, if any.
+ * The item's client ID is the `clientAlertId`, so it is not repeated here.
+ */
+data class SosPayload(val senderUid: String, val reading: LocationReading?) {
+
+    fun toJson(): String = JSONObject().apply {
+        put(SENDER_UID, senderUid)
+        reading?.let {
+            put(LATITUDE, it.latitude)
+            put(LONGITUDE, it.longitude)
+            put(ACCURACY, it.accuracyMeters)
+            put(RECORDED_AT, it.recordedAt)
+        }
+    }.toString()
+
+    companion object {
+        private const val SENDER_UID = "senderUid"
+        private const val LATITUDE = "latitude"
+        private const val LONGITUDE = "longitude"
+        private const val ACCURACY = "accuracyMeters"
+        private const val RECORDED_AT = "recordedAt"
+
+        /** Throws [org.json.JSONException] for a payload this version cannot read. */
+        fun fromJson(json: String): SosPayload {
+            val obj = JSONObject(json)
+            val reading = if (obj.has(LATITUDE)) {
+                LocationReading(
+                    latitude = obj.getDouble(LATITUDE),
+                    longitude = obj.getDouble(LONGITUDE),
+                    accuracyMeters = obj.getDouble(ACCURACY),
+                    recordedAt = obj.getLong(RECORDED_AT),
+                )
+            } else {
+                null
+            }
+            return SosPayload(obj.getString(SENDER_UID), reading)
+        }
+    }
+}
+
+/**
+ * A queued chat message. [ciphertext] is already encrypted with the conversation key, so the
+ * outbox, which a PIN does not protect, never holds readable message text (design doc 3.3.4).
+ * The item's client ID is the message ID and the Firestore document ID.
+ */
+data class MessagePayload(val senderUid: String, val remoteConversationId: String, val ciphertext: String) {
+
+    fun toJson(): String = JSONObject().apply {
+        put(SENDER_UID, senderUid)
+        put(CONVERSATION, remoteConversationId)
+        put(CIPHERTEXT, ciphertext)
+    }.toString()
+
+    companion object {
+        private const val SENDER_UID = "senderUid"
+        private const val CONVERSATION = "remoteConversationId"
+        private const val CIPHERTEXT = "ciphertext"
+
+        /** Throws [org.json.JSONException] for a payload this version cannot read. */
+        fun fromJson(json: String): MessagePayload {
+            val obj = JSONObject(json)
+            return MessagePayload(obj.getString(SENDER_UID), obj.getString(CONVERSATION), obj.getString(CIPHERTEXT))
+        }
+    }
+}

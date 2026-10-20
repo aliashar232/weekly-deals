@@ -55,20 +55,4 @@ class FirebaseLiveLocationDataSourceTest {
         assertEquals(CloudFunctions.STOP_LIVE_LOCATION, invoker.calls.single().first)
         assertNull(invoker.calls.single().second)
     }
-
-    @Test
-    fun `distress alert carries the client id and the fix when there is one`() = runTest {
-        val invoker = RecordingInvoker()
-        val source = FirebaseLiveLocationDataSource(invoker)
-
-        assertTrue(source.send("client-alert-0001", reading))
-        assertTrue(source.send("client-alert-0002", null))
-
-        assertEquals(CloudFunctions.SEND_DISTRESS_ALERT, invoker.calls[0].first)
-        assertEquals(
-            mapOf("clientAlertId" to "client-alert-0001", "latitude" to 53.5461, "longitude" to -113.4938, "accuracyMeters" to 12.0),
-            invoker.calls[0].second,
-        )
-        assertEquals(mapOf("clientAlertId" to "client-alert-0002"), invoker.calls[1].second)
-    }
 }

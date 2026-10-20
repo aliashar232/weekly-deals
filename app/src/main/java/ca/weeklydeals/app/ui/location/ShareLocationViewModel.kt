@@ -2,7 +2,8 @@ package ca.weeklydeals.app.ui.location
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ca.weeklydeals.app.data.location.DistressAlertSender
+import ca.weeklydeals.app.data.location.SosOutcome
+import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.LocationRepository
@@ -61,19 +62,35 @@ data class ShareLocationUiState(
 class ShareLocationViewModel(
     private val repository: LocationRepository?,
     private val publisher: LiveLocationPublisher?,
-    private val alertSender: DistressAlertSender?,
+    private val alerts: SosQueue?,
     private val newAlertId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        ShareLocationUiState(canShare = publisher != null, canSendAlert = alertSender != null),
+        ShareLocationUiState(canShare = publisher != null, canSendAlert = alerts != null),
     )
     val state: StateFlow<ShareLocationUiState> = _state.asStateFlow()
 
-    /** Reused until an alert goes through, so a retry never creates a second alert. */
+    /**
+     * Reused until the alert is delivered or refused, so tapping again while it waits in the
+     * outbox re-sends the same alert at once instead of creating a second one.
+     */
     private var pendingAlertId: String? = null
 
     init {
+        // An alert the server refused while the app was locked is reported here (design doc 3.3.4).
+        alerts?.let { queue ->
+            viewModelScope.launch {
+                val refused = try {
+                    queue.takeRefused()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    0
+                }
+                if (refused > 0) _state.update { it.copy(message = MSG_ALERT_REFUSED) }
+            }
+        }
         repository?.let { repo ->
             viewModelScope.launch {
                 repo.observeLastKnown()
@@ -211,7 +228,7 @@ class ShareLocationViewModel(
     }
 
     fun onSendAlertClicked() {
-        if (alertSender == null) return
+        if (alerts == null) return
         _state.update { it.copy(showAlertConfirm = true) }
     }
 
@@ -220,7 +237,7 @@ class ShareLocationViewModel(
     }
 
     fun onAlertConfirmed() {
-        val sender = alertSender ?: return
+        val queue = alerts ?: return
         if (_state.value.alertSending) return
         val alertId = pendingAlertId ?: newAlertId().also { pendingAlertId = it }
         _state.update { it.copy(showAlertConfirm = false, alertSending = true, message = null) }
@@ -232,15 +249,26 @@ class ShareLocationViewModel(
             } catch (e: Exception) {
                 null
             } ?: _state.value.lastKnown
-            val sent = try {
-                sender.send(alertId, reading)
+            val message = try {
+                if (queue.queue(alertId, reading)) {
+                    when (queue.awaitOutcome(alertId, ALERT_WAIT_MS)) {
+                        SosOutcome.Delivered -> MSG_ALERT_SENT.also { pendingAlertId = null }
+                        // The outbox keeps sending it once the phone reconnects, even after Exit.
+                        SosOutcome.Queued -> MSG_ALERT_QUEUED
+                        SosOutcome.Refused -> MSG_ALERT_REFUSED.also {
+                            pendingAlertId = null
+                            queue.takeRefused()
+                        }
+                    }
+                } else {
+                    MSG_ALERT_FAILED
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                false
+                MSG_ALERT_FAILED
             }
-            if (sent) pendingAlertId = null
-            _state.update { it.copy(alertSending = false, message = if (sent) MSG_ALERT_SENT else MSG_ALERT_FAILED) }
+            _state.update { it.copy(alertSending = false, message = message) }
         }
     }
 
@@ -260,6 +288,12 @@ class ShareLocationViewModel(
         const val MSG_STOPPED = "Stopped sharing your location"
         const val MSG_STOP_FAILED = "Couldn't stop sharing. Check your connection and try again."
         const val MSG_ALERT_SENT = "Emergency alert sent to your trusted contacts"
-        const val MSG_ALERT_FAILED = "Couldn't send the emergency alert. Check your connection and try again."
+        const val MSG_ALERT_FAILED = "Couldn't send the emergency alert. Check that you're signed in and try again."
+        const val MSG_ALERT_QUEUED =
+            "No connection right now. Your emergency alert is saved and will be sent as soon as you're back online."
+        const val MSG_ALERT_REFUSED = "Your emergency alert couldn't be sent. Check that you're signed in, then send it again."
+
+        /** How long the screen waits for delivery before saying the alert is queued. */
+        const val ALERT_WAIT_MS = 10_000L
     }
 }

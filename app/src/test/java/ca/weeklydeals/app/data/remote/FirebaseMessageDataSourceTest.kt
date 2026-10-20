@@ -36,14 +36,28 @@ class FirebaseMessageDataSourceTest {
         every { messages.document("message-id") } returns document
         every { document.set(capture(payload)) } returns Tasks.forException(IllegalStateException("Rejected"))
         coEvery { cipher.encrypt("chosen-conversation", "Private text") } returns "encrypted-body"
+        val ciphertext = source.encrypt("chosen-conversation", MessageEntity("message-id", "chosen-conversation", true, "Private text", 1000))
         try {
-            source.send("chosen-conversation", MessageEntity("message-id", "chosen-conversation", true, "Private text", 1000))
+            source.write("chosen-conversation", "message-id", ciphertext)
             fail("Server rejection must propagate")
         } catch (_: IllegalStateException) { }
         assertEquals("encrypted-body", payload.captured["body"])
         assertEquals("sender-uid", payload.captured["senderUid"])
         assertFalse(payload.captured.values.contains("Private text"))
         verify(exactly = 1) { conversations.document("chosen-conversation") }
+    }
+
+    @Test fun existsOnlyCountsTheSameSendersMessageOnTheServer() = runTest {
+        val source = source()
+        val document = mockk<DocumentReference>()
+        val snapshot = mockk<DocumentSnapshot>()
+        every { messages.document("message-id") } returns document
+        every { document.get(Source.SERVER) } returns Tasks.forResult(snapshot)
+        every { snapshot.exists() } returns true
+        every { snapshot.getString("senderUid") } returns "sender-uid"
+
+        assertTrue(source.exists("chosen-conversation", "message-id", "sender-uid"))
+        assertFalse(source.exists("chosen-conversation", "message-id", "other-uid"))
     }
 
     @Test fun pendingLocalSnapshotsNeverMarkAnOutgoingMessageAsServerConfirmed() = runTest {

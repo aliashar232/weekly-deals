@@ -1,6 +1,7 @@
 package ca.weeklydeals.app.ui.location
 
-import ca.weeklydeals.app.data.location.DistressAlertSender
+import ca.weeklydeals.app.data.location.SosOutcome
+import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.LocationRepository
@@ -33,7 +34,7 @@ class ShareLocationViewModelTest {
     private val reading = LocationReading(53.5461, -113.4938, 12.0, 1_000L)
     private val repository = FakeLocationRepository()
     private val publisher = FakePublisher()
-    private val sender = FakeSender()
+    private val sender = FakeSosQueue()
 
     @Before
     fun setUp() {
@@ -48,7 +49,7 @@ class ShareLocationViewModelTest {
     private fun viewModel(
         repo: LocationRepository? = repository,
         live: LiveLocationPublisher? = publisher,
-        alerts: DistressAlertSender? = sender,
+        alerts: SosQueue? = sender,
     ): ShareLocationViewModel {
         var n = 0
         return ShareLocationViewModel(repo, live, alerts) { "alert-${++n}" }
@@ -298,15 +299,15 @@ class ShareLocationViewModelTest {
     }
 
     @Test
-    fun `failed alert is retried with the same id`() = runTest(dispatcher) {
-        sender.result = false
+    fun `an alert that could not be queued is retried with the same id`() = runTest(dispatcher) {
+        sender.queued = false
         val vm = viewModel()
 
         vm.onAlertConfirmed()
         runCurrent()
         assertEquals(ShareLocationViewModel.MSG_ALERT_FAILED, vm.state.value.message)
 
-        sender.result = true
+        sender.queued = true
         vm.onAlertConfirmed()
         runCurrent()
         assertEquals(listOf("alert-1", "alert-1"), sender.sent.map { it.first })
@@ -315,6 +316,49 @@ class ShareLocationViewModelTest {
         vm.onAlertConfirmed()
         runCurrent()
         assertEquals("alert-2", sender.sent.last().first)
+    }
+
+    @Test
+    fun `offline the alert stays queued and tapping again re-sends the same alert`() = runTest(dispatcher) {
+        sender.outcome = SosOutcome.Queued
+        val vm = viewModel()
+
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_QUEUED, vm.state.value.message)
+        assertEquals(listOf("alert-1" to ShareLocationViewModel.ALERT_WAIT_MS), sender.awaited)
+
+        sender.outcome = SosOutcome.Delivered
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(listOf("alert-1", "alert-1"), sender.sent.map { it.first })
+        assertEquals(ShareLocationViewModel.MSG_ALERT_SENT, vm.state.value.message)
+    }
+
+    @Test
+    fun `a refused alert says so, is forgotten, and the next tap is a new alert`() = runTest(dispatcher) {
+        sender.outcome = SosOutcome.Refused
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_REFUSED, vm.state.value.message)
+        assertEquals(2, sender.takeRefusedCalls)
+
+        sender.outcome = SosOutcome.Delivered
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals("alert-2", sender.sent.last().first)
+    }
+
+    @Test
+    fun `an alert refused while locked is reported when the screen opens`() = runTest(dispatcher) {
+        sender.refused = 1
+        val vm = viewModel()
+        runCurrent()
+
+        assertEquals(ShareLocationViewModel.MSG_ALERT_REFUSED, vm.state.value.message)
     }
 
     @Test
@@ -366,13 +410,27 @@ class ShareLocationViewModelTest {
         }
     }
 
-    private class FakeSender : DistressAlertSender {
-        var result = true
+    private class FakeSosQueue : SosQueue {
+        var queued = true
+        var outcome = SosOutcome.Delivered
+        var refused = 0
+        var takeRefusedCalls = 0
         val sent = mutableListOf<Pair<String, LocationReading?>>()
+        val awaited = mutableListOf<Pair<String, Long>>()
 
-        override suspend fun send(clientAlertId: String, reading: LocationReading?): Boolean {
+        override suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean {
             sent += clientAlertId to reading
-            return result
+            return queued
+        }
+
+        override suspend fun awaitOutcome(clientAlertId: String, timeoutMillis: Long): SosOutcome {
+            awaited += clientAlertId to timeoutMillis
+            return outcome
+        }
+
+        override suspend fun takeRefused(): Int {
+            takeRefusedCalls++
+            return refused.also { refused = 0 }
         }
     }
 }

@@ -2,7 +2,6 @@ package ca.weeklydeals.app.data.remote
 
 import android.util.Log
 import ca.weeklydeals.app.BuildConfig
-import ca.weeklydeals.app.data.location.DistressAlertSender
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationReading
 import com.google.firebase.functions.FirebaseFunctions
@@ -30,8 +29,8 @@ class FirebaseCallableInvoker(private val functions: FirebaseFunctions) : Callab
 }
 
 /**
- * Shares the survivor's location (backlog 3.4) and starts distress alerts (35.6 demo) through
- * Cloud Functions. Clients cannot write `liveLocations` or `alerts` directly: the server checks
+ * Shares the survivor's location (backlog 3.4) through Cloud Functions. Distress alerts go through
+ * the outbox instead (`CloudOutboxSender`, backlog 22.3). Clients cannot write `liveLocations` or `alerts` directly: the server checks
  * the caller is a survivor and sets the viewers from their accepted pairings, so a tampered app
  * cannot share a location with arbitrary accounts.
  *
@@ -40,7 +39,7 @@ class FirebaseCallableInvoker(private val functions: FirebaseFunctions) : Callab
  * retries automatically: the next "Update my location" while online shares the newest fix.
  * Coordinates are never logged.
  */
-class FirebaseLiveLocationDataSource(private val invoker: CallableInvoker) : LiveLocationPublisher, DistressAlertSender {
+class FirebaseLiveLocationDataSource(private val invoker: CallableInvoker) : LiveLocationPublisher {
 
     override suspend fun publish(reading: LocationReading): Boolean = attempt(CloudFunctions.UPDATE_LIVE_LOCATION) {
         invoker.call(CloudFunctions.UPDATE_LIVE_LOCATION, reading.toPayload())
@@ -49,14 +48,6 @@ class FirebaseLiveLocationDataSource(private val invoker: CallableInvoker) : Liv
     override suspend fun stopSharing(): Boolean = attempt(CloudFunctions.STOP_LIVE_LOCATION) {
         invoker.call(CloudFunctions.STOP_LIVE_LOCATION, null)
     }
-
-    override suspend fun send(clientAlertId: String, reading: LocationReading?): Boolean =
-        attempt(CloudFunctions.SEND_DISTRESS_ALERT) {
-            invoker.call(
-                CloudFunctions.SEND_DISTRESS_ALERT,
-                mapOf("clientAlertId" to clientAlertId) + reading?.toPayload().orEmpty(),
-            )
-        }
 
     private suspend fun attempt(operation: String, block: suspend () -> Unit): Boolean = try {
         block()

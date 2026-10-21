@@ -30,7 +30,7 @@ class NotificationOffer(private val context: Context) {
         // Only requested after shouldOffer() has checked for Android 13+.
         @SuppressLint("InlinedApi")
         const val PERMISSION = Manifest.permission.POST_NOTIFICATIONS
-        private const val PREFERENCES = "deal_alerts"
+        const val PREFERENCES = "deal_alerts"
         private const val ASKED = "offered"
     }
 }

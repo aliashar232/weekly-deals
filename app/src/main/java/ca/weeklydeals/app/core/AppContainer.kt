@@ -19,6 +19,7 @@ import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
+import ca.weeklydeals.app.data.local.LocalDataEraser
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AndroidLocationPermissions
 import ca.weeklydeals.app.data.location.FusedLocationSource
@@ -303,8 +304,21 @@ class AppContainer(private val context: Context) {
      * The encrypted upload queue. It is independent of the PIN gate so queued SOS alerts can be
      * flushed while the app is locked; see [OutboxKeyStore] for why its key has no PIN.
      */
-    val outboxDatabase: OutboxDatabase by lazy {
-        OutboxDatabase.open(context, OutboxKeyStore.key(context))
+    val outboxDatabase: OutboxDatabase
+        get() = synchronized(outboxLock) {
+            openOutbox ?: OutboxDatabase.open(context, OutboxKeyStore.key(context)).also { openOutbox = it }
+        }
+
+    /** Opened on first use, and again after [eraseLocalData] deleted it. */
+    private var openOutbox: OutboxDatabase? = null
+    private val outboxLock = Any()
+
+    private fun closeOutbox() {
+        OutboxScheduler(context).cancel()
+        synchronized(outboxLock) {
+            openOutbox?.close()
+            openOutbox = null
+        }
     }
 
     /** Background work that must outlive a screen, such as seeding defaults after [unlock]. */
@@ -399,6 +413,21 @@ class AppContainer(private val context: Context) {
         lock()
         passcodeGate.reset(newPin, ::eraseSurvivorStore)
         return true
+    }
+
+    /**
+     * Data Erase on the phone (13.2): everything [LocalDataEraser] lists, then sign-out. The app
+     * is then like a fresh install, apart from the public deal cache. Cloud data (13.3) must be
+     * deleted first, while still signed in. Returns true when every step succeeded.
+     */
+    suspend fun eraseLocalData(): Boolean = withContext(Dispatchers.IO) {
+        lock()
+        LocalDataEraser(
+            context = context,
+            docsDir = File(context.filesDir, DOCS_DIR),
+            closeOutbox = ::closeOutbox,
+            signOut = authManager::signOut,
+        ).erase()
     }
 
     /** Deletes what only the PIN-wrapped key can read: the survivor database and documents. */

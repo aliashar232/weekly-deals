@@ -34,6 +34,10 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- "Not interested" on the sound-alert countdown notification (11.3). -->
+        <receiver
+            android:name=".data.notifications.SoundAlertCancelReceiver"
+            android:exported="false" />
         <!-- No push token until someone signs in; PushRegistration requests it then. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"

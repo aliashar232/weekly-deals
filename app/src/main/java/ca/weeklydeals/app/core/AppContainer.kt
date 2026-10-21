@@ -28,6 +28,7 @@ import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.location.SecretAlertTrigger
 import ca.weeklydeals.app.data.notifications.InboxSource
 import ca.weeklydeals.app.data.notifications.PushRegistration
+import ca.weeklydeals.app.data.notifications.SoundAlertNotifier
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.CloudOutboxSender
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
@@ -56,6 +57,8 @@ import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.sound.SoundAlertCountdown
+import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.data.support.SupportGateway
 import ca.weeklydeals.app.data.support.SupportStaffGateway
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
@@ -260,14 +263,36 @@ class AppContainer(private val context: Context) {
      * and never touches the locked database.
      */
     fun triggerSecretAlert() {
-        appScope.launch {
-            SecretAlertTrigger(
-                sos = { sosQueue },
-                source = FusedLocationSource(context),
-                permissions = AndroidLocationPermissions(context),
-            ).trigger()
+        appScope.launch { secretAlertTrigger().trigger() }
+    }
+
+    private fun secretAlertTrigger() = SecretAlertTrigger(
+        sos = { sosQueue },
+        source = FusedLocationSource(context),
+        permissions = AndroidLocationPermissions(context),
+    )
+
+    /**
+     * Sound-triggered SOS (11.3): a detection starts a cancellable countdown, shown only as a
+     * cover-worded notification, then sends the same SOS as the alert code. If notifications are
+     * off, the countdown still runs and the alert is still sent.
+     */
+    private val soundAlert: SoundAlertCountdown by lazy {
+        SoundAlertCountdown(appScope, send = { secretAlertTrigger().trigger() }).also { countdown ->
+            val notifier = SoundAlertNotifier(context)
+            appScope.launch {
+                countdown.state.collect { state ->
+                    if (state is SoundAlertState.Counting) notifier.show(state.endsAtMillis) else notifier.hide()
+                }
+            }
         }
     }
+
+    /** Called by the sound detector (11.2) when it hears a gunshot, glass breaking or a crash. */
+    fun onEmergencySoundDetected(): Boolean = soundAlert.onSoundDetected()
+
+    /** "Not interested" on the countdown notification. */
+    fun cancelSoundAlert(): Boolean = soundAlert.cancel()
 
     /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */
     private val pendingAttempts: PendingAttempts by lazy {

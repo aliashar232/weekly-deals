@@ -91,6 +91,28 @@ class MessageRepositoryTest {
     }
 
     @Test
+    fun `a disappearing message keeps its expiry when sent or received`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+
+        val sent = repository.send(conversation.id, "Gone soon", expiresAt = 61_000L)!!
+        repository.receiveRemote(conversation.id, "firestore-3", "Also gone", 1_000, false, expiresAt = 62_000L)
+
+        assertEquals(61_000L, db.messageDao.getById(sent.id)!!.expiresAt)
+        assertEquals(62_000L, db.messageDao.getById("firestore-3")!!.expiresAt)
+        assertNull(repository.send(conversation.id, "Kept")!!.expiresAt)
+    }
+
+    @Test
+    fun `a remote message that already expired is not stored again`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+        now = 10_000L
+
+        assertFalse(repository.receiveRemote(conversation.id, "firestore-4", "Old", 1_000, false, expiresAt = 10_000L))
+
+        assertNull(db.messageDao.getById("firestore-4"))
+    }
+
+    @Test
     fun `supportThread returns the same open anonymous support thread twice`() = runTest {
         val first = repository.supportThread()
         val second = repository.supportThread()

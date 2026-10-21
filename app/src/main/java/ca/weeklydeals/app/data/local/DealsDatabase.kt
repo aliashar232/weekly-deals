@@ -55,7 +55,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.DeletedConversationEntity::class,
         LastLocationEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -105,8 +105,26 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 5 adds `messages.expiresAt` for disappearing messages (#18). */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `messages` ADD COLUMN `expiresAt` INTEGER")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_expiresAt` ON `messages` (`expiresAt`)")
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+
+        /**
+         * Overwrites deleted rows instead of leaving them in free pages, where anyone with the
+         * key could recover an expired message (#18) or other deleted evidence.
+         */
+        val SECURE_DELETE: RoomDatabase.Callback = object : RoomDatabase.Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+            }
+        }
 
         const val FILE_NAME = "deals.db"
 
@@ -128,6 +146,7 @@ abstract class DealsDatabase : RoomDatabase() {
             return Room.databaseBuilder(context, DealsDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(key))
                 .addMigrations(*ALL_MIGRATIONS)
+                .addCallback(SECURE_DELETE)
                 .build()
                 .also { it.openHelper.writableDatabase }
         }

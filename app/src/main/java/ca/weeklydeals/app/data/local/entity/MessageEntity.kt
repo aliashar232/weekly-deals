@@ -16,7 +16,7 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("conversationId"), Index("sentAt")],
+    indices = [Index("conversationId"), Index("sentAt"), Index("expiresAt")],
 )
 data class MessageEntity(
     @PrimaryKey val id: String,
@@ -25,4 +25,6 @@ data class MessageEntity(
     val body: String,
     val sentAt: Long,
     val status: DeliveryStatus = DeliveryStatus.PENDING,
+    /** A disappearing message (#18) is deleted from the phone at this time; null never expires. */
+    val expiresAt: Long? = null,
 )

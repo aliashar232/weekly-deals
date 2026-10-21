@@ -84,19 +84,54 @@ class DealsDatabaseMigrationTest {
     }
 
     @Test
-    fun `migrations run in version order with no gaps`() {
-        val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4), steps)
+    fun `migrating a version 4 database adds message expiry and keeps messages that never expire`() = runTest {
+        createDatabase(version = 4) { db ->
+            db.execSQL("INSERT INTO conversations (id, kind, archived) VALUES ('c1', 'TRUSTED', 0)")
+            db.execSQL(
+                "INSERT INTO messages (id, conversationId, outgoing, body, sentAt, status) " +
+                    "VALUES ('m1', 'c1', 1, 'kept', 1, 'SENT')",
+            )
+        }
+        assertMigratedToCurrent { db ->
+            val message = db.messageDao.getById("m1")
+            assertEquals("kept", message?.body)
+            assertNull(message?.expiresAt)
+        }
     }
 
-    private suspend fun assertMigratedToCurrent() {
+    @Test
+    fun `migration 4 to 5 SQL matches the exported version 5 schema`() {
+        val expectedIndex = schema(5).entity("messages").getJSONArray("indices").let { indices ->
+            (0 until indices.length()).map { indices.getJSONObject(it) }
+                .single { it.getString("name") == "index_messages_expiresAt" }
+                .getString("createSql").replace("\${TABLE_NAME}", "messages")
+        }
+        val column = schema(5).entity("messages").getJSONArray("fields").let { fields ->
+            (0 until fields.length()).map { fields.getJSONObject(it) }.single { it.getString("columnName") == "expiresAt" }
+        }
+        assertEquals("INTEGER", column.getString("affinity"))
+        assertEquals(false, column.optBoolean("notNull", false))
+
+        val recorder = RecordingDatabase()
+        DealsDatabase.MIGRATION_4_5.migrate(recorder.proxy)
+        assertEquals(listOf("ALTER TABLE `messages` ADD COLUMN `expiresAt` INTEGER", expectedIndex), recorder.statements)
+    }
+
+    @Test
+    fun `migrations run in version order with no gaps`() {
+        val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5), steps)
+    }
+
+    private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
         val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
             .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(4, db.openHelper.writableDatabase.version)
+            assertEquals(5, db.openHelper.writableDatabase.version)
+            extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 
             assertNull(db.lastLocationDao.get())
@@ -108,7 +143,7 @@ class DealsDatabaseMigrationTest {
         }
     }
 
-    private fun createDatabase(version: Int) {
+    private fun createDatabase(version: Int, seed: (SupportSQLiteDatabase) -> Unit = {}) {
         val exported = schema(version)
         val config = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name(DB_NAME)
@@ -131,6 +166,7 @@ class DealsDatabaseMigrationTest {
                         "INSERT INTO notes (id, type, title, body, createdAt, updatedAt, shared) " +
                             "VALUES ('n1', 'NOTE', '', 'kept', 1, 1, 0)",
                     )
+                    seed(db)
                 }
 
                 override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit

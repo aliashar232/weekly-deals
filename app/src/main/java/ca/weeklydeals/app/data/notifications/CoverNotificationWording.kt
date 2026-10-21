@@ -18,4 +18,10 @@ object CoverNotificationWording {
         ALERT_ACKNOWLEDGED -> "Your list was updated"
         else -> null
     }
+
+    /** Shown, with a timer, while a detected sound counts down to an SOS (11.3). */
+    const val SOUND_ALERT_COUNTDOWN = "Flash deal ending soon"
+
+    /** The button that cancels that countdown. */
+    const val SOUND_ALERT_CANCEL = "Not interested"
 }

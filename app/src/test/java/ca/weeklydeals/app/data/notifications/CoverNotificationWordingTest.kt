@@ -26,9 +26,17 @@ class CoverNotificationWordingTest {
 
     @Test
     fun `no cover text mentions safety, messages or alerts`() {
-        val forbidden = listOf("safe", "sos", "alert", "message", "help", "contact", "trusted", "location")
-        listOf(CoverNotificationWording.NEW_MESSAGE, CoverNotificationWording.ALERT_ACKNOWLEDGED)
+        val forbidden = listOf(
+            "safe", "sos", "alert", "message", "help", "contact", "trusted", "location",
+            "sound", "emergency", "cancel",
+        )
+        val pushTexts = listOf(CoverNotificationWording.NEW_MESSAGE, CoverNotificationWording.ALERT_ACKNOWLEDGED)
             .mapNotNull(CoverNotificationWording::textFor)
+        val countdownTexts = listOf(
+            CoverNotificationWording.SOUND_ALERT_COUNTDOWN,
+            CoverNotificationWording.SOUND_ALERT_CANCEL,
+        )
+        (pushTexts + countdownTexts)
             .forEach { text ->
                 forbidden.forEach { word -> assert(!text.lowercase().contains(word)) { "\"$text\" contains \"$word\"" } }
             }

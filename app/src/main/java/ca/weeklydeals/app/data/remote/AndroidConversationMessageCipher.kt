@@ -220,21 +220,23 @@ class AndroidConversationMessageCipher(
         .digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
 
-    private companion object {
+    companion object {
+        /** Read by Data Erase (13.2), which deletes these preferences and wrapping keys. */
         const val PREFERENCES = "message_key_material_v1"
-        const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val CURVE = "secp256r1"
-        const val VERSION: Byte = 1
-        const val AES_KEY_BYTES = 32
-        const val GCM_TAG_BITS = 128
-        const val GCM_NONCE_BYTES = 12
-        const val WRAP_NONCE_BYTES = 12
-        const val MIN_PAYLOAD_BYTES = 1 + GCM_NONCE_BYTES + 16
-        const val AAD_PREFIX = "weeklydeals-message-v1:"
-        const val PRIVATE_KEY_PREFIX = "private-"
-        const val PUBLIC_KEY_PREFIX = "public-"
         const val WRAPPING_KEY_PREFIX = "weeklydeals.message.wrap."
-        val HKDF_INFO = "weeklydeals-message-v1".toByteArray(Charsets.UTF_8)
-        val keyLock = Any()
+
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val CURVE = "secp256r1"
+        private const val VERSION: Byte = 1
+        private const val AES_KEY_BYTES = 32
+        private const val GCM_TAG_BITS = 128
+        private const val GCM_NONCE_BYTES = 12
+        private const val WRAP_NONCE_BYTES = 12
+        private const val MIN_PAYLOAD_BYTES = 1 + GCM_NONCE_BYTES + 16
+        private const val AAD_PREFIX = "weeklydeals-message-v1:"
+        private const val PRIVATE_KEY_PREFIX = "private-"
+        private const val PUBLIC_KEY_PREFIX = "public-"
+        private val HKDF_INFO = "weeklydeals-message-v1".toByteArray(Charsets.UTF_8)
+        private val keyLock = Any()
     }
 }

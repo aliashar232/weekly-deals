@@ -35,6 +35,11 @@ class OutboxScheduler(private val context: Context) {
             .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request(delayMillis))
     }
 
+    /** Data Erase (13.2): stops any pending or running drain before the outbox is deleted. */
+    fun cancel() {
+        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+    }
+
     private fun request(delayMillis: Long): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<OutboxWorker>()
             .setInitialDelay(delayMillis.coerceAtLeast(0L), TimeUnit.MILLISECONDS)

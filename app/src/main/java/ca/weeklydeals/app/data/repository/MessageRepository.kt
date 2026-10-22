@@ -48,11 +48,13 @@ public class MessageRepository(
     /**
      * Stores a PENDING message with the trimmed [body]. A blank body throws
      * [IllegalArgumentException]. Returns null, and stores nothing, when the thread is archived.
+     * A disappearing message (#18) passes [expiresAt]; [MessageExpiry] deletes it then.
      */
     public suspend fun send(
         conversationId: String,
         body: String,
         outgoing: Boolean = true,
+        expiresAt: Long? = null,
     ): MessageEntity? {
         val text = body.trim()
         require(text.isNotEmpty()) { "Message body is blank" }
@@ -63,6 +65,7 @@ public class MessageRepository(
             body = text,
             sentAt = clock(),
             status = DeliveryStatus.PENDING,
+            expiresAt = expiresAt,
         )
         return if (messageDao.insertIfOpen(message) == 0L) null else message
     }
@@ -70,6 +73,9 @@ public class MessageRepository(
     /**
      * Stores a decrypted Firestore message in the encrypted local database. Remote message IDs
      * are stable document IDs, so listener replays safely update the same local row.
+     *
+     * A disappearing message (#18) that has already expired is not stored: the server copy can
+     * outlive its expiry for a while, and a replay must not bring back what the phone deleted.
      */
     public suspend fun receiveRemote(
         conversationId: String,
@@ -77,10 +83,12 @@ public class MessageRepository(
         body: String,
         sentAt: Long,
         outgoing: Boolean,
+        expiresAt: Long? = null,
     ): Boolean {
         val text = body.trim()
         require(id.isNotBlank()) { "Message ID is blank" }
         require(text.isNotEmpty()) { "Message body is blank" }
+        if (expiresAt != null && expiresAt <= clock()) return false
         return messageDao.upsertRemoteIfOpen(
             MessageEntity(
                 id = id,
@@ -89,6 +97,7 @@ public class MessageRepository(
                 body = text,
                 sentAt = sentAt,
                 status = DeliveryStatus.SENT,
+                expiresAt = expiresAt,
             ),
         )
     }

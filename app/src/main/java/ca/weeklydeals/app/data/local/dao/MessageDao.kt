@@ -56,6 +56,24 @@ abstract class MessageDao {
     @Query("SELECT COUNT(*) FROM messages WHERE conversationId = :conversationId")
     abstract suspend fun countFor(conversationId: String): Int
 
+    /**
+     * Deletes every disappearing message whose time is up (18.3) and returns how many. Archived
+     * conversations are kept as evidence (#24), so their messages never expire. Blocking, so the
+     * unlock can run it before anything reads the database.
+     */
+    @Query(
+        "DELETE FROM messages WHERE expiresAt IS NOT NULL AND expiresAt <= :now AND conversationId NOT IN " +
+            "(SELECT id FROM conversations WHERE archived = 1)",
+    )
+    abstract fun deleteExpired(now: Long): Int
+
+    /** The soonest time a message expires, or null for none; emits again whenever messages change. */
+    @Query(
+        "SELECT MIN(expiresAt) FROM messages WHERE expiresAt IS NOT NULL AND conversationId NOT IN " +
+            "(SELECT id FROM conversations WHERE archived = 1)",
+    )
+    abstract fun observeNextExpiry(): Flow<Long?>
+
     /** Deletes messages of a conversation only while it is not archived (#24). */
     @Query(
         "DELETE FROM messages WHERE conversationId = :conversationId AND NOT EXISTS " +

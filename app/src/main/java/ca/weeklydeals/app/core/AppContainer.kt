@@ -53,6 +53,7 @@ import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
+import ca.weeklydeals.app.data.repository.MessageExpiry
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
@@ -331,6 +332,7 @@ class AppContainer(private val context: Context) {
     /** The key [database] was opened with; SQLCipher reads it lazily, so it lives until [lock]. */
     private var databaseKey: ByteArray? = null
     private var seeding: Job? = null
+    private var expiring: Job? = null
 
     private var contacts: ContactRepository? = null
     private var notes: NoteRepository? = null
@@ -447,6 +449,7 @@ class AppContainer(private val context: Context) {
         val db = DealsDatabase.open(context, key)
         database = db
         databaseKey = key
+        expireMessages(db)
         contacts = ContactRepository(db.contactDao)
         notes = NoteRepository(db.noteDao)
         profiles = ProfileRepository(db.profileDao)
@@ -499,9 +502,25 @@ class AppContainer(private val context: Context) {
         }
         database = db
         databaseKey = key
+        expireMessages(db)
         contacts = ContactRepository(db.contactDao)
         profiles = ProfileRepository(db.profileDao)
         messages = MessageRepository(db.conversationDao, db.messageDao)
+    }
+
+    /**
+     * Disappearing messages (18.3): deletes those that expired while locked before any
+     * repository can read them, then each one at its expiry until [lock]. Best effort, like
+     * [recordUnlock]: a failure here must never stop the app from opening.
+     */
+    private fun expireMessages(db: DealsDatabase) {
+        val expiry = MessageExpiry(db.messageDao.observeNextExpiry(), db.messageDao::deleteExpired)
+        try {
+            expiry.sweepNow()
+        } catch (e: RuntimeException) {
+            // The running sweeper below retries at the next expiry.
+        }
+        expiring = expiry.start(appScope)
     }
 
     /**
@@ -512,6 +531,8 @@ class AppContainer(private val context: Context) {
     fun lock() {
         seeding?.cancel()
         seeding = null
+        expiring?.cancel()
+        expiring = null
         contacts = null
         notes = null
         profiles = null

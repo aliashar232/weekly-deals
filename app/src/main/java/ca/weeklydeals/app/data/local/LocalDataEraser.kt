@@ -12,6 +12,7 @@ import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
 import ca.weeklydeals.app.data.trusted.TrustedVaultKeyStore
+import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import java.io.File
 import java.security.KeyStore
 
@@ -109,6 +110,7 @@ class LocalDataEraser(
             AlertCode.ALIAS,
             OutboxKeyStore.WRAP_ALIAS,
             TrustedVaultKeyStore.WRAP_ALIAS,
+            PrivateSettingsStore.KEY_ALIAS,
         )
 
         val KEY_FILES = listOf(
@@ -119,6 +121,7 @@ class LocalDataEraser(
             AlertCode.FILE_NAME,
             OutboxKeyStore.FILE_NAME,
             TrustedVaultKeyStore.FILE_NAME,
+            PrivateSettingsStore.FILE_NAME,
         )
 
         val DATABASES = listOf(DealsDatabase.FILE_NAME, DealsDatabase.TRUSTED_FILE_NAME, OutboxDatabase.FILE_NAME)

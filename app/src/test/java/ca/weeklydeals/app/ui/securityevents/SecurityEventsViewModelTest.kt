@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.securityevents
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.room.Room
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.entity.NoteType
@@ -129,7 +131,7 @@ class SecurityEventsViewModelTest {
         viewModel.addSecurityEvent("Title", "   ")
         advanceUntilIdle()
         assertEquals(0, repository.observeAll().first().size)
-        assertEquals("Add some details before saving.", viewModel.state.value.actionError)
+        assertEquals(UiText.Resource(R.string.hidden_add_some_details_before_saving_0f3f), viewModel.state.value.actionError)
     }
 
     @Test

@@ -1,0 +1,378 @@
+package ca.weeklydeals.app.ui.settings
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.LocaleList
+import android.provider.Settings
+import android.view.ContextThemeWrapper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.text.layoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.data.local.entity.UnlockAttemptEntity
+import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.settings.HiddenAppLanguage
+import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsGreen
+import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsText
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+/** Apply only around the unlocked subtree. This never changes the application or activity locale. */
+@Composable
+fun HiddenAppLocale(language: HiddenAppLanguage, content: @Composable () -> Unit) {
+    val original = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val locale = remember(language, configuration) {
+        if (language == HiddenAppLanguage.DEVICE) configuration.locales[0] else Locale.forLanguageTag(language.languageTag)
+    }
+    val hiddenConfiguration = remember(configuration, language) {
+        hiddenAppConfiguration(configuration, language)
+    }
+    // Keep the Activity in the context chain: permission helpers, external links and Compose
+    // components still need it. A bare createConfigurationContext would lose that chain.
+    val hiddenContext = remember(original, hiddenConfiguration, language) {
+        if (language == HiddenAppLanguage.DEVICE) original else
+            ContextThemeWrapper(original, 0).apply { applyOverrideConfiguration(hiddenConfiguration) }
+    }
+    CompositionLocalProvider(
+        LocalContext provides hiddenContext,
+        LocalConfiguration provides hiddenConfiguration,
+        LocalLayoutDirection provides if (locale.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) {
+            LayoutDirection.Rtl
+        } else {
+            LayoutDirection.Ltr
+        },
+        content = content,
+    )
+}
+
+/** Copies the device configuration so selecting a private language cannot mutate the cover. */
+internal fun hiddenAppConfiguration(deviceConfiguration: Configuration, language: HiddenAppLanguage): Configuration =
+    Configuration(deviceConfiguration).apply {
+        if (language != HiddenAppLanguage.DEVICE) {
+            val locale = Locale.forLanguageTag(language.languageTag)
+            setLocales(LocaleList(locale))
+            setLayoutDirection(locale)
+        }
+    }
+
+/** The settings tab callback surface. Its parent owns navigation and the vault lifecycle. */
+@Composable
+fun SprintSettingsScreen(
+    onChangePin: () -> Unit,
+    onAlertCode: () -> Unit,
+    onLoginHistory: () -> Unit,
+    onLanguage: () -> Unit,
+    onTriggerPhrase: () -> Unit,
+    onMicrophone: () -> Unit,
+    onEraseData: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_security_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
+        SprintSettingsEntry(R.string.settings_change_pin, R.string.settings_change_pin_detail, "settingsChangePin", onChangePin)
+        SprintSettingsEntry(R.string.settings_alert_code, R.string.settings_alert_code_detail, "settingsAlertCode", onAlertCode)
+        SprintSettingsEntry(R.string.settings_history, R.string.settings_history_detail, "settingsLoginHistory", onLoginHistory)
+        SprintSettingsEntry(R.string.settings_language, R.string.settings_language_detail, "settingsLanguage", onLanguage)
+        SprintSettingsEntry(R.string.settings_trigger, R.string.settings_trigger_detail, "settingsTriggerPhrase", onTriggerPhrase)
+        SprintSettingsEntry(R.string.settings_microphone, R.string.settings_microphone_detail, "settingsMicrophone", onMicrophone)
+        SprintSettingsEntry(R.string.settings_erase, R.string.settings_erase_detail, "settingsEraseData", onEraseData)
+    }
+}
+
+@Composable
+private fun SprintSettingsEntry(title: Int, detail: Int, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, color = DealsText)
+            Text(stringResource(detail), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        }
+        Text("›", color = DealsGreen, style = MaterialTheme.typography.titleLarge)
+    }
+    HorizontalDivider(color = DealsBorder)
+}
+
+/** [onErased] is called for full success and partial failure: both must close the private app. */
+@Composable
+fun EraseDataRoute(
+    verifyPin: suspend (String) -> Boolean,
+    eraseData: suspend () -> Boolean,
+    onErased: (allStepsSucceeded: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val vm: EraseDataViewModel = viewModel(key = "eraseData") { EraseDataViewModel(verifyPin, eraseData) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) {
+        vm.restart()
+        vm.state.collect { it.erased?.let(onErased) }
+    }
+    EraseDataScreen(state, vm::submit, modifier)
+}
+
+@Composable
+fun EraseDataScreen(state: EraseDataState, onSubmit: (String, Boolean) -> Unit, modifier: Modifier = Modifier) {
+    // No rememberSaveable: the PIN must never reach saved state or process-restoration bundles.
+    var pin by remember { mutableStateOf("") }
+    var confirmed by remember { mutableStateOf(false) }
+    LaunchedEffect(state.erased) { if (state.erased != null) pin = "" }
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_erase_intro), color = DealsText)
+        Text(stringResource(R.string.settings_erase_cloud_notice), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        Row(Modifier.fillMaxWidth().clickable(enabled = !state.busy, role = Role.Checkbox) { confirmed = !confirmed }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = confirmed, onCheckedChange = { confirmed = it }, enabled = !state.busy, modifier = Modifier.testTag("eraseConfirm"))
+            Text(stringResource(R.string.settings_erase_confirm), Modifier.weight(1f))
+        }
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { pin = it.filter { char -> char in '0'..'9' }.take(6) },
+            label = { Text(stringResource(R.string.settings_erase_pin)) },
+            singleLine = true,
+            enabled = !state.busy,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth().testTag("erasePin"),
+        )
+        state.error?.let {
+            ErrorText(when (it) {
+                EraseDataError.PIN_FORMAT -> R.string.settings_pin_format
+                EraseDataError.WRONG_PIN -> R.string.settings_pin_wrong
+                EraseDataError.VERIFY_FAILED -> R.string.settings_pin_failed
+            })
+        }
+        Button(
+            onClick = { onSubmit(pin, confirmed) },
+            enabled = confirmed && !state.busy && state.erased == null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("eraseSubmit"),
+        ) { Text(stringResource(R.string.settings_erase_action)) }
+        if (state.busy) CircularProgressIndicator()
+    }
+}
+
+@Composable
+fun LoginHistoryRoute(repository: UnlockHistoryRepository, modifier: Modifier = Modifier) {
+    var entries by remember(repository) { mutableStateOf<List<UnlockAttemptEntity>?>(null) }
+    var failed by remember(repository) { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(repository, retry) {
+        failed = false
+        try {
+            repository.observeRecent().collect { entries = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+        }
+    }
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_history_intro), color = DealsMuted)
+        when {
+            failed -> { ErrorText(R.string.settings_load_error); OutlinedButton(onClick = { retry++ }) { Text(stringResource(R.string.settings_retry)) } }
+            entries == null -> CircularProgressIndicator()
+            entries!!.isEmpty() -> Text(stringResource(R.string.settings_history_empty), Modifier.testTag("loginHistoryEmpty"))
+            else -> {
+                val locale = LocalConfiguration.current.locales[0]
+                val format = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
+                entries!!.forEach { attempt ->
+                    Column(Modifier.fillMaxWidth().testTag("loginHistoryEntry")) {
+                        Text(stringResource(if (attempt.success) R.string.settings_history_unlock else R.string.settings_history_failure), color = if (attempt.success) DealsGreen else MaterialTheme.colorScheme.error)
+                        Text(format.format(Date(attempt.at)), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+                    }
+                    HorizontalDivider(color = DealsBorder)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HiddenLanguageRoute(settings: PrivateSettingsStore, modifier: Modifier = Modifier) {
+    val state by settings.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var ready by remember(settings) { mutableStateOf(false) }
+    var failed by remember(settings) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(settings, retry) {
+        failed = false
+        try { settings.load(); ready = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
+    }
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_language_intro), color = DealsMuted)
+        if (failed && !ready) {
+            ErrorText(R.string.settings_load_error)
+            OutlinedButton(onClick = { retry++ }) { Text(stringResource(R.string.settings_retry)) }
+        } else if (!ready) CircularProgressIndicator() else {
+            HiddenAppLanguage.entries.forEach { language ->
+                val label = when (language) {
+                    HiddenAppLanguage.DEVICE -> R.string.settings_language_device
+                    HiddenAppLanguage.ENGLISH -> R.string.settings_language_english
+                    HiddenAppLanguage.SPANISH -> R.string.settings_language_spanish
+                }
+                val select = {
+                    scope.launch {
+                        busy = true
+                        failed = false
+                        saved = false
+                        try { settings.setLanguage(language); saved = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true } finally { busy = false }
+                    }
+                    Unit
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.RadioButton, onClick = select).testTag("language${language.name}"), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = state.language == language, onClick = select, enabled = !busy)
+                    Text(stringResource(label))
+                }
+            }
+            if (saved) Text(stringResource(R.string.settings_saved), color = DealsGreen)
+            if (failed) ErrorText(R.string.settings_save_error)
+        }
+    }
+}
+
+@Composable
+fun TriggerPhraseRoute(settings: PrivateSettingsStore, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var phrase by remember { mutableStateOf("") }
+    var ready by remember(settings) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var invalid by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(settings, retry) {
+        failed = false
+        try { settings.load(); phrase = settings.state.value.triggerPhrase; ready = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
+    }
+    fun save(clear: Boolean) {
+        if (busy) return
+        invalid = !clear && !PrivateSettingsStore.isValidTriggerPhrase(PrivateSettingsStore.normaliseTriggerPhrase(phrase))
+        if (invalid) return
+        scope.launch {
+            busy = true
+            failed = false
+            saved = false
+            try {
+                if (clear) settings.clearTriggerPhrase() else settings.setTriggerPhrase(phrase)
+                phrase = settings.state.value.triggerPhrase
+                saved = true
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true } finally { busy = false }
+        }
+    }
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_trigger_intro), color = DealsText)
+        Text(stringResource(R.string.settings_trigger_not_listening), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        if (!ready && failed) {
+            ErrorText(R.string.settings_load_error)
+            OutlinedButton(onClick = { retry++ }) { Text(stringResource(R.string.settings_retry)) }
+        } else if (!ready) CircularProgressIndicator() else {
+            OutlinedTextField(value = phrase, onValueChange = { phrase = it.take(80); saved = false; invalid = false }, label = { Text(stringResource(R.string.settings_trigger_label)) }, placeholder = { Text(stringResource(R.string.settings_trigger_hint)) }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth().testTag("triggerPhrase"))
+            if (invalid) ErrorText(R.string.settings_trigger_invalid)
+            if (failed) ErrorText(R.string.settings_save_error)
+            if (saved) Text(stringResource(R.string.settings_saved), color = DealsGreen, modifier = Modifier.testTag("triggerPhraseSaved"))
+            Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("triggerPhraseSave")) { Text(stringResource(R.string.settings_save)) }
+            TextButton(onClick = { save(true) }, enabled = !busy && phrase.isNotEmpty(), modifier = Modifier.testTag("triggerPhraseClear")) { Text(stringResource(R.string.settings_trigger_clear)) }
+        }
+    }
+}
+
+/** Requests permission only after a user's tap. It never starts recording or a background service. */
+@Composable
+fun MicrophoneSettingsScreen(onPermissionChanged: (Boolean) -> Unit = {}, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    fun permissionGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(permissionGranted()) }
+    var denied by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        granted = allowed
+        denied = !allowed
+    }
+    LaunchedEffect(granted) { onPermissionChanged(granted) }
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted = permissionGranted()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_mic_cover_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
+        Text(stringResource(R.string.settings_mic_cover_body), color = DealsText)
+        Text(stringResource(R.string.settings_mic_private_notice), color = DealsMuted)
+        Text(stringResource(R.string.settings_mic_not_running), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        Text(stringResource(if (granted) R.string.settings_mic_granted else R.string.settings_mic_missing), color = DealsGreen, modifier = Modifier.testTag("microphonePermissionState"))
+        if (denied) ErrorText(R.string.settings_mic_denied)
+        if (!granted) Button(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.fillMaxWidth().testTag("microphoneAllow")) { Text(stringResource(R.string.settings_mic_allow)) }
+        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_mic_system_settings)) }
+    }
+}
+
+@Composable
+private fun ErrorText(resource: Int) = Text(stringResource(resource), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("settingsError"))
+
+@Composable
+private fun SettingsColumn(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+}

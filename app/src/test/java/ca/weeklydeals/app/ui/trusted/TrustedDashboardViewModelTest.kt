@@ -1,8 +1,12 @@
 package ca.weeklydeals.app.ui.trusted
 
 import androidx.lifecycle.ViewModelStore
+import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.trusted.SupportedPerson
 import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
+import ca.weeklydeals.app.data.trusted.TrustedAlert
+import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
+import ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult
 import io.mockk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -17,6 +21,7 @@ class TrustedDashboardViewModelTest {
     @Before fun setup() {
         Dispatchers.setMain(dispatcher)
         gateway = mockk()
+        coEvery { gateway.loadAlerts() } returns emptyList()
     }
     @After fun close() { store.clear(); Dispatchers.resetMain() }
     private fun model() = TrustedDashboardViewModel(gateway) { NOW }.also { store.put("trusted", it) }
@@ -31,9 +36,8 @@ class TrustedDashboardViewModelTest {
         val model = model()
         advanceUntilIdle()
         val shown = model.state.value.people.single()
-        assertEquals("Hasn't shared when they were last active", shown.lastSeen)
-        assertEquals("Connected", shown.status)
-        assertEquals("Person · 7f3a", shown.label)
+        assertNull(shown.lastSeenMinutes)
+        assertEquals("survivorUid7f3a", shown.survivorUid)
         assertFalse(model.state.value.loading)
     }
 
@@ -47,8 +51,8 @@ class TrustedDashboardViewModelTest {
         val model = model()
         advanceUntilIdle()
         assertEquals(
-            listOf("Last active 5 minutes ago", "Last active 2 hours ago", "Last active 1 day ago", "Last active just now"),
-            model.state.value.people.map { it.lastSeen },
+            listOf(5L, 120L, 1440L, 0L),
+            model.state.value.people.map { it.lastSeenMinutes },
         )
     }
 
@@ -60,7 +64,7 @@ class TrustedDashboardViewModelTest {
         val model = model()
         advanceUntilIdle()
         val (first, second) = model.state.value.people
-        assertEquals(listOf("Situation summary", "Medical information"), first.sharedFields.map { it.label })
+        assertEquals(listOf(R.string.trusted_field_situation, R.string.trusted_field_medical), first.sharedFields.map { it.labelRes })
         assertEquals(listOf("Moving soon", "Allergy"), first.sharedFields.map { it.value })
         assertTrue(second.sharedFields.isEmpty())
     }
@@ -74,7 +78,7 @@ class TrustedDashboardViewModelTest {
         advanceUntilIdle()
         coVerify(exactly = 2) { gateway.loadSupportedPeople() }
         assertEquals(listOf("a", "b"), model.state.value.people.map { it.pairingId })
-        assertEquals("Last active 3 minutes ago", model.state.value.people[1].lastSeen)
+        assertEquals(3L, model.state.value.people[1].lastSeenMinutes)
     }
 
     @Test fun gatewayFailureShowsErrorWithoutStalePeople() = runTest {
@@ -113,6 +117,55 @@ class TrustedDashboardViewModelTest {
         model.clearSelection()
         assertNull(model.state.value.selectedPerson)
     }
+
+    @Test fun unavailableAcknowledgementDoesNotPretendToSave() = runTest {
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person())
+        coEvery { gateway.loadAlerts() } returns listOf(alert())
+        coEvery { gateway.acknowledgeAlert("alert-1") } returns AlertAcknowledgementResult.Unavailable
+        val model = model()
+        advanceUntilIdle()
+        model.acknowledgeAlert("alert-1")
+        advanceUntilIdle()
+        assertEquals(AlertActionState.UNAVAILABLE, model.state.value.alertActions["alert-1"])
+        assertFalse(model.state.value.alerts.single().acknowledgedByMe)
+    }
+
+    @Test fun acknowledgementSuccessRequiresServerAndDoubleTapIsIgnored() = runTest {
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person())
+        coEvery { gateway.loadAlerts() } returns listOf(alert())
+        val pending = CompletableDeferred<AlertAcknowledgementResult>()
+        coEvery { gateway.acknowledgeAlert("alert-1") } coAnswers { pending.await() }
+        val model = model()
+        advanceUntilIdle()
+        model.acknowledgeAlert("alert-1")
+        runCurrent()
+        model.acknowledgeAlert("alert-1")
+        assertEquals(AlertActionState.SENDING, model.state.value.alertActions["alert-1"])
+        coVerify(exactly = 1) { gateway.acknowledgeAlert("alert-1") }
+        pending.complete(AlertAcknowledgementResult.Acknowledged)
+        advanceUntilIdle()
+        assertTrue(model.state.value.alerts.single().acknowledgedByMe)
+        assertEquals(AlertActionState.ACKNOWLEDGED, model.state.value.alertActions["alert-1"])
+    }
+
+    @Test fun failedAcknowledgementCanRetryAndDoesNotChangeAlert() = runTest {
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person())
+        coEvery { gateway.loadAlerts() } returns listOf(alert())
+        coEvery { gateway.acknowledgeAlert("alert-1") } throws IllegalStateException()
+        val model = model()
+        advanceUntilIdle()
+        model.acknowledgeAlert("alert-1")
+        advanceUntilIdle()
+        assertEquals(AlertActionState.ERROR, model.state.value.alertActions["alert-1"])
+        assertFalse(model.state.value.alerts.single().acknowledgedByMe)
+        coEvery { gateway.acknowledgeAlert("alert-1") } returns AlertAcknowledgementResult.Acknowledged
+        model.acknowledgeAlert("alert-1")
+        advanceUntilIdle()
+        assertTrue(model.state.value.alerts.single().acknowledgedByMe)
+    }
+
+    private fun alert() = TrustedAlert("alert-1", "survivorUid7f3a", NOW,
+        TrustedAlertStatus.ACTIVE, acknowledgedByMe = false)
 
     private companion object {
         const val NOW = 1_800_000_000_000L

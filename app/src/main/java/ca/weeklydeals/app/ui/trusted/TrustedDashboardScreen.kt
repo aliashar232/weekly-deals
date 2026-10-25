@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +50,12 @@ import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import ca.weeklydeals.app.data.trusted.TrustedAlert
+import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
+import java.text.DateFormat
+import java.util.Date
 
 /**
  * Trusted-person dashboard (#10, #31.3, design doc 3.2.5.b). Trusted accounts use no cover app
@@ -64,6 +72,7 @@ fun TrustedDashboardScreen(
     onOpenMessages: (conversationId: String) -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
+    onAcknowledgeAlert: (alertId: String) -> Unit = {},
 ) {
     val selected = state.selectedPerson
     BackHandler(enabled = selected != null, onBack = onBack)
@@ -76,30 +85,31 @@ fun TrustedDashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "People you support",
+                    stringResource(R.string.trusted_people_support),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineSmall,
                     color = DealsGreen,
                 )
                 TextButton(onClick = onSignOut, modifier = Modifier.testTag("trustedSignOut")) {
-                    Text("Sign out", color = DealsGreen)
+                    Text(stringResource(R.string.trusted_sign_out), color = DealsGreen)
                 }
             }
             Spacer(Modifier.height(8.dp))
             if (selected != null) {
                 TextButton(onClick = onBack, modifier = Modifier.testTag("trustedBack")) {
-                    Text("Back to everyone", color = DealsGreen)
+                    Text(stringResource(R.string.trusted_back_everyone), color = DealsGreen)
                 }
             } else {
                 Text(
-                    "Survivors who connected with you",
+                    stringResource(R.string.trusted_connected_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
                 )
             }
         }
         if (selected != null) {
-            PersonDetail(person = selected, onOpenMessages = onOpenMessages)
+            PersonDetail(person = selected, state = state, onOpenMessages = onOpenMessages,
+                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh)
         } else {
             PeopleList(state = state, onRefresh = onRefresh, onSelectPerson = onSelectPerson)
         }
@@ -122,9 +132,9 @@ private fun PeopleList(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Connected people", color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.trusted_connected_people), color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (state.people.size == 1) "1 person" else "${state.people.size} people",
+                    pluralStringResource(R.plurals.trusted_people_count, state.people.size, state.people.size),
                     color = DealsMuted,
                     fontSize = 12.sp,
                 )
@@ -134,7 +144,7 @@ private fun PeopleList(
                 enabled = !state.loading,
                 modifier = Modifier.testTag("trustedRefresh"),
             ) {
-                Text(if (state.loading) "Refreshing…" else "Refresh")
+                Text(stringResource(if (state.loading) R.string.trusted_refreshing else R.string.trusted_refresh))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -163,12 +173,12 @@ private fun PersonCard(person: SupportedPersonUiModel, onClick: () -> Unit) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(person.label, color = DealsText, fontWeight = FontWeight.SemiBold)
+                    Text(personLabel(person), color = DealsText, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.width(8.dp))
-                    StatusChip(person.status)
+                    StatusChip(stringResource(R.string.trusted_connected))
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(person.lastSeen, color = DealsMuted, fontSize = 12.sp)
+                Text(lastSeenLabel(person.lastSeenMinutes), color = DealsMuted, fontSize = 12.sp)
             }
             DealsIcon(DealsSymbol.Arrow, DealsGreen, Modifier.size(20.dp))
         }
@@ -176,7 +186,13 @@ private fun PersonCard(person: SupportedPersonUiModel, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PersonDetail(person: SupportedPersonUiModel, onOpenMessages: (String) -> Unit) {
+private fun PersonDetail(
+    person: SupportedPersonUiModel,
+    state: TrustedDashboardUiState,
+    onOpenMessages: (String) -> Unit,
+    onAcknowledgeAlert: (String) -> Unit,
+    onRefresh: () -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -191,16 +207,16 @@ private fun PersonDetail(person: SupportedPersonUiModel, onOpenMessages: (String
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        person.label,
+                        personLabel(person),
                         modifier = Modifier.weight(1f),
                         color = DealsText,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    StatusChip(person.status)
+                    StatusChip(stringResource(R.string.trusted_connected))
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(person.lastSeen, color = DealsMuted, fontSize = 13.sp)
+                Text(lastSeenLabel(person.lastSeenMinutes), color = DealsMuted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { onOpenMessages(person.conversationId) },
@@ -208,13 +224,15 @@ private fun PersonDetail(person: SupportedPersonUiModel, onOpenMessages: (String
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
                 ) {
-                    Text("Message")
+                    Text(stringResource(R.string.trusted_message))
                 }
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("What they've shared", color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Text("Only the details they chose to share with you appear here.", color = DealsMuted, fontSize = 12.sp)
+        AlertsSection(state, person.survivorUid, onAcknowledgeAlert, onRefresh)
+        Spacer(Modifier.height(18.dp))
+        Text(stringResource(R.string.trusted_shared_heading), color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.trusted_shared_explanation), color = DealsMuted, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         if (person.sharedFields.isEmpty()) {
             Surface(
@@ -224,7 +242,7 @@ private fun PersonDetail(person: SupportedPersonUiModel, onOpenMessages: (String
                 border = BorderStroke(1.dp, DealsBorder),
             ) {
                 Text(
-                    "Nothing shared yet",
+                    stringResource(R.string.trusted_nothing_shared),
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                     color = DealsMuted,
                     textAlign = TextAlign.Center,
@@ -239,7 +257,7 @@ private fun PersonDetail(person: SupportedPersonUiModel, onOpenMessages: (String
                     border = BorderStroke(1.dp, DealsBorder),
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(field.label, color = DealsMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(sharedFieldLabel(field), color = DealsMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
                         Text(field.value, color = DealsText, fontSize = 14.sp)
                     }
@@ -264,6 +282,90 @@ private fun StatusChip(label: String) {
 }
 
 @Composable
+private fun personLabel(person: SupportedPersonUiModel): String = stringResource(
+    R.string.trusted_person_label,
+    person.survivorUid.takeLast(4),
+)
+
+@Composable
+private fun lastSeenLabel(minutes: Long?): String = when {
+    minutes == null -> stringResource(R.string.trusted_last_seen_private)
+    minutes < 1 -> stringResource(R.string.trusted_last_seen_now)
+    minutes < 60 -> pluralStringResource(R.plurals.trusted_last_seen_minutes, minutes.toInt(), minutes)
+    minutes < 24 * 60 -> pluralStringResource(R.plurals.trusted_last_seen_hours, (minutes / 60).toInt(), minutes / 60)
+    else -> pluralStringResource(R.plurals.trusted_last_seen_days, (minutes / 1440).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), minutes / 1440)
+}
+
+@Composable
+private fun sharedFieldLabel(field: SharedFieldUiModel): String = stringResource(field.labelRes)
+
+@Composable
+private fun AlertsSection(
+    state: TrustedDashboardUiState,
+    survivorUid: String,
+    onAcknowledge: (String) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val alerts = state.alerts.filter { it.survivorUid == survivorUid }
+    Text(stringResource(R.string.trusted_alerts_heading), color = DealsText,
+        fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(8.dp))
+    when {
+        state.alertsLoading -> Text(stringResource(R.string.trusted_alerts_loading), color = DealsMuted)
+        state.alertsError -> {
+            Text(stringResource(R.string.trusted_alerts_error), color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = onRefresh) { Text(stringResource(R.string.trusted_retry)) }
+        }
+        alerts.isEmpty() -> Text(stringResource(R.string.trusted_alerts_empty), color = DealsMuted)
+        else -> alerts.forEach { alert ->
+            AlertCard(alert, state.alertActions[alert.id], onAcknowledge)
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowledge: (String) -> Unit) {
+    val status = when (alert.status) {
+        TrustedAlertStatus.ACTIVE -> R.string.trusted_alert_active
+        TrustedAlertStatus.ACKNOWLEDGED -> R.string.trusted_alert_acknowledged
+        TrustedAlertStatus.CANCELLED -> R.string.trusted_alert_cancelled
+        TrustedAlertStatus.RESOLVED -> R.string.trusted_alert_resolved
+    }
+    val acknowledged = alert.acknowledgedByMe || action == AlertActionState.ACKNOWLEDGED
+    Surface(modifier = Modifier.fillMaxWidth().testTag("trustedAlert-${alert.id}"),
+        shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, DealsBorder)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(status), color = DealsText, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.trusted_alert_received,
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(alert.createdAt))),
+                color = DealsMuted, fontSize = 12.sp)
+            if (alert.status == TrustedAlertStatus.ACTIVE || alert.status == TrustedAlertStatus.ACKNOWLEDGED) {
+                Button(onClick = { onAcknowledge(alert.id) }, enabled = !acknowledged && action != AlertActionState.SENDING,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedAcknowledge-${alert.id}"),
+                    colors = ButtonDefaults.buttonColors(containerColor = DealsGreen)) {
+                    Text(stringResource(when {
+                        acknowledged -> R.string.trusted_alert_acknowledged_by_you
+                        action == AlertActionState.SENDING -> R.string.trusted_alert_sending
+                        else -> R.string.trusted_alert_acknowledge
+                    }))
+                }
+            }
+            val feedback = when (action) {
+                AlertActionState.ACKNOWLEDGED -> R.string.trusted_alert_acknowledged_success
+                AlertActionState.UNAVAILABLE -> R.string.trusted_alert_unavailable
+                AlertActionState.ERROR -> R.string.trusted_alert_acknowledge_error
+                else -> null
+            }
+            feedback?.let {
+                Text(stringResource(it), color = if (acknowledged) DealsGreen else MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp, modifier = Modifier.testTag("trustedAlertFeedback-${alert.id}"))
+            }
+        }
+    }
+}
+
+@Composable
 private fun PeopleLoading() {
     Column(
         Modifier.fillMaxWidth().heightIn(min = 220.dp).testTag("trustedLoading"),
@@ -272,23 +374,23 @@ private fun PeopleLoading() {
     ) {
         CircularProgressIndicator(color = DealsGreen, modifier = Modifier.size(34.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Loading the people you support...", color = DealsMuted)
+        Text(stringResource(R.string.trusted_loading), color = DealsMuted)
     }
 }
 
 @Composable
-private fun PeopleError(message: String, onRetry: () -> Unit) {
+private fun PeopleError(message: UiText, onRetry: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = 220.dp).padding(20.dp).testTag("trustedError"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Couldn't load people", color = DealsText, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.trusted_load_title), color = DealsText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text(message, color = DealsMuted, textAlign = TextAlign.Center)
+        Text(message.asString(), color = DealsMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("trustedRetry")) {
-            Text("Try again")
+            Text(stringResource(R.string.trusted_retry))
         }
     }
 }
@@ -305,10 +407,10 @@ private fun PeopleEmpty() {
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("No one connected yet", color = DealsText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Text(stringResource(R.string.trusted_empty_title), color = DealsText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
             Spacer(Modifier.height(8.dp))
             Text(
-                "A survivor appears here after their invite code is used to create your trusted account.",
+                stringResource(R.string.trusted_empty_description),
                 color = DealsMuted,
                 textAlign = TextAlign.Center,
                 fontSize = 13.sp,
@@ -321,20 +423,17 @@ private val previewPeople = listOf(
     SupportedPersonUiModel(
         pairingId = "pairing-1",
         conversationId = "conversation-1",
-        label = "Person · 7f3a",
-        status = CONNECTED_STATUS,
-        lastSeen = "Last active 2 hours ago",
+        survivorUid = "preview7f3a",
+        lastSeenMinutes = 120,
         sharedFields = listOf(
-            SharedFieldUiModel("situationSummary", "Situation summary", "Planning to move next month."),
-            SharedFieldUiModel("documentsToGather", "Documents to gather", "Passport, health card"),
+            SharedFieldUiModel("situationSummary", R.string.trusted_field_situation, "Planning to move next month."),
+            SharedFieldUiModel("documentsToGather", R.string.trusted_field_documents, "Passport, health card"),
         ),
     ),
     SupportedPersonUiModel(
         pairingId = "pairing-2",
         conversationId = "conversation-2",
-        label = "Person · 91bc",
-        status = CONNECTED_STATUS,
-        lastSeen = LAST_SEEN_NOT_SHARED,
+        survivorUid = "preview91bc",
         sharedFields = emptyList(),
     ),
 )

@@ -27,6 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,18 +65,18 @@ fun SurvivorSettingsScreen(
     onAlertCode: (() -> Unit)? = null,
 ) {
     Column(modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
-        Text("Security", style = MaterialTheme.typography.titleMedium, color = DealsGreen)
+        Text(stringResource(R.string.settings_security_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
         Spacer(Modifier.height(8.dp))
         SettingsEntry(
-            title = "Change Privacy PIN",
-            detail = "The code you type in the search bar to open this space",
+            title = stringResource(R.string.settings_change_pin),
+            detail = stringResource(R.string.pin_change_detail),
             tag = "settingsChangePin",
             onClick = onChangePin,
         )
         if (onAlertCode != null) {
             SettingsEntry(
-                title = "Emergency alert code",
-                detail = "A second code that sends an alert without opening this space",
+                title = stringResource(R.string.settings_alert_code),
+                detail = stringResource(R.string.pin_alert_detail),
                 tag = "settingsAlertCode",
                 onClick = onAlertCode,
             )
@@ -133,27 +136,25 @@ fun AlertCodeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            "Type # and this code in the Weekly Deals search bar to send an emergency alert with your " +
-                "location to your trusted contacts. The app stays closed and the search shows " +
-                "\"No deals found\", so nobody nearby can tell. It must be different from your Privacy PIN.",
+            stringResource(R.string.pin_alert_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsText,
         )
         Text(
             when (state.isSet) {
-                true -> "Status: on"
-                false -> "Status: off"
-                null -> "Status: checking..."
+                true -> stringResource(R.string.pin_alert_status_on)
+                false -> stringResource(R.string.pin_alert_status_off)
+                null -> stringResource(R.string.pin_alert_status_checking)
             },
             modifier = Modifier.testTag("alertCodeStatus"),
             style = MaterialTheme.typography.titleSmall,
             color = DealsGreen,
         )
-        PinField(if (state.isSet == true) "New alert code" else "Alert code", code, { code = it }, "alertCode")
-        PinField("Confirm alert code", confirmed, { confirmed = it }, "alertCodeConfirm", ImeAction.Done)
+        PinField(if (state.isSet == true) stringResource(R.string.pin_alert_new_code) else stringResource(R.string.pin_alert_code), code, { code = it }, "alertCode")
+        PinField(stringResource(R.string.pin_alert_confirm), confirmed, { confirmed = it }, "alertCodeConfirm", ImeAction.Done)
         state.error?.let {
             Text(
-                it,
+                it.asString(),
                 modifier = Modifier.testTag("alertCodeError"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
@@ -161,7 +162,7 @@ fun AlertCodeScreen(
         }
         state.message?.let {
             Text(
-                it,
+                it.asString(),
                 modifier = Modifier.testTag("alertCodeMessage"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = DealsGreen,
@@ -175,7 +176,7 @@ fun AlertCodeScreen(
             if (state.busy) {
                 CircularProgressIndicator(Modifier.height(20.dp), color = Color.White, strokeWidth = 2.dp)
             } else {
-                Text(if (state.isSet == true) "Change code" else "Save code", fontWeight = FontWeight.SemiBold)
+                Text(if (state.isSet == true) stringResource(R.string.pin_alert_change) else stringResource(R.string.pin_alert_save), fontWeight = FontWeight.SemiBold)
             }
         }
         if (state.isSet == true) {
@@ -184,7 +185,7 @@ fun AlertCodeScreen(
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("alertCodeTurnOff"),
             ) {
-                Text("Turn off", color = DealsGreen)
+                Text(stringResource(R.string.pin_alert_turn_off), color = DealsGreen)
             }
         }
     }
@@ -217,16 +218,16 @@ fun ChangePinScreen(
     var new by remember { mutableStateOf("") }
     var confirmed by remember { mutableStateOf("") }
     PinForm(
-        intro = "Enter your current PIN, then choose a new one. Your saved information stays as it is.",
+        intro = stringResource(R.string.pin_change_intro),
         state = state,
         doneMessage = PinMessages.CHANGED,
-        submitLabel = "Change PIN",
+        submitLabel = stringResource(R.string.pin_change_action),
         onSubmit = { onSubmit(current, new, confirmed) },
         modifier = modifier,
     ) {
-        PinField("Current PIN", current, { current = it }, "currentPin")
-        PinField("New PIN", new, { new = it }, "newPin")
-        PinField("Confirm new PIN", confirmed, { confirmed = it }, "confirmPin", ImeAction.Done)
+        PinField(stringResource(R.string.pin_current), current, { current = it }, "currentPin")
+        PinField(stringResource(R.string.pin_new), new, { new = it }, "newPin")
+        PinField(stringResource(R.string.pin_new_confirm), confirmed, { confirmed = it }, "confirmPin", ImeAction.Done)
     }
 }
 
@@ -260,23 +261,22 @@ fun ResetPinScreen(
     var new by remember { mutableStateOf("") }
     var confirmed by remember { mutableStateOf("") }
     PinForm(
-        intro = "A forgotten Privacy PIN can't be recovered. Resetting it clears anything it " +
-            "protected on this phone, then the new PIN takes its place.",
+        intro = stringResource(R.string.pin_reset_intro),
         state = state,
         doneMessage = PinMessages.RESET_DONE,
-        submitLabel = "Reset PIN",
+        submitLabel = stringResource(R.string.pin_reset_action),
         onSubmit = { onSubmit(password, new, confirmed) },
         modifier = modifier,
     ) {
         SecretField(
-            label = "Account password",
+            label = stringResource(R.string.pin_account_password),
             value = password,
             onValueChange = { password = it },
             tag = "resetPassword",
             keyboardType = KeyboardType.Password,
         )
-        PinField("New PIN", new, { new = it }, "newPin")
-        PinField("Confirm new PIN", confirmed, { confirmed = it }, "confirmPin", ImeAction.Done)
+        PinField(stringResource(R.string.pin_new), new, { new = it }, "newPin")
+        PinField(stringResource(R.string.pin_new_confirm), confirmed, { confirmed = it }, "confirmPin", ImeAction.Done)
     }
 }
 
@@ -284,7 +284,7 @@ fun ResetPinScreen(
 private fun PinForm(
     intro: String,
     state: PinFormState,
-    doneMessage: String,
+    doneMessage: UiText,
     submitLabel: String,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -298,7 +298,7 @@ private fun PinForm(
     ) {
         if (state.done) {
             Text(
-                doneMessage,
+                doneMessage.asString(),
                 modifier = Modifier.testTag("pinDone"),
                 style = MaterialTheme.typography.bodyLarge,
                 color = DealsGreen,
@@ -309,7 +309,7 @@ private fun PinForm(
         fields()
         state.error?.let {
             Text(
-                it,
+                it.asString(),
                 modifier = Modifier.testTag("pinError"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,

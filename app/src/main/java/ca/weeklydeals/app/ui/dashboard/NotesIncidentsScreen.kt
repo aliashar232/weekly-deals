@@ -43,6 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -80,9 +84,9 @@ data class JournalPhotoSelection(val id: String, val uri: Uri)
 data class NotesIncidentsUiState(
     val entries: List<JournalEntryUiModel> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val isSaving: Boolean = false,
-    val actionError: String? = null,
+    val actionError: UiText? = null,
     val savedRevision: Int = 0,
     val photoPreview: JournalPhotoPreview? = null,
 )
@@ -94,8 +98,8 @@ data class JournalEntryDraft(
     val selectedPhotos: List<JournalPhotoSelection> = emptyList(),
 )
 
-private enum class EntryFilter(val label: String) {
-    Notes("Notes"), Incidents("Security Events"),
+private enum class EntryFilter(val labelRes: Int) {
+    Notes(R.string.hjc_notes), Incidents(R.string.hjc_security_events),
 }
 
 @Composable
@@ -129,7 +133,7 @@ fun NotesIncidentsScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Text(
-            "Keep a private journal or record an incident while it is fresh.",
+            stringResource(R.string.hjc_journal_intro),
             color = DealsMuted,
             fontSize = 14.sp,
         )
@@ -143,14 +147,14 @@ fun NotesIncidentsScreen(
                 modifier = Modifier.weight(1f).testTag("newJournalNote"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
-            ) { Text("Write note") }
+            ) { Text(stringResource(R.string.hjc_write_note)) }
             Button(
                 onClick = { showNewForm = true; filter = EntryFilter.Incidents },
                 enabled = !state.isLoading && state.errorMessage == null && !state.isSaving,
                 modifier = Modifier.weight(1f).testTag("newIncidentReport"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF765A28)),
-            ) { Text("Add Incident") }
+            ) { Text(stringResource(R.string.hjc_add_incident)) }
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,14 +162,14 @@ fun NotesIncidentsScreen(
                 FilterChip(
                     selected = filter == item,
                     onClick = { filter = item },
-                    label = { Text(item.label) },
+                    label = { Text(stringResource(item.labelRes)) },
                     modifier = Modifier.testTag("journalFilter${item.name}"),
                 )
             }
         }
         Spacer(Modifier.height(10.dp))
         if (state.actionError != null && !showNewForm && editEntry == null) {
-            Text(state.actionError, color = Color(0xFFB3261E))
+            Text(state.actionError.asString(), color = Color(0xFFB3261E))
         }
 
         when {
@@ -176,7 +180,7 @@ fun NotesIncidentsScreen(
             })
             else -> {
                 Text(
-                    if (visibleEntries.size == 1) "1 entry · Newest first" else "${visibleEntries.size} entries · Newest first",
+                    pluralStringResource(R.plurals.hjc_entry_count, visibleEntries.size, visibleEntries.size),
                     color = DealsMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -218,15 +222,15 @@ fun NotesIncidentsScreen(
     pendingDelete?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(if (entry.type == NoteType.SECURITY_EVENT) "Delete incident record?" else "Delete note?") },
-            text = { Text("This permanently removes this entry from your private journal.") },
+            title = { Text(if (entry.type == NoteType.SECURITY_EVENT) stringResource(R.string.hjc_delete_incident) else stringResource(R.string.hjc_delete_note)) },
+            text = { Text(stringResource(R.string.hjc_delete_description)) },
             confirmButton = {
                 TextButton(
                     onClick = { onDeleteEntry(entry.id); pendingDelete = null },
                     modifier = Modifier.testTag("confirmDeleteJournalEntry"),
-                ) { Text("Delete", color = Color(0xFFB3261E)) }
+                ) { Text(stringResource(R.string.hjc_delete), color = Color(0xFFB3261E)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.hjc_cancel)) } },
         )
     }
 
@@ -236,20 +240,20 @@ fun NotesIncidentsScreen(
         }
         AlertDialog(
             onDismissRequest = onDismissPhotoPreview,
-            title = { Text("Attached photo") },
+            title = { Text(stringResource(R.string.hjc_attached_photo)) },
             text = {
                 if (bitmap == null) {
-                    Text("This photo could not be opened.")
+                    Text(stringResource(R.string.hjc_photo_open_error))
                 } else {
                     Image(
                         bitmap = bitmap,
-                        contentDescription = "Attached photo preview",
+                        contentDescription = stringResource(R.string.hjc_photo_preview_description),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = onDismissPhotoPreview) { Text("Close") } },
+            confirmButton = { TextButton(onClick = onDismissPhotoPreview) { Text(stringResource(R.string.hjc_close)) } },
         )
     }
 }
@@ -263,7 +267,7 @@ private fun PrivateNotesNotice() {
         border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
     ) {
         Text(
-            "Notes and attached photos stay on this device in your encrypted private store. They are not synced or shared.",
+            stringResource(R.string.hjc_notes_privacy),
             modifier = Modifier.padding(12.dp),
             color = Color(0xFF755B1B),
             fontSize = 12.sp,
@@ -280,34 +284,34 @@ private fun NotesLoading() {
     ) {
         androidx.compose.material3.CircularProgressIndicator(color = DealsGreen, modifier = Modifier.size(34.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Loading your entries...", color = DealsMuted)
+        Text(stringResource(R.string.hjc_notes_loading), color = DealsMuted)
     }
 }
 
 @Composable
-private fun NotesError(message: String, onRetry: () -> Unit) {
+private fun NotesError(message: UiText, onRetry: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = 210.dp).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Couldn't load your entries", color = DealsText, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.hjc_notes_load_title), color = DealsText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text(message, color = DealsMuted, textAlign = TextAlign.Center)
+        Text(message.asString(), color = DealsMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onRetry, modifier = Modifier.testTag("notesRetry")) { Text("Try again") }
+        TextButton(onClick = onRetry, modifier = Modifier.testTag("notesRetry")) { Text(stringResource(R.string.hjc_retry)) }
     }
 }
 
 @Composable
 private fun NotesEmpty(filter: EntryFilter, onAdd: () -> Unit) {
     val title = when (filter) {
-        EntryFilter.Notes -> "No notes yet"
-        EntryFilter.Incidents -> "No incidents recorded"
+        EntryFilter.Notes -> stringResource(R.string.hjc_notes_empty)
+        EntryFilter.Incidents -> stringResource(R.string.hjc_incidents_empty)
     }
     val supporting = when (filter) {
-        EntryFilter.Notes -> "Add a note for something you want to remember."
-        EntryFilter.Incidents -> "Record an incident with the details you want to keep."
+        EntryFilter.Notes -> stringResource(R.string.hjc_note_empty_description)
+        EntryFilter.Incidents -> stringResource(R.string.hjc_incidents_empty_description)
     }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("notesEmpty"),
@@ -324,7 +328,7 @@ private fun NotesEmpty(filter: EntryFilter, onAdd: () -> Unit) {
             Text(supporting, color = DealsMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = onAdd) {
-                Text(if (filter == EntryFilter.Incidents) "Add Incident" else "Write a note")
+                Text(if (filter == EntryFilter.Incidents) stringResource(R.string.hjc_add_incident) else stringResource(R.string.hjc_write_a_note))
             }
         }
     }
@@ -351,7 +355,7 @@ private fun JournalEntryCard(
                     color = if (incident) Color(0xFFFFF0DE) else DealsSoftGreen,
                 ) {
                     Text(
-                        if (incident) "INCIDENT" else "NOTE",
+                        if (incident) stringResource(R.string.hjc_incident_badge) else stringResource(R.string.hjc_note_badge),
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         color = if (incident) Color(0xFF765A28) else DealsGreen,
                         fontSize = 9.sp,
@@ -361,7 +365,7 @@ private fun JournalEntryCard(
                 Spacer(Modifier.weight(1f))
                 Surface(shape = CircleShape, color = Color(0xFFF1F2F0)) {
                     Text(
-                        if (entry.shared) "Shared" else "Private",
+                        if (entry.shared) stringResource(R.string.hjc_shared) else stringResource(R.string.hjc_private),
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         color = DealsMuted,
                         fontSize = 10.sp,
@@ -370,15 +374,15 @@ private fun JournalEntryCard(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                entry.title.ifBlank { if (incident) "Incident report" else "Untitled note" },
+                entry.title.ifBlank { if (incident) stringResource(R.string.hjc_incident_report) else stringResource(R.string.hjc_untitled_note) },
                 color = DealsText,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Created ${formatEntryTime(entry.createdAt)}" +
-                    if (entry.updatedAt > entry.createdAt) " · Edited ${formatEntryTime(entry.updatedAt)}" else "",
+                if (entry.updatedAt > entry.createdAt) stringResource(R.string.hjc_created_edited, formatEntryTime(entry.createdAt), formatEntryTime(entry.updatedAt))
+                else stringResource(R.string.hjc_created, formatEntryTime(entry.createdAt)),
                 color = DealsMuted,
                 fontSize = 11.sp,
             )
@@ -387,7 +391,7 @@ private fun JournalEntryCard(
             if (entry.photos.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (entry.photos.size == 1) "1 photo attached" else "${entry.photos.size} photos attached",
+                    pluralStringResource(R.plurals.hjc_photos_attached, entry.photos.size, entry.photos.size),
                     color = DealsMuted,
                     fontSize = 12.sp,
                 )
@@ -395,14 +399,14 @@ private fun JournalEntryCard(
                     TextButton(
                         onClick = { onViewPhoto(photo.id) },
                         modifier = Modifier.testTag("viewJournalPhoto_${photo.id}"),
-                    ) { Text("View photo ${index + 1}", color = DealsGreen) }
+                    ) { Text(stringResource(R.string.hjc_view_photo, index + 1), color = DealsGreen) }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }
+                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.hjc_edit)) }
                 TextButton(onClick = onDelete, modifier = Modifier.testTag("deleteJournalEntry_${entry.id}")) {
-                    Text("Delete", color = Color(0xFFB3261E))
+                    Text(stringResource(R.string.hjc_delete), color = Color(0xFFB3261E))
                 }
             }
         }
@@ -413,7 +417,7 @@ private fun JournalEntryCard(
 private fun JournalEntryFormDialog(
     editing: JournalEntryUiModel?,
     busy: Boolean,
-    errorMessage: String?,
+    errorMessage: UiText?,
     initialType: NoteType,
     onDismiss: () -> Unit,
     onSave: (JournalEntryDraft) -> Unit,
@@ -438,36 +442,36 @@ private fun JournalEntryFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editing == null) if (isIncident) "Add Incident" else "Write a note" else "Edit entry") },
+        title = { Text(if (editing == null) if (isIncident) stringResource(R.string.hjc_add_incident) else stringResource(R.string.hjc_write_a_note) else stringResource(R.string.hjc_edit_entry)) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (editing == null) {
-                    Text("Entry type", color = DealsMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.hjc_entry_type), color = DealsMuted, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = type == NoteType.NOTE,
                             enabled = !busy,
                             onClick = { type = NoteType.NOTE },
-                            label = { Text("Note") },
+                            label = { Text(stringResource(R.string.hjc_note)) },
                         )
                         FilterChip(
                             selected = type == NoteType.SECURITY_EVENT,
                             enabled = !busy,
                             onClick = { type = NoteType.SECURITY_EVENT; selectedPhotos = emptyList() },
-                            label = { Text("Security Event") },
+                            label = { Text(stringResource(R.string.hjc_security_event)) },
                         )
                     }
                 } else {
-                    Text(if (isIncident) "Incident record" else "Private note", color = DealsMuted, fontSize = 12.sp)
+                    Text(if (isIncident) stringResource(R.string.hjc_incident_record) else stringResource(R.string.hjc_private_note), color = DealsMuted, fontSize = 12.sp)
                 }
                 OutlinedTextField(
                     value = title,
                     enabled = !busy,
                     onValueChange = { title = it },
-                    label = { Text("Title (optional)") },
+                    label = { Text(stringResource(R.string.hjc_title_optional)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("journalTitle"),
                 )
@@ -475,8 +479,8 @@ private fun JournalEntryFormDialog(
                     value = body,
                     enabled = !busy,
                     onValueChange = { body = it },
-                    label = { Text(if (isIncident) "Incident details" else "Note") },
-                    supportingText = { if (isIncident) Text("Describe what happened, when, where, and who was involved.") },
+                    label = { Text(if (isIncident) stringResource(R.string.hjc_incident_details) else stringResource(R.string.hjc_note)) },
+                    supportingText = { if (isIncident) Text(stringResource(R.string.hjc_incident_hint)) },
                     minLines = 5,
                     modifier = Modifier.fillMaxWidth().testTag("journalBody"),
                 )
@@ -484,7 +488,7 @@ private fun JournalEntryFormDialog(
                     val existingCount = editing?.photos?.size ?: 0
                     if (existingCount > 0) {
                         Text(
-                            if (existingCount == 1) "1 photo is already attached." else "$existingCount photos are already attached.",
+                            pluralStringResource(R.plurals.hjc_photos_already_attached, existingCount, existingCount),
                             color = DealsMuted,
                             fontSize = 12.sp,
                         )
@@ -497,10 +501,10 @@ private fun JournalEntryFormDialog(
                             )
                         },
                         modifier = Modifier.fillMaxWidth().testTag("attachNotePhoto"),
-                    ) { Text("Attach photos") }
+                    ) { Text(stringResource(R.string.hjc_attach_photos)) }
                     if (selectedPhotos.isNotEmpty()) {
                         Text(
-                            if (selectedPhotos.size == 1) "1 new photo selected" else "${selectedPhotos.size} new photos selected",
+                            pluralStringResource(R.plurals.hjc_photos_selected, selectedPhotos.size, selectedPhotos.size),
                             color = DealsMuted,
                             fontSize = 12.sp,
                         )
@@ -509,17 +513,17 @@ private fun JournalEntryFormDialog(
                                 enabled = !busy,
                                 onClick = { selectedPhotos = selectedPhotos.filterNot { it.id == photo.id } },
                                 modifier = Modifier.testTag("removeSelectedPhoto_${photo.id}"),
-                            ) { Text("Remove selected photo ${index + 1}", color = DealsGreen) }
+                            ) { Text(stringResource(R.string.hjc_remove_selected_photo, index + 1), color = DealsGreen) }
                         }
                     }
-                    Text("Photos are compressed and encrypted on this device.", color = DealsMuted, fontSize = 11.sp)
+                    Text(stringResource(R.string.hjc_photos_privacy), color = DealsMuted, fontSize = 11.sp)
                 }
                 if (showError && body.isBlank()) {
-                    Text("Add some details before saving.", color = Color(0xFFB3261E), fontSize = 12.sp)
+                    Text(stringResource(R.string.hjc_add_details), color = Color(0xFFB3261E), fontSize = 12.sp)
                 }
-                if (errorMessage != null) Text(errorMessage, color = Color(0xFFB3261E))
+                if (errorMessage != null) Text(errorMessage.asString(), color = Color(0xFFB3261E))
                 Text(
-                    "The original created date is kept when you edit this entry.",
+                    stringResource(R.string.hjc_original_date),
                     color = DealsMuted,
                     fontSize = 11.sp,
                 )
@@ -543,9 +547,9 @@ private fun JournalEntryFormDialog(
                 },
                 modifier = Modifier.testTag("saveJournalEntry"),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
-            ) { Text(if (busy) "Saving..." else "Save entry") }
+            ) { Text(if (busy) stringResource(R.string.hjc_saving) else stringResource(R.string.hjc_save_entry)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.hjc_cancel)) } },
     )
 }
 
@@ -583,7 +587,7 @@ private fun NotesEntriesPreview() {
                     JournalEntryUiModel(
                         id = "incident-preview",
                         type = NoteType.SECURITY_EVENT,
-                        title = "Incident report",
+                        title = stringResource(R.string.hjc_incident_report),
                         body = "A sample incident entry for layout review. Use fictional information in previews.",
                         createdAt = System.currentTimeMillis() - 86_400_000,
                         updatedAt = System.currentTimeMillis() - 86_400_000,
@@ -615,7 +619,7 @@ private fun NotesLoadingPreview() {
 private fun NotesErrorPreview() {
     WeeklyDealsTheme {
         NotesIncidentsScreen(
-            state = NotesIncidentsUiState(errorMessage = "Please try again."),
+            state = NotesIncidentsUiState(errorMessage = UiText.Resource(R.string.hjc_retry)),
             onRetry = {},
             onSaveEntry = { _, _ -> },
             onDeleteEntry = {},

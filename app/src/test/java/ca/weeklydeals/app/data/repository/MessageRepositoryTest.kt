@@ -113,6 +113,17 @@ class MessageRepositoryTest {
     }
 
     @Test
+    fun `listener replay cannot restore a remote message after the expiry sweep deletes it`() = runTest {
+        val conversation = repository.thread(ConversationKind.TRUSTED)
+        assertTrue(repository.receiveRemote(conversation.id, "firestore-replay", "Temporary", now, false, expiresAt = 2_000L))
+        now = 2_000L
+        db.messageDao.deleteExpired(now)
+
+        assertFalse(repository.receiveRemote(conversation.id, "firestore-replay", "Temporary", 1_000L, false, expiresAt = 2_000L))
+        assertNull(db.messageDao.getById("firestore-replay"))
+    }
+
+    @Test
     fun `supportThread returns the same open anonymous support thread twice`() = runTest {
         val first = repository.supportThread()
         val second = repository.supportThread()

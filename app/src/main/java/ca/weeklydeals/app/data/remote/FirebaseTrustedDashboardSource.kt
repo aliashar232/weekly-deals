@@ -2,6 +2,8 @@ package ca.weeklydeals.app.data.remote
 
 import ca.weeklydeals.app.data.trusted.SupportedPerson
 import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
+import ca.weeklydeals.app.data.trusted.TrustedAlertGateway
+import ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -13,7 +15,13 @@ import kotlinx.coroutines.coroutineScope
 class FirebaseTrustedDashboardSource(
     private val pairing: FirebasePairingDataSource,
     private val profileSharing: ProfileSharing,
+    private val alerts: TrustedAlertGateway? = null,
 ) : TrustedDashboardGateway {
+
+    override suspend fun loadAlerts() = alerts?.loadAlerts().orEmpty()
+
+    override suspend fun acknowledgeAlert(alertId: String): AlertAcknowledgementResult =
+        alerts?.acknowledgeAlert(alertId) ?: AlertAcknowledgementResult.Unavailable
 
     override suspend fun loadSupportedPeople(): List<SupportedPerson> = coroutineScope {
         val pairings = async { pairing.listPairings() }

@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.profile
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,9 +18,9 @@ import ca.weeklydeals.app.data.local.entity.ProfileEntity
 import ca.weeklydeals.app.data.repository.ProfileRepository
 
 val profileLabels = linkedMapOf(
-    ProfileRepository.FIELD_SITUATION_SUMMARY to "Situation summary",
-    ProfileRepository.FIELD_DOCUMENTS_TO_GATHER to "Documents to gather",
-    ProfileRepository.FIELD_MEDICAL_INFO to "Medical information",
+    ProfileRepository.FIELD_SITUATION_SUMMARY to R.string.hidden_situation_summary_be35,
+    ProfileRepository.FIELD_DOCUMENTS_TO_GATHER to R.string.hidden_documents_to_gather_fcac,
+    ProfileRepository.FIELD_MEDICAL_INFO to R.string.hidden_medical_information_945b,
 )
 
 @Composable
@@ -25,28 +29,28 @@ fun ProfileScreen(state: ProfileUiState, onSave: (ProfileEntity) -> Unit,
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.loading) { CircularProgressIndicator(); return@Column }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        state.message?.let { Text(it) }
+        state.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
+        state.message?.let { Text(it.asString()) }
         if (state.role == Role.TRUSTED) {
-            Text("Shared profiles", style = MaterialTheme.typography.titleLarge)
-            Text("Only fields shared by people paired with your account appear here.")
-            Button(onClick = onReload, enabled = !state.busy, modifier = Modifier.testTag("refreshSharedProfiles")) { Text("Refresh shared profiles") }
-            if (state.shared.isEmpty()) Text("No shared profile fields available.")
+            Text(stringResource(R.string.hidden_shared_profiles_0bb3), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.hidden_only_fields_shared_by_people_paired_with_9266))
+            Button(onClick = onReload, enabled = !state.busy, modifier = Modifier.testTag("refreshSharedProfiles")) { Text(stringResource(R.string.hidden_refresh_shared_profiles_32ba)) }
+            if (state.shared.isEmpty()) Text(stringResource(R.string.hidden_no_shared_profile_fields_available_3d38))
             state.shared.forEach { profile ->
                 Card(Modifier.fillMaxWidth().testTag("sharedProfile-${profile.ownerUid}")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Paired account: ${profile.ownerUid}")
+                        Text(stringResource(R.string.hidden_paired_account, profile.ownerUid))
                         profileLabels.forEach { (key, label) ->
-                            profile.fields[key]?.let { value -> Text(label, style = MaterialTheme.typography.titleSmall); Text(value.ifBlank { "No details provided." }) }
+                            profile.fields[key]?.let { value -> Text(stringResource(label), style = MaterialTheme.typography.titleSmall); Text(value.ifBlank { stringResource(R.string.hidden_no_details_provided_d9fc) }) }
                         }
                     }
                 }
             }
         } else if (state.role == Role.ADMIN) {
-            Text("Private profiles are available only to their owner and paired trusted people.")
+            Text(stringResource(R.string.hidden_private_profiles_are_available_only_to_their_e6c2))
         } else {
-            Text("Your information", style = MaterialTheme.typography.titleLarge)
-            Text("Your details stay in your encrypted vault. Share switches start off. Save to update sharing with paired trusted people.")
+            Text(stringResource(R.string.hidden_your_information_dda1), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.hidden_your_details_stay_in_your_encrypted_vault_0a56))
             var draft by remember(state.profile) { mutableStateOf(state.profile) }
             profileLabels.forEach { (key, label) ->
                 val value = when (key) {
@@ -60,11 +64,11 @@ fun ProfileScreen(state: ProfileUiState, onSave: (ProfileEntity) -> Unit,
                         ProfileRepository.FIELD_DOCUMENTS_TO_GATHER -> draft.copy(documentsToGather = text)
                         else -> draft.copy(medicalInfo = text)
                     }
-                }, label = { Text(label) }, minLines = 2, enabled = !state.busy,
-                    isError = value.length > 4000, supportingText = { Text("${value.length}/4000") },
+                }, label = { Text(stringResource(label)) }, minLines = 2, enabled = !state.busy,
+                    isError = value.length > 4000, supportingText = { Text(stringResource(R.string.hidden_character_limit, value.length)) },
                     modifier = Modifier.fillMaxWidth().testTag("profile-$key"))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Share $label", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.hidden_share_field, stringResource(label)), modifier = Modifier.weight(1f))
                     Switch(key in draft.sharedFields, { selected ->
                         draft = draft.copy(sharedFields = if (selected) draft.sharedFields + key else draft.sharedFields - key)
                     }, enabled = !state.busy, modifier = Modifier.testTag("share-$key"))
@@ -72,9 +76,9 @@ fun ProfileScreen(state: ProfileUiState, onSave: (ProfileEntity) -> Unit,
             }
             Button(onClick = { onSave(draft) }, enabled = !state.busy &&
                 listOf(draft.situationSummary, draft.documentsToGather, draft.medicalInfo).all { it.length <= 4000 },
-                modifier = Modifier.testTag("saveProfile")) { Text("Save profile") }
-            if (state.pendingPublish) OutlinedButton(onClick = onRetryPublish, enabled = !state.busy) { Text("Retry sharing saved profile") }
-            if (state.role == null) OutlinedButton(onClick = onReload, enabled = !state.busy) { Text("Refresh account status") }
+                modifier = Modifier.testTag("saveProfile")) { Text(stringResource(R.string.hidden_save_profile_f597)) }
+            if (state.pendingPublish) OutlinedButton(onClick = onRetryPublish, enabled = !state.busy) { Text(stringResource(R.string.hidden_retry_sharing_saved_profile_43ea)) }
+            if (state.role == null) OutlinedButton(onClick = onReload, enabled = !state.busy) { Text(stringResource(R.string.hidden_refresh_account_status_6165)) }
         }
     }
 }

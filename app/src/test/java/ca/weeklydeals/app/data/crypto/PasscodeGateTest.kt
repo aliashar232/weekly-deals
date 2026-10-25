@@ -6,6 +6,9 @@ import java.nio.file.Files
 import java.security.SecureRandom
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -237,6 +240,45 @@ class PasscodeGateTest {
         assertFalse(gate.changePin(PIN, NEW_PIN))
 
         assertArrayEquals(gateBytes, gateFile.readBytes())
+    }
+
+    @Test
+    fun `destructive confirmation shares unlock failure limits and cannot bypass an active lockout`() = runTest {
+        val manager = mockk<KeyManager>()
+        every { manager.isSetUp() } returns true
+        every { manager.unlock("000000") } returns null
+        val recoveredKey = ByteArray(KeyManager.KEY_BYTES) { 7 }
+        every { manager.unlock(PIN) } returns recoveredKey
+        val confirmationGate = PasscodeGate(manager, stateFile, clock = { now }, wait = { waits += it }, attempts = attempts)
+
+        repeat(3) { assertEquals(GateResult.Rejected, confirmationGate.submit(WRONG_CODE)) }
+        assertFalse(confirmationGate.verifyPin("000000"))
+        assertEquals(listOf(PasscodeGate.BASE_DELAY_MS), waits)
+        assertEquals(List(4) { now }, attempts.read())
+
+        assertFalse(confirmationGate.verifyPin(PIN))
+        verify(exactly = 0) { manager.unlock(PIN) }
+        assertEquals(listOf(PasscodeGate.BASE_DELAY_MS, PasscodeGate.BASE_DELAY_MS), waits)
+
+        now += PasscodeGate.BASE_DELAY_MS
+        assertTrue(confirmationGate.verifyPin(PIN))
+        assertArrayEquals(ByteArray(KeyManager.KEY_BYTES), recoveredKey)
+        verify(exactly = 1) { manager.unlock(PIN) }
+        // Confirmation succeeded and cleared prior failures. The next wrong PIN is free again.
+        assertFalse(confirmationGate.verifyPin("000000"))
+        assertEquals(2, waits.size)
+    }
+
+    @Test
+    fun `destructive confirmation rejects malformed PINs before touching key material`() = runTest {
+        val manager = mockk<KeyManager>(relaxed = true)
+        val confirmationGate = PasscodeGate(manager, stateFile, clock = { now }, wait = { waits += it }, attempts = attempts)
+
+        listOf("12345", "1234567", "12a456", "#482913", "").forEach { assertFalse(confirmationGate.verifyPin(it)) }
+
+        verify(exactly = 0) { manager.unlock(any()) }
+        assertTrue(attempts.read().isEmpty())
+        assertFalse(stateFile.exists())
     }
 
     @Test(expected = IllegalArgumentException::class)

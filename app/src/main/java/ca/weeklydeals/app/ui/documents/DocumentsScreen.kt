@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.documents
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,96 +33,110 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
     var code by remember { mutableStateOf("") }
     var pendingShare by remember { mutableStateOf<String?>(null) }
     val selectedCase = state.cases.firstOrNull { it.id == caseId } ?: state.cases.singleOrNull()
-    val resolver = LocalContext.current.applicationContext.contentResolver
-    val selectedInfo by produceState("Selected file", pendingUri) {
-        value = "Selected file"
+    val context = LocalContext.current
+    val resolver = context.applicationContext.contentResolver
+    val selectedFileLabel = stringResource(R.string.hidden_selected_file_0aae)
+    val selectedInfo by produceState(selectedFileLabel, pendingUri, selectedFileLabel) {
+        value = selectedFileLabel
         if (pendingUri != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val name = resolver.query(pendingUri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
-                } ?: "Selected file"
-                "$name · ${resolver.getType(pendingUri) ?: "Unknown type"}"
-            }.getOrDefault("Selected file; details unavailable")
+                } ?: selectedFileLabel
+                context.getString(R.string.hidden_selected_file_details, name, resolver.getType(pendingUri) ?: context.getString(R.string.hidden_unknown_type))
+            }.getOrDefault(context.getString(R.string.hidden_selected_file_details_unavailable_bad0))
         }
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Documents", style = MaterialTheme.typography.titleLarge)
-        state.status?.let { Text(it) }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text(stringResource(R.string.hidden_documents_687c), style = MaterialTheme.typography.titleLarge)
+        state.status?.let { Text(it.asString()) }
+        state.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.preview != null) {
             DocumentPreviewScreen(state.preview, onClosePreview)
             return@Column
         }
-        OutlinedButton(onClick = onRefresh, enabled = !state.busy) { Text("Refresh document connections") }
+        OutlinedButton(onClick = onRefresh, enabled = !state.busy) { Text(stringResource(R.string.hidden_refresh_document_connections_abc1)) }
         if (state.role == Role.ADMIN) {
-            Text("Accept the owner's support-case invite. This does not grant access to private documents or notes.")
-            OutlinedTextField(code, { code = it }, label = { Text("Support-case invite code") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { onAcceptInvite(code) }, enabled = code.isNotBlank() && !state.busy) { Text("Accept support-case invite") }
-            Text("Documents explicitly shared with you", style = MaterialTheme.typography.titleMedium)
-            if (state.shared.isEmpty()) Text("No authorized shared documents.")
+            Text(stringResource(R.string.hidden_accept_the_owner_s_support_case_invite_bbc9))
+            OutlinedTextField(code, { code = it }, label = { Text(stringResource(R.string.hidden_support_case_invite_code_01cc)) }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { onAcceptInvite(code) }, enabled = code.isNotBlank() && !state.busy) { Text(stringResource(R.string.hidden_accept_support_case_invite_680a)) }
+            Text(stringResource(R.string.hidden_documents_explicitly_shared_with_you_e953), style = MaterialTheme.typography.titleMedium)
+            if (state.shared.isEmpty()) Text(stringResource(R.string.hidden_no_authorized_shared_documents_3a2b))
             state.shared.forEach { document -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-                Text(document.fileName); Text("${document.category} · ${document.mimeType}")
-                Button(onClick = { onPreviewShared(document) }, enabled = !state.busy) { Text("Open encrypted shared document") }
+                Text(document.fileName); Text(stringResource(R.string.hidden_document_description, stringResource(document.category.categoryLabelRes()), document.mimeType))
+                Button(onClick = { onPreviewShared(document) }, enabled = !state.busy) { Text(stringResource(R.string.hidden_open_encrypted_shared_document_9181)) }
             } } }
         } else if (state.role != Role.TRUSTED) {
-            Text("Files and photos are saved encrypted on this device. Sharing starts off. Maximum file size: 8 MiB.")
-            Text("For your privacy, unlock again after choosing a file to finish importing it.")
+            Text(stringResource(R.string.hidden_files_and_photos_are_saved_encrypted_on_b6fe))
+            Text(stringResource(R.string.hidden_for_your_privacy_unlock_again_after_choosing_2b6a))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onPick(false) }, enabled = !state.busy, modifier = Modifier.testTag("pickDocument")) { Text("Choose file") }
-                Button(onClick = { onPick(true) }, enabled = !state.busy) { Text("Choose photo") }
+                Button(onClick = { onPick(false) }, enabled = !state.busy, modifier = Modifier.testTag("pickDocument")) { Text(stringResource(R.string.hidden_choose_file_eb7e)) }
+                Button(onClick = { onPick(true) }, enabled = !state.busy) { Text(stringResource(R.string.hidden_choose_photo_4a7e)) }
             }
             if (pendingUri != null) {
                 Text(selectedInfo)
-                Text("A file is selected. Choose its category and save it to your vault.")
+                Text(stringResource(R.string.hidden_a_file_is_selected_choose_its_category_edf0))
                 FilterChip(selected = true, onClick = {}, enabled = !state.busy,
                     modifier = Modifier.testTag("privateDocumentImport"),
-                    label = { Text("Private — no remote access") })
-                Text("Sharing is OFF. Save on this device only; nothing is uploaded. You can authorize sharing separately after saving.")
+                    label = { Text(stringResource(R.string.hidden_private_no_remote_access_dc0e)) })
+                Text(stringResource(R.string.hidden_sharing_is_off_save_on_this_device_89de))
                 DocCategory.entries.forEach { value -> FilterChip(selected = category == value,
-                    onClick = { category = value }, label = { Text(value.name) }) }
+                    onClick = { category = value }, label = { Text(stringResource(value.labelRes())) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Sensitive document", Modifier.weight(1f))
+                    Text(stringResource(R.string.hidden_sensitive_document_2ba5), Modifier.weight(1f))
                     Switch(sensitive, { sensitive = it }, modifier = Modifier.testTag("documentSensitive"))
                 }
                 Button(onClick = { onImport(pendingUri, category, sensitive) }, enabled = !state.busy,
-                    modifier = Modifier.testTag("importDocument")) { Text("Save encrypted and private") }
+                    modifier = Modifier.testTag("importDocument")) { Text(stringResource(R.string.hidden_save_encrypted_and_private_9ef6)) }
             }
-            Text("Authorize an admin through a support case", style = MaterialTheme.typography.titleMedium)
-            Button(onClick = onCreateInvite, enabled = !state.busy && state.role == Role.SURVIVOR) { Text("Create admin support-case invite") }
-            state.invite?.let { SelectionContainer { Text("Invite code: $it") } }
+            Text(stringResource(R.string.hidden_authorize_an_admin_through_a_support_case_f23f), style = MaterialTheme.typography.titleMedium)
+            Button(onClick = onCreateInvite, enabled = !state.busy && state.role == Role.SURVIVOR) { Text(stringResource(R.string.hidden_create_admin_support_case_invite_37f1)) }
+            state.invite?.let { SelectionContainer { Text(stringResource(R.string.hidden_invite_code, it)) } }
             state.cases.forEach { case -> FilterChip(selected = selectedCase?.id == case.id, onClick = { caseId = case.id },
-                label = { Text("Admin ${case.partnerUid}") }) }
-            if (state.cases.isEmpty()) Text("No paired admin yet. Share switches stay disabled until an admin accepts your invite and you refresh.")
+                label = { Text(stringResource(R.string.hidden_admin_number, case.partnerUid)) }) }
+            if (state.cases.isEmpty()) Text(stringResource(R.string.hidden_no_paired_admin_yet_share_switches_stay_8ff7))
             state.documents.forEach { document -> Card(Modifier.fillMaxWidth().testTag("document-${document.id}")) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(document.fileName, style = MaterialTheme.typography.titleMedium)
-                    Text("${document.category} · ${document.mimeType} · ${document.sizeBytes} bytes")
-                    Text(if (document.sensitive) "Sensitive · encrypted" else "Encrypted")
+                    Text(stringResource(R.string.hidden_document_size_description, stringResource(document.category.labelRes()), document.mimeType, document.sizeBytes))
+                    Text(if (document.sensitive) stringResource(R.string.hidden_sensitive_encrypted_b07d) else stringResource(R.string.hidden_encrypted_bde2))
                     FilterChip(selected = !document.shared,
                         onClick = { if (document.shared) onRevoke(document.id) },
                         enabled = !state.busy && (!document.shared || state.role == Role.SURVIVOR),
                         modifier = Modifier.testTag("keepPrivate-${document.id}"),
-                        label = { Text("Private — no remote access") })
+                        label = { Text(stringResource(R.string.hidden_private_no_remote_access_dc0e)) })
                     if (!document.shared && document.id !in state.verifiedIds)
-                        Text("Sharing is OFF locally. Refresh to confirm remote access; a pending remote change may need verification.")
-                    Button(onClick = { onPreview(document.id) }, enabled = !state.busy) { Text("Open document") }
+                        Text(stringResource(R.string.hidden_sharing_is_off_locally_refresh_to_confirm_fa0d))
+                    Button(onClick = { onPreview(document.id) }, enabled = !state.busy) { Text(stringResource(R.string.hidden_open_document_5fc7)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Share encrypted copy with authorized admin", Modifier.weight(1f))
+                        Text(stringResource(R.string.hidden_share_encrypted_copy_with_authorized_admin_f42b), Modifier.weight(1f))
                         Switch(document.shared, { enabled -> if (enabled) pendingShare = document.id else onRevoke(document.id) },
                             enabled = !state.busy && state.role == Role.SURVIVOR && (document.shared || selectedCase != null),
                             modifier = Modifier.testTag("shareDocument-${document.id}"))
                     }
-                    Text(if (document.id !in state.verifiedIds) "Remote access not verified. Refresh to check."
-                        else if (document.id in state.confirmedShared) "Shared with authorized admin"
-                        else "Confirmed private: no remote access. Nothing uploaded by importing this document.")
+                    Text(if (document.id !in state.verifiedIds) stringResource(R.string.hidden_remote_access_not_verified_refresh_to_check_a555)
+                        else if (document.id in state.confirmedShared) stringResource(R.string.hidden_shared_with_authorized_admin_10c7)
+                        else stringResource(R.string.hidden_confirmed_private_no_remote_access_nothing_uploaded_a616))
                 }
             } }
-        } else Text("Document sharing is available to the owner and explicitly authorized admins.")
+        } else Text(stringResource(R.string.hidden_document_sharing_is_available_to_the_owner_d7df))
     }
     pendingShare?.let { id -> selectedCase?.let { case -> AlertDialog(onDismissRequest = { pendingShare = null },
-        title = { Text("Share this document?") }, text = { Text("Upload an encrypted copy accessible only to you and admin ${case.partnerUid}? Private documents and notes will not be uploaded.") },
-        confirmButton = { TextButton(onClick = { onShare(id, case); pendingShare = null }, modifier = Modifier.testTag("confirmShareDocument")) { Text("Share encrypted copy") } },
-        dismissButton = { TextButton(onClick = { pendingShare = null }) { Text("Cancel") } }) } }
+        title = { Text(stringResource(R.string.hidden_share_this_document_9cb5)) }, text = { Text(stringResource(R.string.hidden_confirm_document_share, case.partnerUid)) },
+        confirmButton = { TextButton(onClick = { onShare(id, case); pendingShare = null }, modifier = Modifier.testTag("confirmShareDocument")) { Text(stringResource(R.string.hidden_share_encrypted_copy_21aa)) } },
+        dismissButton = { TextButton(onClick = { pendingShare = null }) { Text(stringResource(R.string.hidden_cancel_77df)) } }) } }
 }
+
+private fun DocCategory.labelRes(): Int = when (this) {
+    DocCategory.ID -> R.string.hidden_document_category_id
+    DocCategory.PASSPORT -> R.string.hidden_document_category_passport
+    DocCategory.MEDICAL -> R.string.hidden_document_category_medical
+    DocCategory.LEGAL -> R.string.hidden_document_category_legal
+    DocCategory.PHOTO -> R.string.hidden_document_category_photo
+    DocCategory.OTHER -> R.string.hidden_document_category_other
+}
+
+private fun String.categoryLabelRes(): Int = runCatching { DocCategory.valueOf(this).labelRes() }
+    .getOrDefault(R.string.hidden_document_category_other)

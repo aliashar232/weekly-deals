@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.support
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import java.text.DateFormat
 import java.util.Date
 import androidx.compose.foundation.BorderStroke
@@ -80,7 +84,7 @@ fun SupportScreen(
             border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
         ) {
             Text(
-                "Support staff see only a case number unless you turn anonymity off.",
+                stringResource(R.string.hidden_support_staff_see_only_a_case_number_94e3),
                 modifier = Modifier.padding(12.dp).testTag("supportExplanation"),
                 color = Color(0xFF755B1B),
                 fontSize = 12.sp,
@@ -89,7 +93,7 @@ fun SupportScreen(
 
         state.caseNumber?.let { caseNumber ->
             Text(
-                "Your case: $caseNumber",
+                stringResource(R.string.hidden_support_case_number, caseNumber),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp).testTag("supportCaseNumber"),
                 color = DealsGreen,
                 fontWeight = FontWeight.SemiBold,
@@ -101,7 +105,7 @@ fun SupportScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Stay anonymous", modifier = Modifier.weight(1f), color = DealsText)
+            Text(stringResource(R.string.hidden_stay_anonymous_e42d), modifier = Modifier.weight(1f), color = DealsText)
             Switch(
                 checked = state.anonymous,
                 onCheckedChange = onToggleAnonymous,
@@ -115,7 +119,7 @@ fun SupportScreen(
                 value = state.displayName,
                 onValueChange = onNameChange,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("supportDisplayName"),
-                label = { Text("Name support should use") },
+                label = { Text(stringResource(R.string.hidden_name_support_should_use_f781)) },
                 singleLine = true,
                 enabled = !state.isSending,
                 isError = nameMissing,
@@ -125,7 +129,7 @@ fun SupportScreen(
 
         state.errorMessage?.let { message ->
             Text(
-                message,
+                message.asString(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("supportError"),
                 color = Color(0xFFB3261E),
@@ -136,8 +140,8 @@ fun SupportScreen(
         SupportThread(
             messages = state.messages,
             isLoading = state.isLoading,
-            emptyTitle = "No messages yet",
-            emptyBody = "Write to a support worker. Your messages are also kept in your private app storage.",
+            emptyTitle = stringResource(R.string.hidden_no_messages_yet_c049),
+            emptyBody = stringResource(R.string.hidden_write_to_a_support_worker_your_messages_e361),
             listState = listState,
         )
 
@@ -149,7 +153,7 @@ fun SupportScreen(
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.weight(1f).testTag("supportInput"),
-                placeholder = { Text("Write to support") },
+                placeholder = { Text(stringResource(R.string.hidden_write_to_support_d58f)) },
                 maxLines = 4,
                 enabled = !state.isSending,
                 shape = RoundedCornerShape(16.dp),
@@ -168,7 +172,7 @@ fun SupportScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) {
-                Text(if (state.isSending) "Sending" else "Send")
+                Text(if (state.isSending) stringResource(R.string.hidden_sending_ceaf) else stringResource(R.string.hidden_send_9bc2))
             }
         }
     }
@@ -191,7 +195,7 @@ internal fun ColumnScope.SupportThread(
         ) {
             CircularProgressIndicator(color = DealsGreen)
             Spacer(Modifier.height(12.dp))
-            Text("Opening the conversation…", color = DealsMuted)
+            Text(stringResource(R.string.hidden_opening_the_conversation_e03f), color = DealsMuted)
         }
 
         messages.isEmpty() -> Column(
@@ -263,9 +267,9 @@ private fun SupportMessageBubble(message: ChatMessageUiModel) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             when (message.status) {
-                                DeliveryStatus.PENDING -> "Saved locally · sending"
-                                DeliveryStatus.SENT -> "Sent"
-                                DeliveryStatus.FAILED -> "Not sent"
+                                DeliveryStatus.PENDING -> stringResource(R.string.hidden_saved_locally_sending_2e21)
+                                DeliveryStatus.SENT -> stringResource(R.string.hidden_sent_35f4)
+                                DeliveryStatus.FAILED -> stringResource(R.string.hidden_not_sent_587c)
                             },
                             color = if (message.status == DeliveryStatus.FAILED) Color(0xFFB3261E) else DealsMuted,
                             fontSize = 10.sp,

@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.archive
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.local.entity.ConversationEntity
@@ -13,7 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ArchiveUiState(val conversations: List<ConversationEntity> = emptyList(), val selected: String? = null,
-    val messages: List<MessageEntity> = emptyList(), val error: String? = null)
+    val messages: List<MessageEntity> = emptyList(), val error: UiText? = null)
 
 class ArchiveViewModel(private val repository: MessageRepository) : ViewModel() {
     private val mutable = MutableStateFlow(ArchiveUiState())
@@ -27,7 +30,7 @@ class ArchiveViewModel(private val repository: MessageRepository) : ViewModel() 
                     if (state.value.selected != null && rows.none { it.id == state.value.selected }) close()
                 }
             } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutable.update { it.copy(error = "Private storage closed. Unlock again to load archives.") } }
+            catch (_: Exception) { mutable.update { it.copy(error = UiText.Resource(R.string.hidden_private_storage_closed_unlock_again_to_load_d489)) } }
         }
     }
     fun open(id: String) {
@@ -37,13 +40,13 @@ class ArchiveViewModel(private val repository: MessageRepository) : ViewModel() 
         reading = viewModelScope.launch {
             try { repository.observeMessages(id).collect { messages -> mutable.update { it.copy(messages = messages) } } }
             catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutable.update { it.copy(error = "History could not be read. Unlock again and retry.") } }
+            catch (_: Exception) { mutable.update { it.copy(error = UiText.Resource(R.string.hidden_history_could_not_be_read_unlock_again_3b37)) } }
         }
     }
     fun close() { reading?.cancel(); mutable.update { it.copy(selected = null, messages = emptyList()) } }
     fun delete(id: String) { viewModelScope.launch {
         try { repository.deleteArchived(id); close() }
         catch (error: CancellationException) { throw error }
-        catch (_: Exception) { mutable.update { it.copy(error = "Conversation could not be deleted. Try again.") } }
+        catch (_: Exception) { mutable.update { it.copy(error = UiText.Resource(R.string.hidden_conversation_could_not_be_deleted_try_again_0979)) } }
     } }
 }

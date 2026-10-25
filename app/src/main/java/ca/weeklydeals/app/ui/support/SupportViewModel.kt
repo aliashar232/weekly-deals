@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.support
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.local.entity.ConversationEntity
@@ -27,7 +30,7 @@ data class SupportUiState(
     val caseNumber: String? = null,
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 )
 
 /**
@@ -192,12 +195,12 @@ class SupportViewModel(
     private fun MessageEntity.toUiModel() = ChatMessageUiModel(id, body, sentAt, outgoing, status)
 
     private companion object {
-        const val OPEN_ERROR = "Support could not be opened. Please try again."
-        const val NAME_REQUIRED = "Type the name support should use, or turn anonymity back on."
-        const val NOT_READY = "Support is still opening. Try again in a moment."
-        const val SAVE_ERROR = "Message could not be saved. Please try again."
-        const val READ_ONLY = "This conversation is read-only."
-        const val SEND_ERROR = "Saved on this device, but it could not be sent."
-        const val LISTEN_ERROR = "Replies from support could not be loaded. Check your connection."
+        val OPEN_ERROR = UiText.Resource(R.string.hidden_support_could_not_be_opened_please_try_3f3d)
+        val NAME_REQUIRED = UiText.Resource(R.string.hidden_type_the_name_support_should_use_or_f14a)
+        val NOT_READY = UiText.Resource(R.string.hidden_support_is_still_opening_try_again_in_4938)
+        val SAVE_ERROR = UiText.Resource(R.string.hidden_message_could_not_be_saved_please_try_2819)
+        val READ_ONLY = UiText.Resource(R.string.hidden_this_conversation_is_read_only_fae3)
+        val SEND_ERROR = UiText.Resource(R.string.hidden_saved_on_this_device_but_it_could_f523)
+        val LISTEN_ERROR = UiText.Resource(R.string.hidden_replies_from_support_could_not_be_loaded_e5ed)
     }
 }

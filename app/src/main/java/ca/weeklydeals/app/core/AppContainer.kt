@@ -51,6 +51,9 @@ import ca.weeklydeals.app.data.remote.FirebaseProfileSharing
 import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
+import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.data.crypto.KeystoreWrapKeyProvider
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageExpiry
@@ -192,7 +195,8 @@ class AppContainer(private val context: Context) {
     /** The trusted person's dashboard (#10, #31.3). */
     val trustedDashboardGateway: TrustedDashboardGateway?
         get() = firebasePairingDataSource?.let { pairing ->
-            profileSharing?.let { sharing -> FirebaseTrustedDashboardSource(pairing, sharing) }
+            profileSharing?.let { sharing -> FirebaseTrustedDashboardSource(pairing, sharing,
+                firebaseClients?.let { FirebaseTrustedAlertSource(it.firestore, it.auth) }) }
         }
 
     /** The survivor's opt-in last-seen sharing (#31.3); off by default on the server. */
@@ -230,6 +234,12 @@ class AppContainer(private val context: Context) {
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }
+
+    val privateSettingsStore by lazy {
+        PrivateSettingsStore(File(context.noBackupFilesDir, PrivateSettingsStore.FILE_NAME), KeystoreWrapKeyProvider(context))
+    }
+
+    suspend fun verifyPrivacyPin(pin: String): Boolean = passcodeGate.verifyPin(pin)
 
     /** The hidden `#` + six digits entry of the cover search box, with its brute-force lockout. */
     val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager, attempts = pendingAttempts, alertCode = alertCode) }
@@ -295,6 +305,8 @@ class AppContainer(private val context: Context) {
 
     /** "Not interested" on the countdown notification. */
     fun cancelSoundAlert(): Boolean = soundAlert.cancel()
+
+    val soundAlertState get() = soundAlert.state
 
     /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */
     private val pendingAttempts: PendingAttempts by lazy {
@@ -423,13 +435,14 @@ class AppContainer(private val context: Context) {
      * deleted first, while still signed in. Returns true when every step succeeded.
      */
     suspend fun eraseLocalData(): Boolean = withContext(Dispatchers.IO) {
+        cancelSoundAlert()
         lock()
         LocalDataEraser(
             context = context,
             docsDir = File(context.filesDir, DOCS_DIR),
             closeOutbox = ::closeOutbox,
             signOut = authManager::signOut,
-        ).erase()
+        ).erase().also { privateSettingsStore.forgetInMemory() }
     }
 
     /** Deletes what only the PIN-wrapped key can read: the survivor database and documents. */

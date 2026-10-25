@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.resources
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.local.entity.ResourceEntity
@@ -16,8 +19,8 @@ data class ResourcesUiState(
     val resources: List<ResourceEntity> = emptyList(),
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
-    val loadError: String? = null,
-    val refreshMessage: String? = null,
+    val loadError: UiText? = null,
+    val refreshMessage: UiText? = null,
 )
 
 class ResourcesViewModel(private val repository: ResourceRepository) : ViewModel() {
@@ -42,7 +45,7 @@ class ResourcesViewModel(private val repository: ResourceRepository) : ViewModel
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                mutableState.update { it.copy(isLoading = false, loadError = "Could not load saved services. Try again.") }
+                mutableState.update { it.copy(isLoading = false, loadError = UiText.Resource(R.string.hidden_could_not_load_saved_services_try_again_c292)) }
             }
         }
     }
@@ -55,18 +58,18 @@ class ResourcesViewModel(private val repository: ResourceRepository) : ViewModel
                 val updated = withTimeout(15_000) { repository.refreshDefaults() }
                 mutableState.update {
                     it.copy(isRefreshing = false, refreshMessage =
-                        if (updated) "Directory updated. Services are saved for offline use."
-                        else "No directory updates available. Showing saved services.")
+                        if (updated) UiText.Resource(R.string.hidden_directory_updated_services_are_saved_for_offline_7d21)
+                        else UiText.Resource(R.string.hidden_no_directory_updates_available_showing_saved_services_154f))
                 }
             } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
                 mutableState.update {
-                    it.copy(isRefreshing = false, refreshMessage = "Refresh timed out. Saved services are still available.")
+                    it.copy(isRefreshing = false, refreshMessage = UiText.Resource(R.string.hidden_refresh_timed_out_saved_services_are_still_a3e6))
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 mutableState.update {
-                    it.copy(isRefreshing = false, refreshMessage = "Could not refresh. Check your connection and sign-in, then try again. Saved services remain available.")
+                    it.copy(isRefreshing = false, refreshMessage = UiText.Resource(R.string.hidden_could_not_refresh_check_your_connection_and_93c0))
                 }
             }
         }

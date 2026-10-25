@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.documents
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -85,17 +89,17 @@ fun DocumentPreviewScreen(preview: DocumentPreview, onClose: () -> Unit) {
     // Let Android reclaim them once those references are gone instead of recycling a drawn bitmap.
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(preview.name, style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = onClose) { Text("Close document") }
+        TextButton(onClick = onClose) { Text(stringResource(R.string.hidden_close_document_7866)) }
         if (type.startsWith("text/")) Text(String(preview.bytes, Charsets.UTF_8).take(20_000))
         else if (rendered?.bitmap != null) {
-            Image(rendered!!.bitmap!!.asImageBitmap(), contentDescription = "Document preview", modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp))
+            Image(rendered!!.bitmap!!.asImageBitmap(), contentDescription = stringResource(R.string.hidden_document_preview_eef7), modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp))
             if (rendered!!.pages > 1) Row {
-                TextButton(onClick = { page-- }, enabled = page > 0) { Text("Previous page") }
-                Text("${page + 1}/${rendered!!.pages}")
-                TextButton(onClick = { page++ }, enabled = page + 1 < rendered!!.pages) { Text("Next page") }
+                TextButton(onClick = { page-- }, enabled = page > 0) { Text(stringResource(R.string.hidden_previous_page_81f5)) }
+                Text(stringResource(R.string.hidden_document_page_number, page + 1, rendered!!.pages))
+                TextButton(onClick = { page++ }, enabled = page + 1 < rendered!!.pages) { Text(stringResource(R.string.hidden_next_page_4bfc)) }
             }
-        } else if (loading) Text("Loading document preview…")
-        else if (failed) Text("Preview unavailable. The file may be damaged or its format unsupported. Close this preview and choose another file.")
-        Text("Preview stays inside this app. No plaintext file is exported.")
+        } else if (loading) Text(stringResource(R.string.hidden_loading_document_preview_f5b2))
+        else if (failed) Text(stringResource(R.string.hidden_preview_unavailable_the_file_may_be_damaged_ae46))
+        Text(stringResource(R.string.hidden_preview_stays_inside_this_app_no_plaintext_4b1f))
     }
 }

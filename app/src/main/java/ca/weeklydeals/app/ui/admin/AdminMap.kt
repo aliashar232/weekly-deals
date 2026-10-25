@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import ca.weeklydeals.app.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -31,6 +33,7 @@ typealias AdminMapContent = @Composable (pins: List<MapPin>, modifier: Modifier)
  */
 @Composable
 fun AdminMap(pins: List<MapPin>, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.admin_map_description, pins.size)
     val camera = rememberCameraPositionState()
     var loaded by remember { mutableStateOf(false) }
     val positions = pins.map { LatLng(it.latitude, it.longitude) }
@@ -48,7 +51,7 @@ fun AdminMap(pins: List<MapPin>, modifier: Modifier = Modifier) {
         } catch (_: IllegalStateException) {
         }
     }
-    Box(modifier.semantics { contentDescription = "Map with ${pins.size} location marker(s)" }) {
+    Box(modifier.semantics { contentDescription = description }) {
         GoogleMap(modifier = Modifier.matchParentSize(), cameraPositionState = camera, onMapLoaded = { loaded = true }) {
             pins.forEach { pin ->
                 key(pin.id) {

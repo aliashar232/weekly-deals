@@ -57,7 +57,7 @@ class UiStateTest {
                 AuthScreen(
                     mode = AuthMode.Login, onBack = {}, onSwitchMode = {},
                     onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> attempts++ },
-                    onForgotPassword = {}, message = FormMessage("Please try again."),
+                    onForgotPassword = {}, message = FormMessage(ca.weeklydeals.app.ui.text.UiText.Resource(R.string.auth_retry)),
                 )
             }
         }

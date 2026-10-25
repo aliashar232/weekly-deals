@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.settings
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.crypto.AlertCodeSettings
@@ -14,18 +16,18 @@ data class AlertCodeState(
     /** Null until the first check finishes. */
     val isSet: Boolean? = null,
     val busy: Boolean = false,
-    val error: String? = null,
-    val message: String? = null,
+    val error: UiText? = null,
+    val message: UiText? = null,
 )
 
 internal object AlertCodeMessages {
-    const val FORMAT = "Enter six digits."
-    const val MISMATCH = "Codes must match."
-    const val SAME_AS_PIN = "Choose a code different from your Privacy PIN."
-    const val FAILED = "The code couldn't be saved. Try again."
-    const val SAVED = "Emergency alert code saved."
-    const val CLEARED = "Emergency alert code turned off."
-    const val PIN_IS_ALERT_CODE = "Choose a PIN different from your emergency alert code."
+    val FORMAT: UiText = UiText.Resource(R.string.pin_alert_format)
+    val MISMATCH: UiText = UiText.Resource(R.string.pin_alert_mismatch)
+    val SAME_AS_PIN: UiText = UiText.Resource(R.string.pin_alert_same_as_pin)
+    val FAILED: UiText = UiText.Resource(R.string.pin_alert_failed)
+    val SAVED: UiText = UiText.Resource(R.string.pin_alert_saved)
+    val CLEARED: UiText = UiText.Resource(R.string.pin_alert_cleared)
+    val PIN_IS_ALERT_CODE: UiText = UiText.Resource(R.string.pin_alert_is_pin)
 }
 
 /**

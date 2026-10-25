@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.location
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.location.SosOutcome
@@ -43,7 +46,7 @@ data class ShareLocationUiState(
     /** One-shot request for the route to launch the system permission dialog. */
     val requestPermission: Boolean = false,
     val busy: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
     val canShare: Boolean = false,
     val canSendAlert: Boolean = false,
     val showAlertConfirm: Boolean = false,
@@ -54,7 +57,7 @@ data class ShareLocationUiState(
 }
 
 /**
- * State holder for the hidden app's "Share location" screen (backlog 3.1-3.4).
+ * State holder for the hidden app's UiText.Resource(R.string.hidden_share_location_4c2b) screen (backlog 3.1-3.4).
  *
  * Any of the dependencies may be null (locked, or no Firebase); every action then degrades to a
  * message instead of crashing. Coordinates are never logged.
@@ -115,7 +118,7 @@ class ShareLocationViewModel(
         }
     }
 
-    /** "Update my location": explains and asks for permission the first time, otherwise reads a fix. */
+    /** UiText.Resource(R.string.hidden_update_my_location_6b21): explains and asks for permission the first time, otherwise reads a fix. */
     fun onUpdateClicked() {
         val current = _state.value
         when {
@@ -199,7 +202,7 @@ class ShareLocationViewModel(
         }
     }
 
-    private suspend fun publish(reading: LocationReading): String {
+    private suspend fun publish(reading: LocationReading): UiText {
         val live = publisher ?: return MSG_SAVED
         val shared = try {
             live.publish(reading)
@@ -277,21 +280,21 @@ class ShareLocationViewModel(
     }
 
     companion object {
-        const val MSG_SHARED = "Shared with your trusted contacts"
-        const val MSG_SAVED_NOT_SHARED = "Saved on this device, but not shared. Tap Update my location again when you're online."
-        const val MSG_SAVED = "Location updated and saved on this device"
-        const val MSG_UNAVAILABLE = "Couldn't get your location. Check that location is turned on and try again."
-        const val MSG_NOT_AVAILABLE = "Location isn't available right now. Try again in a moment."
-        const val MSG_PERMISSION_NEEDED = "Location permission is needed to update your location."
-        const val MSG_DENIED = "Location permission was not given. Tap \"Update my location\" to try again."
-        const val MSG_OPEN_SETTINGS = "Location is turned off for this app. Open settings to allow it."
-        const val MSG_STOPPED = "Stopped sharing your location"
-        const val MSG_STOP_FAILED = "Couldn't stop sharing. Check your connection and try again."
-        const val MSG_ALERT_SENT = "Emergency alert sent to your trusted contacts"
-        const val MSG_ALERT_FAILED = "Couldn't send the emergency alert. Check that you're signed in and try again."
-        const val MSG_ALERT_QUEUED =
-            "No connection right now. Your emergency alert is saved and will be sent as soon as you're back online."
-        const val MSG_ALERT_REFUSED = "Your emergency alert couldn't be sent. Check that you're signed in, then send it again."
+        val MSG_SHARED = UiText.Resource(R.string.hidden_shared_with_your_trusted_contacts_b9e9)
+        val MSG_SAVED_NOT_SHARED = UiText.Resource(R.string.hidden_saved_on_this_device_but_not_shared_2b82)
+        val MSG_SAVED = UiText.Resource(R.string.hidden_location_updated_and_saved_on_this_device_05ff)
+        val MSG_UNAVAILABLE = UiText.Resource(R.string.hidden_couldn_t_get_your_location_check_that_862a)
+        val MSG_NOT_AVAILABLE = UiText.Resource(R.string.hidden_location_isn_t_available_right_now_try_9957)
+        val MSG_PERMISSION_NEEDED = UiText.Resource(R.string.hidden_location_permission_is_needed_to_update_your_3091)
+        val MSG_DENIED = UiText.Resource(R.string.hidden_location_permission_was_not_given_tap_update_9bab)
+        val MSG_OPEN_SETTINGS = UiText.Resource(R.string.hidden_location_is_turned_off_for_this_app_83e0)
+        val MSG_STOPPED = UiText.Resource(R.string.hidden_stopped_sharing_your_location_eff8)
+        val MSG_STOP_FAILED = UiText.Resource(R.string.hidden_couldn_t_stop_sharing_check_your_connection_89c1)
+        val MSG_ALERT_SENT = UiText.Resource(R.string.hidden_emergency_alert_sent_to_your_trusted_contacts_cf71)
+        val MSG_ALERT_FAILED = UiText.Resource(R.string.hidden_couldn_t_send_the_emergency_alert_check_1801)
+        val MSG_ALERT_QUEUED =
+            UiText.Resource(R.string.hidden_no_connection_right_now_your_emergency_alert_c5c0)
+        val MSG_ALERT_REFUSED = UiText.Resource(R.string.hidden_your_emergency_alert_couldn_t_be_sent_3d7a)
 
         /** How long the screen waits for delivery before saying the alert is queued. */
         const val ALERT_WAIT_MS = 10_000L

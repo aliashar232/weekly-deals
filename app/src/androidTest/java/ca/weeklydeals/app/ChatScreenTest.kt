@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ca.weeklydeals.app.ui.dashboard.ChatScreen
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
+import ca.weeklydeals.app.ui.dashboard.ChatExpiryOption
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -65,5 +66,24 @@ class ChatScreenTest {
         compose.onNodeWithTag("chatThread_two").performClick()
         compose.onNodeWithTag("chatMessageInput").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         compose.onNodeWithTag("chatSendButton").assertIsNotEnabled()
+    }
+
+    @Test fun expirySelectionIsPassedBackAndKeptWhileComposing() {
+        var state by mutableStateOf(ChatUiState(canSend = true))
+        var sentWithExpiry: ChatExpiryOption? = null
+        compose.setContent {
+            WeeklyDealsTheme {
+                ChatScreen(
+                    state,
+                    onSendMessage = { sentWithExpiry = state.selectedExpiry },
+                    onSelectExpiry = { state = state.copy(selectedExpiry = it) },
+                )
+            }
+        }
+        compose.onNodeWithTag("chatExpiry_ONE_HOUR").performClick()
+        compose.onNodeWithTag("chatExpiry_ONE_HOUR").assertIsSelected()
+        compose.onNodeWithTag("chatMessageInput").performTextInput("Remove this later")
+        compose.onNodeWithTag("chatSendButton").performClick()
+        compose.runOnIdle { assertEquals(ChatExpiryOption.ONE_HOUR, sentWithExpiry) }
     }
 }

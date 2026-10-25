@@ -28,6 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,7 +50,7 @@ import java.util.Date
 /** One in-app notification with its real wording, shown only inside the unlocked app (#7). */
 data class UpdateUiModel(
     val id: String,
-    val title: String,
+    val title: UiText,
     val createdAt: Long,
     val read: Boolean,
     /** The conversation to open when tapped, or null if the update has nowhere to go. */
@@ -56,7 +60,7 @@ data class UpdateUiModel(
 data class UpdatesUiState(
     val items: List<UpdateUiModel> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
     val unreadCount: Int get() = items.count { !it.read }
 }
@@ -75,14 +79,14 @@ fun UpdatesScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    message,
+                    message.asString(),
                     modifier = Modifier.weight(1f).testTag("updatesError"),
                     color = Color(0xFFB3261E),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Try again")
+                    Text(stringResource(R.string.hjc_retry))
                 }
             }
         }
@@ -95,7 +99,7 @@ fun UpdatesScreen(
             ) {
                 CircularProgressIndicator(color = DealsGreen)
                 Spacer(Modifier.height(12.dp))
-                Text("Checking for updates…", color = DealsMuted)
+                Text(stringResource(R.string.hjc_updates_checking), color = DealsMuted)
             }
 
             state.items.isEmpty() -> Column(
@@ -104,7 +108,7 @@ fun UpdatesScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "No updates yet",
+                    stringResource(R.string.hjc_updates_empty),
                     color = DealsGreen,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -112,7 +116,7 @@ fun UpdatesScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "New messages from the people you trust will appear here.",
+                    stringResource(R.string.hjc_updates_empty_description),
                     color = DealsMuted,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
@@ -134,12 +138,14 @@ fun UpdatesScreen(
 
 @Composable
 private fun UpdateRow(update: UpdateUiModel, onClick: () -> Unit) {
+    val title = update.title.asString()
+    val unreadDescription = stringResource(R.string.hjc_unread_update, title)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (!update.read) contentDescription = "Unread. ${update.title}" }
+            .semantics { if (!update.read) contentDescription = unreadDescription }
             .testTag("update_${update.id}")
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -152,7 +158,7 @@ private fun UpdateRow(update: UpdateUiModel, onClick: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                update.title,
+                title,
                 color = DealsText,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (update.read) FontWeight.Normal else FontWeight.SemiBold,
@@ -174,8 +180,8 @@ private fun UpdatesPreview() {
         UpdatesScreen(
             state = UpdatesUiState(
                 items = listOf(
-                    UpdateUiModel("u-1", "New message from Alex Sample", 1_760_000_000_000, read = false, "c-1"),
-                    UpdateUiModel("u-2", "New message from Jordan Example", 1_759_990_000_000, read = true, "c-2"),
+                    UpdateUiModel("u-1", UiText.Resource(R.string.hjc_update_message_named, listOf("Alex Sample")), 1_760_000_000_000, read = false, "c-1"),
+                    UpdateUiModel("u-2", UiText.Resource(R.string.hjc_update_message_named, listOf("Jordan Example")), 1_759_990_000_000, read = true, "c-2"),
                 ),
             ),
             onOpenUpdate = {},
@@ -194,6 +200,6 @@ private fun UpdatesEmptyPreview() {
 @Composable
 private fun UpdatesErrorPreview() {
     WeeklyDealsTheme {
-        UpdatesScreen(UpdatesUiState(errorMessage = "Updates could not be loaded."), onOpenUpdate = {}, onRetry = {})
+        UpdatesScreen(UpdatesUiState(errorMessage = UiText.Resource(R.string.hjc_updates_load_error)), onOpenUpdate = {}, onRetry = {})
     }
 }

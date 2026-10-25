@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.documents
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.lifecycle.ViewModelStore
 import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.remote.DocumentCase
@@ -58,11 +60,11 @@ class DocumentsStaffViewModelTest {
         val model = DocumentsViewModel(RuntimeEnvironment.getApplication(), null, sharing) { Role.ADMIN }
         store.put("staff", model)
         model.preview("doc")
-        assertEquals("Unlock the document vault first.", model.state.value.error)
+        assertEquals(UiText.Resource(R.string.hidden_document_vault_locked), model.state.value.error)
         assertNull(model.state.value.preview)
         assertFalse(model.state.value.busy)
         model.revoke("doc")
-        assertEquals("Unlock the document vault first.", model.state.value.error)
+        assertEquals(UiText.Resource(R.string.hidden_document_vault_locked), model.state.value.error)
         coVerify(exactly = 0) { sharing.revoke(any()) }
     }
 }

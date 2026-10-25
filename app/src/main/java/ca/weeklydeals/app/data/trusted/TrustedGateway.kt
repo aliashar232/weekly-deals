@@ -18,8 +18,31 @@ data class SupportedPerson(
 )
 
 /** Everything the trusted-person dashboard reads from the server. */
-interface TrustedDashboardGateway {
+interface TrustedDashboardGateway : TrustedAlertGateway {
     suspend fun loadSupportedPeople(): List<SupportedPerson>
+}
+
+enum class TrustedAlertStatus { ACTIVE, ACKNOWLEDGED, CANCELLED, RESOLVED }
+
+data class TrustedAlert(
+    val id: String,
+    val survivorUid: String,
+    val createdAt: Long,
+    val status: TrustedAlertStatus,
+    val acknowledgedByMe: Boolean,
+)
+
+sealed interface AlertAcknowledgementResult {
+    data object Acknowledged : AlertAcknowledgementResult
+    /** The server endpoint for story 44.1 has not been connected yet. */
+    data object Unavailable : AlertAcknowledgementResult
+}
+
+/** Only a successful server response may mark an alert as acknowledged. */
+interface TrustedAlertGateway {
+    suspend fun loadAlerts(): List<TrustedAlert> = emptyList()
+    suspend fun acknowledgeAlert(alertId: String): AlertAcknowledgementResult =
+        AlertAcknowledgementResult.Unavailable
 }
 
 /**

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trusted_people_support">People you support</string>
+    <string name="trusted_sign_out">Sign out</string>
+    <string name="trusted_back_everyone">Back to everyone</string>
+    <string name="trusted_connected_subtitle">Survivors who connected with you</string>
+    <string name="trusted_connected_people">Connected people</string>
+    <plurals name="trusted_people_count"><item quantity="one">%d person</item><item quantity="other">%d people</item></plurals>
+    <string name="trusted_refresh">Refresh</string>
+    <string name="trusted_refreshing">Refreshing…</string>
+    <string name="trusted_person_label">Person · %s</string>
+    <string name="trusted_connected">Connected</string>
+    <string name="trusted_last_seen_private">Hasn\'t shared when they were last active</string>
+    <string name="trusted_last_seen_now">Last active just now</string>
+    <string name="trusted_last_seen_toggle">Let paired trusted people see when I was last active</string>
+    <string name="trusted_last_seen_description">Off by default. Turning it off removes the stored time, so they no longer see when you were last active.</string>
+    <string name="trusted_last_seen_load_error">Could not check this setting. Try again when connected.</string>
+    <string name="trusted_last_seen_save_error">Could not change this setting. Check your connection and try again.</string>
+    <plurals name="trusted_last_seen_minutes"><item quantity="one">Last active %d minute ago</item><item quantity="other">Last active %d minutes ago</item></plurals>
+    <plurals name="trusted_last_seen_hours"><item quantity="one">Last active %d hour ago</item><item quantity="other">Last active %d hours ago</item></plurals>
+    <plurals name="trusted_last_seen_days"><item quantity="one">Last active %d day ago</item><item quantity="other">Last active %d days ago</item></plurals>
+    <string name="trusted_message">Message</string>
+    <string name="trusted_shared_heading">What they\'ve shared</string>
+    <string name="trusted_shared_explanation">Only the details they chose to share with you appear here.</string>
+    <string name="trusted_nothing_shared">Nothing shared yet</string>
+    <string name="trusted_field_situation">Situation summary</string>
+    <string name="trusted_field_documents">Documents to gather</string>
+    <string name="trusted_field_medical">Medical information</string>
+    <string name="trusted_loading">Loading the people you support…</string>
+    <string name="trusted_load_title">Couldn\'t load people</string>
+    <string name="trusted_load_connection">Could not load the people you support. Check your connection and try again.</string>
+    <string name="trusted_load_timeout">The request timed out. Try again when connected.</string>
+    <string name="trusted_retry">Try again</string>
+    <string name="trusted_empty_title">No one connected yet</string>
+    <string name="trusted_empty_description">A survivor appears here after their invite code is used to create your trusted account.</string>
+    <string name="trusted_alerts_heading">Alerts</string>
+    <string name="trusted_alerts_loading">Checking for alerts…</string>
+    <string name="trusted_alerts_error">Could not load alerts. Refresh to try again.</string>
+    <string name="trusted_alerts_empty">No alerts shared with you.</string>
+    <string name="trusted_alert_active">Active alert</string>
+    <string name="trusted_alert_acknowledged">Alert acknowledged</string>
+    <string name="trusted_alert_cancelled">Alert cancelled</string>
+    <string name="trusted_alert_resolved">Alert resolved</string>
+    <string name="trusted_alert_received">Received %s</string>
+    <string name="trusted_alert_acknowledge">Acknowledge</string>
+    <string name="trusted_alert_sending">Acknowledging…</string>
+    <string name="trusted_alert_acknowledged_by_you">Acknowledged by you</string>
+    <string name="trusted_alert_acknowledged_success">Your acknowledgement was saved.</string>
+    <string name="trusted_alert_unavailable">Acknowledgement is not connected to the server yet. This alert has not been marked as acknowledged.</string>
+    <string name="trusted_alert_acknowledge_error">Could not save your acknowledgement. Check your connection and try again.</string>
+    <string name="wallet_title">Wallet</string>
+    <string name="wallet_back">Back</string>
+    <string name="wallet_test_mode">Test mode · no real money</string>
+    <string name="wallet_test_description">Try the wallet using test funds. No card is required and no payment is taken.</string>
+    <string name="wallet_balance">Test balance</string>
+    <string name="wallet_add_heading">Add test funds</string>
+    <string name="wallet_amount_label">Amount in CAD</string>
+    <string name="wallet_amount_placeholder">10.00</string>
+    <string name="wallet_add">Add test funds</string>
+    <string name="wallet_adding">Adding…</string>
+    <string name="wallet_amount_invalid">Enter an amount between $0.01 and $500.00, with up to two decimal places.</string>
+    <string name="wallet_add_success">Test funds added.</string>
+    <string name="wallet_add_error">Could not add test funds. Try again.</string>
+    <string name="wallet_loading">Loading wallet…</string>
+    <string name="wallet_load_error">Could not load your wallet. Try again.</string>
+    <string name="wallet_retry">Try again</string>
+    <string name="wallet_history">History</string>
+    <string name="wallet_history_empty">No transactions yet. Add test funds to try the wallet.</string>
+    <string name="wallet_test_credit">Test funds added</string>
+    <string name="wallet_session_only">Test funds and history clear when you leave the private space or the app process restarts.</string>
+</resources>

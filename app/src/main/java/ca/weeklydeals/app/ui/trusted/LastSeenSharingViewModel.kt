@@ -2,6 +2,8 @@ package ca.weeklydeals.app.ui.trusted
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -16,7 +18,7 @@ data class LastSeenSharingUiState(
     val enabled: Boolean = false,
     val loading: Boolean = true,
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 /**
@@ -39,9 +41,9 @@ class LastSeenSharingViewModel(
                 mutableState.update { it.copy(enabled = enabled, error = null) }
             } catch (error: CancellationException) {
                 if (error !is TimeoutCancellationException) throw error
-                mutableState.update { it.copy(error = "Could not check this setting. Try again when connected.") }
+                mutableState.update { it.copy(error = UiText.Resource(R.string.trusted_last_seen_load_error)) }
             } catch (_: Exception) {
-                mutableState.update { it.copy(error = "Could not check this setting. Try again when connected.") }
+                mutableState.update { it.copy(error = UiText.Resource(R.string.trusted_last_seen_load_error)) }
             } finally {
                 mutableState.update { it.copy(loading = false) }
             }
@@ -69,7 +71,7 @@ class LastSeenSharingViewModel(
 
     private fun saveFailed(previous: Boolean) {
         mutableState.update {
-            it.copy(enabled = previous, error = "Could not change this setting. Check your connection and try again.")
+            it.copy(enabled = previous, error = UiText.Resource(R.string.trusted_last_seen_save_error))
         }
     }
 

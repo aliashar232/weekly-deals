@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.support
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.local.entity.DeliveryStatus
@@ -29,7 +32,7 @@ data class SupportInboxUiState(
     val messages: List<ChatMessageUiModel> = emptyList(),
     val isLoadingThread: Boolean = false,
     val isSending: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 )
 
 /**
@@ -135,8 +138,8 @@ class SupportInboxViewModel(
         ChatMessageUiModel(id = id, body = body, sentAt = sentAt, outgoing = fromStaff, status = DeliveryStatus.SENT)
 
     private companion object {
-        const val CASES_ERROR = "Support cases could not be loaded. Check your connection."
-        const val THREAD_ERROR = "This case could not be loaded. Check your connection."
-        const val REPLY_ERROR = "The reply was not sent. Please try again."
+        val CASES_ERROR = UiText.Resource(R.string.hidden_support_cases_could_not_be_loaded_check_103a)
+        val THREAD_ERROR = UiText.Resource(R.string.hidden_this_case_could_not_be_loaded_check_8be9)
+        val REPLY_ERROR = UiText.Resource(R.string.hidden_the_reply_was_not_sent_please_try_dc97)
     }
 }

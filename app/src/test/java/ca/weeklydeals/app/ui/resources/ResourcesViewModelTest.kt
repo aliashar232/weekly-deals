@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.resources
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.lifecycle.ViewModelStore
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import io.mockk.*
@@ -37,11 +39,11 @@ class ResourcesViewModelTest {
         assertEquals(ResourceRepository.DEFAULTS, model.state.value.resources)
         assertFalse(model.state.value.isLoading)
         assertFalse(model.state.value.isRefreshing)
-        assertTrue(model.state.value.refreshMessage!!.contains("Saved services remain available"))
+        assertEquals(UiText.Resource(R.string.hidden_could_not_refresh_check_your_connection_and_93c0), model.state.value.refreshMessage)
         coEvery { repository.refreshDefaults() } returns true
         model.refresh()
         advanceUntilIdle()
-        assertTrue(model.state.value.refreshMessage!!.contains("Directory updated"))
+        assertEquals(UiText.Resource(R.string.hidden_directory_updated_services_are_saved_for_offline_7d21), model.state.value.refreshMessage)
     }
 
     @Test fun refreshIsNotDuplicatedWhileRequestIsPending() = runTest {
@@ -64,6 +66,6 @@ class ResourcesViewModelTest {
         runCurrent()
         assertFalse(model.state.value.isRefreshing)
         assertEquals(ResourceRepository.DEFAULTS, model.state.value.resources)
-        assertTrue(model.state.value.refreshMessage!!.contains("timed out"))
+        assertEquals(UiText.Resource(R.string.hidden_refresh_timed_out_saved_services_are_still_a3e6), model.state.value.refreshMessage)
     }
 }

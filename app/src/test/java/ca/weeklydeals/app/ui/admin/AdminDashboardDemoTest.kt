@@ -9,6 +9,8 @@ import ca.weeklydeals.app.data.admin.UserStatusEntry
 import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.location.LocationReading
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,7 +76,7 @@ class AdminDashboardDemoTest {
         assertEquals(FIRST_FIX, dashboard.selectedLocation?.reading)
         val firstText = AdminFormat.coordinates(FIRST_FIX)
         val firstUpdated = AdminFormat.updated(FIRST_FIX.recordedAt, T1, ZoneOffset.UTC)
-        assertEquals("53.54610, -113.49380 (±10 m)", firstText)
+        assertEquals(UiText.Resource(R.string.admin_coordinates_accuracy, listOf("53.54610", "-113.49380", 10)), firstText)
 
         // The survivor moves and taps "Update my location" again; the listener pushes the new doc.
         repository.liveLocations.value = mapOf(SURVIVOR to LiveLocationEntry(SURVIVOR, SECOND_FIX))
@@ -97,7 +99,7 @@ class AdminDashboardDemoTest {
         val other = UserStatusEntry(OTHER, UserStatus.SAFE, T2, null, null)
         repository.users.value = listOf(other, safe(lastSeenAt = T1))
         openDashboard()
-        assertEquals(listOf("Safe", "Safe"), dashboard.users.map { AdminFormat.statusLabel(it.status) })
+        assertEquals(listOf(UiText.Resource(R.string.admin_status_safe), UiText.Resource(R.string.admin_status_safe)), dashboard.users.map { AdminFormat.statusLabel(it.status) })
         assertTrue(dashboard.alerts.isEmpty())
 
         // The survivor taps "Send emergency alert" > "Send alert".
@@ -108,7 +110,7 @@ class AdminDashboardDemoTest {
         // Users tab: the in-danger user is listed first with the "In danger" chip.
         val first = dashboard.users.first()
         assertEquals(SURVIVOR, first.uid)
-        assertEquals("In danger", AdminFormat.statusLabel(first.status))
+        assertEquals(UiText.Resource(R.string.admin_status_danger), AdminFormat.statusLabel(first.status))
         assertEquals(ALERT_ID, first.activeAlertId)
         // Active alerts tab: one alert, placed at the alert's own fix.
         val alert = dashboard.alerts.single()

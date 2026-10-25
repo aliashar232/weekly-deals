@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.updates
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.notifications.CoverNotificationWording
@@ -26,7 +28,7 @@ class UpdatesViewModel(private val inbox: InboxSource) : ViewModel() {
     /** Null until the first snapshot arrives. */
     private val entries = MutableStateFlow<List<InboxEntry>?>(null)
     private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
-    private val error = MutableStateFlow<String?>(null)
+    private val error = MutableStateFlow<UiText?>(null)
     private var observation: Job? = null
 
     /** The paired chat currently on screen, or null. */
@@ -97,14 +99,14 @@ class UpdatesViewModel(private val inbox: InboxSource) : ViewModel() {
     private fun InboxEntry.toUiModel(labels: Map<String, String>): UpdateUiModel? {
         val name = conversationId?.let(labels::get)
         val title = when (type) {
-            CoverNotificationWording.NEW_MESSAGE -> "New message from ${name ?: "a trusted contact"}"
-            CoverNotificationWording.ALERT_ACKNOWLEDGED -> "${name ?: "A trusted contact"} saw your alert"
+            CoverNotificationWording.NEW_MESSAGE -> if (name == null) UiText.Resource(R.string.hidden_update_new_message_default) else UiText.Resource(R.string.hidden_update_new_message, listOf(name))
+            CoverNotificationWording.ALERT_ACKNOWLEDGED -> if (name == null) UiText.Resource(R.string.hidden_update_alert_seen_default) else UiText.Resource(R.string.hidden_update_alert_seen, listOf(name))
             else -> return null
         }
         return UpdateUiModel(id, title, createdAt, read, conversationId)
     }
 
     private companion object {
-        const val LOAD_ERROR = "Updates could not be loaded. Check your connection and try again."
+        val LOAD_ERROR = UiText.Resource(R.string.hidden_updates_could_not_be_loaded_check_your_7672)
     }
 }

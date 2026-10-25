@@ -1,0 +1,28 @@
+package ca.weeklydeals.app.data.remote
+
+import ca.weeklydeals.app.data.deals.DealSource
+import ca.weeklydeals.app.data.deals.GroceryDeal
+import ca.weeklydeals.app.data.remote.dto.DealDto
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.tasks.await
+
+/** Reads only the public catalogue from `deals`; there are no client-side writes. */
+class FirebaseDealDataSource(private val firestore: FirebaseFirestore) : DealSource {
+    override suspend fun fetch(): List<GroceryDeal> =
+        firestore.collection(COLLECTION).get(Source.SERVER).await().documents.mapNotNull { document ->
+            val value = document.toObject(DealDto::class.java) ?: return@mapNotNull null
+            GroceryDeal(
+                id = document.id,
+                name = value.name,
+                unit = value.unit,
+                category = value.category,
+                priceCents = value.priceCents,
+                originalPriceCents = value.originalPriceCents,
+            )
+        }
+
+    private companion object {
+        const val COLLECTION = "deals"
+    }
+}

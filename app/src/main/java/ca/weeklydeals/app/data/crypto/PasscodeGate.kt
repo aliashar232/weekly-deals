@@ -88,6 +88,19 @@ class PasscodeGate(
         }
     }
 
+    /** Confirms a destructive action with the same attempt limits as unlocking. */
+    suspend fun verifyPin(pin: String): Boolean {
+        if (!CODE.matches("#$pin")) return false
+        return mutex.withLock {
+            attempt {
+                keyManager.unlock(pin)?.let { key ->
+                    key.fill(0)
+                    true
+                }
+            } == true
+        }
+    }
+
     /**
      * Change Passcode (#42): stores the same database key under [newPin] when [currentPin] is
      * right (design doc 3.3.4). A wrong [currentPin] is a failed attempt like a wrong code in the

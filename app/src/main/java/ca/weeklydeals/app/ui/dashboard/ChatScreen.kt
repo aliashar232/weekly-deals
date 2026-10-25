@@ -38,12 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.DeliveryStatus
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -57,6 +60,7 @@ data class ChatMessageUiModel(
     val sentAt: Long,
     val outgoing: Boolean,
     val status: DeliveryStatus,
+    val expiresAt: Long? = null,
 )
 
 data class ChatThreadUiModel(
@@ -70,11 +74,12 @@ data class ChatUiState(
     val selectedThreadId: String? = null,
     val isLoading: Boolean = false,
     val isSending: Boolean = false,
-    val errorMessage: String? = null,
-    val connectionMessage: String? = "Messages are saved on this device. Live delivery needs a paired conversation.",
+    val errorMessage: UiText? = null,
+    val connectionMessage: UiText? = null,
     val canSend: Boolean = false,
     val unpairedContacts: List<TrustedContactUiModel> = emptyList(),
     val isRefreshingPairings: Boolean = false,
+    val selectedExpiry: ChatExpiryOption = ChatExpiryOption.OFF,
 )
 
 @Composable
@@ -86,6 +91,7 @@ fun ChatScreen(
     onOpenContacts: () -> Unit = {},
     onOpenArchive: () -> Unit = {},
     onArchiveConversation: () -> Unit = {},
+    onSelectExpiry: (ChatExpiryOption) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -99,19 +105,47 @@ fun ChatScreen(
 
     Column(modifier.fillMaxSize().background(Color.White)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Button(onClick = onOpenArchive, modifier = Modifier.testTag("openArchives")) { Text("Archives") }
+            Button(onClick = onOpenArchive, modifier = Modifier.testTag("openArchives")) { Text(stringResource(R.string.chat_archives)) }
             TextButton(onClick = onArchiveConversation, enabled = state.selectedThreadId != null && !state.isSending && !state.isRefreshingPairings,
-                modifier = Modifier.testTag("archiveConversation")) { Text("Archive conversation") }
+                modifier = Modifier.testTag("archiveConversation")) { Text(stringResource(R.string.chat_archive_conversation)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onRefreshPairings, enabled = !state.isRefreshingPairings && !state.isSending,
-                modifier = Modifier.testTag("refreshMessageContacts")) { Text("Refresh connections") }
-            Button(onClick = onOpenContacts, modifier = Modifier.testTag("messageContacts")) { Text("Trusted contacts") }
+                modifier = Modifier.testTag("refreshMessageContacts")) { Text(stringResource(R.string.chat_refresh_connections)) }
+            Button(onClick = onOpenContacts, modifier = Modifier.testTag("messageContacts")) { Text(stringResource(R.string.chat_trusted_contacts)) }
         }
         if (state.unpairedContacts.isNotEmpty()) {
-            Text("Not paired yet: ${state.unpairedContacts.joinToString { it.name }}. Open Trusted contacts, create an invite, and have the trusted person accept it; then refresh connections.",
+            Text(stringResource(R.string.chat_unpaired_contacts, state.unpairedContacts.joinToString { it.name }),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("unpairedMessageContacts"), fontSize = 12.sp)
         }
+
+        Text(
+            stringResource(R.string.chat_disappearing_messages),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = DealsText,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChatExpiryOption.entries.forEach { option ->
+                FilterChip(
+                    selected = state.selectedExpiry == option,
+                    onClick = { onSelectExpiry(option) },
+                    enabled = !state.isSending,
+                    label = { Text(stringResource(option.labelRes)) },
+                    modifier = Modifier.testTag("chatExpiry_${option.name}"),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.chat_expiry_explanation),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = DealsMuted,
+        )
         state.connectionMessage?.let { message ->
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -120,7 +154,7 @@ fun ChatScreen(
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEAD9AE)),
             ) {
                 Text(
-                    message,
+                    message.asString(),
                     modifier = Modifier.padding(12.dp),
                     color = Color(0xFF755B1B),
                     fontSize = 12.sp,
@@ -148,7 +182,7 @@ fun ChatScreen(
 
         state.errorMessage?.let { message ->
             Text(
-                message,
+                message.asString(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("chatError"),
                 color = Color(0xFFB3261E),
@@ -164,7 +198,7 @@ fun ChatScreen(
             ) {
                 CircularProgressIndicator(color = DealsGreen)
                 Spacer(Modifier.height(12.dp))
-                Text("Opening your conversation…", color = DealsMuted)
+                Text(stringResource(R.string.chat_loading), color = DealsMuted)
             }
 
             state.messages.isEmpty() -> Column(
@@ -174,7 +208,7 @@ fun ChatScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "No messages yet",
+                    stringResource(R.string.chat_no_messages),
                     color = DealsGreen,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -182,7 +216,7 @@ fun ChatScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Messages you send here are kept in your private app storage.",
+                    stringResource(R.string.chat_empty_body),
                     color = DealsMuted,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
@@ -209,7 +243,7 @@ fun ChatScreen(
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.weight(1f).testTag("chatMessageInput"),
-                placeholder = { Text("Write a message") },
+                placeholder = { Text(stringResource(R.string.chat_write_message)) },
                 maxLines = 4,
                 enabled = !state.isSending,
                 shape = RoundedCornerShape(16.dp),
@@ -228,7 +262,7 @@ fun ChatScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) {
-                Text(if (state.isSending) "Saving" else "Send")
+                Text(stringResource(if (state.isSending) R.string.chat_saving else R.string.chat_send))
             }
         }
     }
@@ -253,6 +287,14 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
         ) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
                 Text(message.body, color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                if (message.expiresAt != null) {
+                    Text(
+                        stringResource(R.string.chat_expires_at, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(message.expiresAt))),
+                        color = DealsMuted,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.testTag("chatMessageExpiry_${message.id}"),
+                    )
+                }
                 Spacer(Modifier.height(5.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -267,11 +309,11 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
                     if (message.outgoing) {
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            when (message.status) {
-                                DeliveryStatus.PENDING -> "Saved locally · awaiting server"
-                                DeliveryStatus.SENT -> "Sent to server"
-                                DeliveryStatus.FAILED -> "Not sent"
-                            },
+                            stringResource(when (message.status) {
+                                DeliveryStatus.PENDING -> R.string.chat_saved_locally
+                                DeliveryStatus.SENT -> R.string.chat_sent
+                                DeliveryStatus.FAILED -> R.string.chat_not_sent
+                            }),
                             color = if (message.status == DeliveryStatus.FAILED) Color(0xFFB3261E) else DealsMuted,
                             fontSize = 10.sp,
                         )

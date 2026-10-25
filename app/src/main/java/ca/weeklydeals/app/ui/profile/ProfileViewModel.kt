@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.profile
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.auth.Role
@@ -20,8 +23,8 @@ data class ProfileUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
     val shared: List<SharedProfile> = emptyList(),
-    val message: String? = null,
-    val error: String? = null,
+    val message: UiText? = null,
+    val error: UiText? = null,
     val pendingPublish: Boolean = false,
 )
 
@@ -54,10 +57,10 @@ class ProfileViewModel(
                 }
             } catch (error: CancellationException) {
                 if (error is kotlinx.coroutines.TimeoutCancellationException) {
-                    mutableState.update { it.copy(error = "Profile request timed out. Try again when connected.") }
+                    mutableState.update { it.copy(error = UiText.Resource(R.string.hidden_profile_request_timed_out_try_again_when_e9b9)) }
                 } else throw error
             } catch (_: Exception) {
-                mutableState.update { it.copy(error = "Could not load profiles. Check your connection and try again.") }
+                mutableState.update { it.copy(error = UiText.Resource(R.string.hidden_could_not_load_profiles_check_your_connection_7eaf)) }
             } finally {
                 mutableState.update { it.copy(loading = false, busy = false) }
             }
@@ -71,12 +74,12 @@ class ProfileViewModel(
             try {
                 val saved = repository.update(profile.situationSummary, profile.documentsToGather,
                     profile.medicalInfo, profile.sharedFields)
-                mutableState.update { it.copy(profile = saved, pendingPublish = true, message = "Saved on this device.") }
+                mutableState.update { it.copy(profile = saved, pendingPublish = true, message = UiText.Resource(R.string.hidden_saved_on_this_device_eca2)) }
                 publish(saved)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                mutableState.update { it.copy(error = "Profile could not be saved. Each field allows up to 4000 characters.") }
+                mutableState.update { it.copy(error = UiText.Resource(R.string.hidden_profile_could_not_be_saved_each_field_6517)) }
             } finally {
                 mutableState.update { it.copy(busy = false) }
             }
@@ -99,7 +102,7 @@ class ProfileViewModel(
                 requireNotNull(sharing).publish(repository.sharedProjection(profile))
             }
             mutableState.update { it.copy(pendingPublish = false, error = null,
-                message = "Saved. Only selected fields are available to paired trusted people.") }
+                message = UiText.Resource(R.string.hidden_saved_only_selected_fields_are_available_to_1423)) }
         } catch (error: CancellationException) {
             if (error !is kotlinx.coroutines.TimeoutCancellationException) throw error
             publishFailed()
@@ -108,6 +111,6 @@ class ProfileViewModel(
 
     private fun publishFailed() {
         mutableState.update { it.copy(pendingPublish = true,
-            error = "Saved locally; sharing has not updated. Previously shared fields remain visible until you retry successfully.") }
+            error = UiText.Resource(R.string.hidden_saved_locally_sharing_has_not_updated_previously_1457)) }
     }
 }

@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.updates
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import app.cash.turbine.test
 import ca.weeklydeals.app.data.notifications.InboxEntry
 import ca.weeklydeals.app.data.notifications.InboxSource
@@ -81,7 +83,7 @@ class UpdatesViewModelTest {
         inbox.entries.emit(listOf(entry("e-1")))
 
         assertEquals(
-            listOf(UpdateUiModel("e-1", "New message from Alex Sample", 1_000L, read = false, conversationId = "conv-1")),
+            listOf(UpdateUiModel("e-1", UiText.Resource(R.string.hidden_update_new_message, listOf("Alex Sample")), 1_000L, read = false, conversationId = "conv-1")),
             updates.state.value.items,
         )
         assertEquals(1, updates.state.value.unreadCount)
@@ -92,7 +94,7 @@ class UpdatesViewModelTest {
         val updates = viewModel()
         inbox.entries.emit(listOf(entry("e-1", conversation = "conv-9")))
 
-        assertEquals("New message from a trusted contact", updates.state.value.items.single().title)
+        assertEquals(UiText.Resource(R.string.hidden_update_new_message_default), updates.state.value.items.single().title)
     }
 
     @Test
@@ -100,10 +102,10 @@ class UpdatesViewModelTest {
         val updates = viewModel()
         updates.state.test {
             inbox.entries.emit(listOf(entry("e-1")))
-            assertEquals("New message from a trusted contact", expectMostRecentItem().items.single().title)
+            assertEquals(UiText.Resource(R.string.hidden_update_new_message_default), expectMostRecentItem().items.single().title)
 
             updates.setThreadLabels(mapOf("conv-1" to "Jordan Example"))
-            assertEquals("New message from Jordan Example", awaitItem().items.single().title)
+            assertEquals(UiText.Resource(R.string.hidden_update_new_message, listOf("Jordan Example")), awaitItem().items.single().title)
         }
     }
 
@@ -118,7 +120,7 @@ class UpdatesViewModelTest {
             ),
         )
 
-        assertEquals(listOf("Alex Sample saw your alert"), updates.state.value.items.map(UpdateUiModel::title))
+        assertEquals(listOf(UiText.Resource(R.string.hidden_update_alert_seen, listOf("Alex Sample"))), updates.state.value.items.map(UpdateUiModel::title))
     }
 
     @Test
@@ -205,7 +207,7 @@ class UpdatesViewModelTest {
         val updates = viewModel()
 
         assertFalse(updates.state.value.isLoading)
-        assertTrue(updates.state.value.errorMessage!!.contains("could not be loaded"))
+        assertEquals(UiText.Resource(R.string.hidden_updates_could_not_be_loaded_check_your_7672), updates.state.value.errorMessage)
 
         inbox.entries.emit(listOf(entry("e-1")))
         updates.retry()

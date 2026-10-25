@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.auth
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import ca.weeklydeals.app.data.auth.AuthError
 import ca.weeklydeals.app.data.auth.MfaChallenge
 import org.junit.Assert.assertEquals
@@ -25,12 +29,12 @@ class AuthMessagesTest {
 
     @Test
     fun `wrong password and unknown account read the same`() {
-        assertEquals("Email or password is incorrect.", AuthMessages.forError(AuthError.InvalidCredentials))
+        assertEquals(UiText.Resource(R.string.auth_invalid_credentials), AuthMessages.forError(AuthError.InvalidCredentials))
     }
 
     @Test
     fun `internal role errors fall back to a generic message`() {
-        val generic = "Something went wrong. Please try again."
+        val generic = UiText.Resource(R.string.auth_unknown_error)
         assertEquals(generic, AuthMessages.forError(AuthError.RoleAlreadySet))
         assertEquals(generic, AuthMessages.forError(AuthError.PermissionDenied))
         assertEquals(generic, AuthMessages.forError(AuthError.Unknown))
@@ -38,8 +42,8 @@ class AuthMessagesTest {
 
     @Test
     fun `invite code errors read like an ordinary code`() {
-        assertEquals("That code isn't valid. Check it and try again.", AuthMessages.forError(AuthError.InvalidInvite))
-        assertEquals("That code has expired. Ask for a new one.", AuthMessages.forError(AuthError.InviteExpired))
+        assertEquals(UiText.Resource(R.string.auth_invalid_invite), AuthMessages.forError(AuthError.InvalidInvite))
+        assertEquals(UiText.Resource(R.string.auth_expired_invite), AuthMessages.forError(AuthError.InviteExpired))
     }
 
     @Test
@@ -51,7 +55,8 @@ class AuthMessagesTest {
         val messages = allErrors.map(AuthMessages::forError) + allErrors.map(AuthMessages::forMfaError) +
             AuthMessages.RESET_SENT + AuthMessages.RESET_NEEDS_EMAIL + AuthMessages.MFA_PROMPT +
             AuthMessages.MFA_CODE_FORMAT + AuthMessages.MFA_CODE_REJECTED
-        for (message in messages) {
+        for (resource in messages) {
+            val message = resourceText(resource)
             for (word in giveaways) {
                 assertFalse("\"$message\" mentions \"$word\"", Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(message))
             }
@@ -65,4 +70,21 @@ class AuthMessagesTest {
         assertEquals(AuthMessages.MFA_CODE_REJECTED, AuthMessages.forMfaError(AuthError.InvalidCredentials))
         assertEquals(AuthMessages.forError(AuthError.Network), AuthMessages.forMfaError(AuthError.Network))
     }
+
+    // Keep the cover privacy wording check in a plain JVM test while messages now carry IDs.
+    private fun resourceText(message: UiText.Resource): String {
+        val name = R.string::class.java.fields.first { it.getInt(null) == message.id }.name
+        val source = listOf(
+            File("src/main/res/values/strings_auth_localized.xml"),
+            File("app/src/main/res/values/strings_auth_localized.xml"),
+        ).first { it.isFile }
+        val strings = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(source).getElementsByTagName("string")
+        for (index in 0 until strings.length) {
+            val node = strings.item(index)
+            if (node.attributes.getNamedItem("name").nodeValue == name) return node.textContent
+        }
+        error("Missing string resource: $name")
+    }
+
 }

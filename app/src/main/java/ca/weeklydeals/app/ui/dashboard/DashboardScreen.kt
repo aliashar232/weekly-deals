@@ -64,55 +64,59 @@ import ca.weeklydeals.app.ui.resources.ResourcesUiState
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import ca.weeklydeals.app.ui.components.QuickExitButton
 import ca.weeklydeals.app.ui.settings.SurvivorSettingsScreen
+import ca.weeklydeals.app.R
+import androidx.compose.ui.res.stringResource
 
 private enum class DashboardIcon {
     Contacts, Location, Messages, Assistant, Documents, Notes, Resources, Support,
     Home, Updates, Settings,
 }
 
-private enum class DashboardTab(val label: String, val icon: DashboardIcon) {
-    Home("Home", DashboardIcon.Home),
-    Updates("Updates", DashboardIcon.Updates),
-    Settings("Settings", DashboardIcon.Settings),
+private enum class DashboardTab(val labelRes: Int, val icon: DashboardIcon) {
+    Home(R.string.hidden_root_home_70f8bb, DashboardIcon.Home),
+    Updates(R.string.hidden_root_updates_c76d18, DashboardIcon.Updates),
+    Settings(R.string.hidden_root_settings_c7f73b, DashboardIcon.Settings),
 }
 
 private enum class DashboardDestination(
-    val title: String,
+    val titleRes: Int,
     val tab: DashboardTab = DashboardTab.Home,
 ) {
-    Home("Your space"),
-    TrustedContacts("Trusted contacts"),
-    Profile("Your information"),
-    ShareLocation("Share location"),
-    Messages("Messages"),
-    Archive("Archived conversations"),
-    Assistant("AI assistant"),
-    Documents("Documents"),
-    Notes("Notes & incidents"),
-    Resources("Resources"),
-    Support("Support"),
-    Updates("Updates", DashboardTab.Updates),
-    Settings("Settings", DashboardTab.Settings),
-    ChangePin("Change Privacy PIN", DashboardTab.Settings),
-    AlertCode("Emergency alert code", DashboardTab.Settings),
+    Home(R.string.hidden_root_your_space_4c5305),
+    TrustedContacts(R.string.hidden_root_trusted_contacts_515bbf),
+    Profile(R.string.hidden_root_your_information_dda1e0),
+    ShareLocation(R.string.hidden_root_share_location_4c2bf5),
+    Messages(R.string.hidden_root_messages_f1702b),
+    Archive(R.string.hidden_root_archived_conversations_8e8026),
+    Assistant(R.string.hidden_root_app_help_6029e8),
+    Documents(R.string.hidden_root_documents_687c82),
+    Notes(R.string.hidden_root_notes_incidents_8d00c0),
+    Resources(R.string.hidden_root_resources_87df60),
+    Support(R.string.hidden_root_support_f32d5a),
+    Updates(R.string.hidden_root_updates_c76d18, DashboardTab.Updates),
+    Settings(R.string.hidden_root_settings_c7f73b, DashboardTab.Settings),
+    ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
+    AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
+    Wallet(R.string.hidden_root_emergency_wallet_912584),
 }
 
 private data class DashboardFeature(
-    val label: String,
+    val labelRes: Int,
     val icon: DashboardIcon,
     val destination: DashboardDestination,
 )
 
 private val dashboardFeatures = listOf(
-    DashboardFeature("Your information", DashboardIcon.Contacts, DashboardDestination.Profile),
-    DashboardFeature("Trusted contacts", DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
-    DashboardFeature("Share location", DashboardIcon.Location, DashboardDestination.ShareLocation),
-    DashboardFeature("Messages", DashboardIcon.Messages, DashboardDestination.Messages),
-    DashboardFeature("AI assistant", DashboardIcon.Assistant, DashboardDestination.Assistant),
-    DashboardFeature("Documents", DashboardIcon.Documents, DashboardDestination.Documents),
-    DashboardFeature("Notes & incidents", DashboardIcon.Notes, DashboardDestination.Notes),
-    DashboardFeature("Resources", DashboardIcon.Resources, DashboardDestination.Resources),
-    DashboardFeature("Support", DashboardIcon.Support, DashboardDestination.Support),
+    DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
+    DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
+    DashboardFeature(R.string.hidden_root_share_location_4c2bf5, DashboardIcon.Location, DashboardDestination.ShareLocation),
+    DashboardFeature(R.string.hidden_root_messages_f1702b, DashboardIcon.Messages, DashboardDestination.Messages),
+    DashboardFeature(R.string.hidden_root_app_help_6029e8, DashboardIcon.Assistant, DashboardDestination.Assistant),
+    DashboardFeature(R.string.hidden_root_emergency_wallet_912584, DashboardIcon.Documents, DashboardDestination.Wallet),
+    DashboardFeature(R.string.hidden_root_documents_687c82, DashboardIcon.Documents, DashboardDestination.Documents),
+    DashboardFeature(R.string.hidden_root_notes_incidents_8d00c0, DashboardIcon.Notes, DashboardDestination.Notes),
+    DashboardFeature(R.string.hidden_root_resources_87df60, DashboardIcon.Resources, DashboardDestination.Resources),
+    DashboardFeature(R.string.hidden_root_support_f32d5a, DashboardIcon.Support, DashboardDestination.Support),
 )
 
 @Composable
@@ -152,6 +156,7 @@ fun DashboardScreen(
     onRefreshTrustedContactPairings: () -> Unit = {},
     chatState: ChatUiState = ChatUiState(),
     onSendChatMessage: (String) -> Unit = {},
+    onSelectChatExpiry: (ChatExpiryOption) -> Unit = {},
     onSelectChatThread: (String) -> Unit = {},
     onRefreshMessagePairings: () -> Unit = {},
     resourcesState: ResourcesUiState = ResourcesUiState(isLoading = false),
@@ -178,6 +183,9 @@ fun DashboardScreen(
     changePinContent: (@Composable (Modifier) -> Unit)? = null,
     /** Emergency alert code (12.1); null hides its Settings entry. */
     alertCodeContent: (@Composable (Modifier) -> Unit)? = null,
+    settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, Modifier) -> Unit)? = null,
+    helpContent: (@Composable (Modifier) -> Unit)? = null,
+    walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf(if (startInDocuments) DashboardDestination.Documents else DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
@@ -204,7 +212,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = destination.title,
+                        text = stringResource(destination.titleRes),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.headlineSmall,
                         color = DealsGreen,
@@ -214,22 +222,24 @@ fun DashboardScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = when (destination) {
-                        DashboardDestination.Home -> "What would you like to do?"
-                        DashboardDestination.TrustedContacts -> "People you choose to trust"
-                        DashboardDestination.Profile -> "Choose what you share"
-                        DashboardDestination.Messages -> "A private conversation"
-                        DashboardDestination.Notes -> "A private journal and incident log"
-                        DashboardDestination.Resources -> "Find local support"
+                        DashboardDestination.Home -> stringResource(R.string.hidden_root_what_would_you_like_to_do_7b5260)
+                        DashboardDestination.TrustedContacts -> stringResource(R.string.hidden_root_people_you_choose_to_trust_9afffc)
+                        DashboardDestination.Profile -> stringResource(R.string.hidden_root_choose_what_you_share_a9e854)
+                        DashboardDestination.Messages -> stringResource(R.string.hidden_root_a_private_conversation_337a64)
+                        DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
+                        DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
+                        DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
+                        DashboardDestination.Resources -> stringResource(R.string.hidden_root_find_local_support_f4f468)
                         DashboardDestination.ShareLocation ->
-                            if (shareLocationContent != null) "Share where you are with people you trust" else "Prototype preview"
-                        DashboardDestination.Updates -> "What's new from the people you trust"
+                            if (shareLocationContent != null) stringResource(R.string.hidden_root_share_where_you_are_with_people_you_trust_ed4868) else stringResource(R.string.hidden_root_prototype_preview_43b282)
+                        DashboardDestination.Updates -> stringResource(R.string.hidden_root_what_s_new_from_the_people_you_trust_0684f3)
                         DashboardDestination.Support ->
-                            if (supportContent != null) "Private help from a support worker" else "Prototype preview"
+                            if (supportContent != null) stringResource(R.string.hidden_root_private_help_from_a_support_worker_c68a22) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.Settings ->
-                            if (changePinContent != null) "Your space, your way" else "Prototype preview"
-                        DashboardDestination.ChangePin -> "Keep your code private"
-                        DashboardDestination.AlertCode -> "Send an alert without opening this space"
-                        else -> "Prototype preview"
+                            if (changePinContent != null) stringResource(R.string.hidden_root_your_space_your_way_a0198f) else stringResource(R.string.hidden_root_prototype_preview_43b282)
+                        DashboardDestination.ChangePin -> stringResource(R.string.hidden_root_keep_your_code_private_dea611)
+                        DashboardDestination.AlertCode -> stringResource(R.string.hidden_root_send_an_alert_without_opening_this_space_bba1e3)
+                        else -> stringResource(R.string.hidden_root_prototype_preview_43b282)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
@@ -271,7 +281,7 @@ fun DashboardScreen(
                                     FeatureIcon(feature.icon, Modifier.size(44.dp))
                                     Spacer(Modifier.height(12.dp))
                                     Text(
-                                        text = feature.label,
+                                        text = stringResource(feature.labelRes),
                                         color = DealsText,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
@@ -285,20 +295,20 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.Documents) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text("← Your space") }
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
                     onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
                     onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Archive) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Messages }) { Text("← Messages") }
+                TextButton(onClick = { destination = DashboardDestination.Messages }) { Text(stringResource(R.string.hidden_root_messages_774ba6)) }
                 ca.weeklydeals.app.ui.archive.ArchiveScreen(archiveState, archiveLabels,
                     onOpenArchive, onCloseArchive, onDeleteArchive, Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Profile) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text("← Your space") }
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ProfileScreen(profileState, onSaveProfile, onReloadProfile,
                     onRetryProfileSharing, Modifier.weight(1f))
             }
@@ -308,7 +318,7 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Home },
                     modifier = Modifier.testTag("trustedContactsBackHome"),
                 ) {
-                    Text("← Your space")
+                    Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 TrustedContactsScreen(
                     state = trustedContactsState,
@@ -330,7 +340,7 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Home },
                     modifier = Modifier.testTag("notesBackHome"),
                 ) {
-                    Text("← Your space")
+                    Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 NotesIncidentsScreen(
                     state = notesIncidentsState,
@@ -345,7 +355,7 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Resources) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = DashboardDestination.Home },
-                    modifier = Modifier.testTag("resourcesBackHome")) { Text("← Your space") }
+                    modifier = Modifier.testTag("resourcesBackHome")) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ResourcesScreen(
                     state = resourcesState,
                     onRefresh = onRefreshResources,
@@ -359,7 +369,7 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Home },
                     modifier = Modifier.testTag("shareLocationBackHome"),
                 ) {
-                    Text("← Your space")
+                    Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 shareLocationContent(Modifier.weight(1f))
             }
@@ -369,11 +379,12 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Home },
                     modifier = Modifier.testTag("chatBackHome"),
                 ) {
-                    Text("← Your space")
+                    Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 ChatScreen(
                     state = chatState,
                     onSendMessage = onSendChatMessage,
+                    onSelectExpiry = onSelectChatExpiry,
                     onSelectThread = onSelectChatThread,
                     onRefreshPairings = onRefreshMessagePairings,
                     onOpenContacts = { destination = DashboardDestination.TrustedContacts },
@@ -404,10 +415,17 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Home },
                     modifier = Modifier.testTag("supportBackHome"),
                 ) {
-                    Text("← Your space")
+                    Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 supportContent(Modifier.weight(1f))
             }
+        } else if (destination == DashboardDestination.Assistant && helpContent != null) {
+            helpContent(Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.Wallet && walletContent != null) {
+            walletContent({ destination = DashboardDestination.Home }, Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.Settings && settingsContent != null) {
+            settingsContent({ destination = DashboardDestination.ChangePin },
+                { destination = DashboardDestination.AlertCode }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && changePinContent != null) {
             SurvivorSettingsScreen(
                 onChangePin = { destination = DashboardDestination.ChangePin },
@@ -420,7 +438,7 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Settings },
                     modifier = Modifier.testTag("alertCodeBack"),
                 ) {
-                    Text("← Settings")
+                    Text(stringResource(R.string.hidden_root_settings_861b68))
                 }
                 alertCodeContent(Modifier.weight(1f))
             }
@@ -430,7 +448,7 @@ fun DashboardScreen(
                     onClick = { destination = DashboardDestination.Settings },
                     modifier = Modifier.testTag("changePinBack"),
                 ) {
-                    Text("← Settings")
+                    Text(stringResource(R.string.hidden_root_settings_861b68))
                 }
                 changePinContent(Modifier.weight(1f))
             }
@@ -454,14 +472,14 @@ private fun DashboardPlaceholder(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            "Feature preview",
+            stringResource(R.string.hidden_root_feature_preview_2ef2eb),
             style = MaterialTheme.typography.titleLarge,
             color = DealsGreen,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "This screen is part of the prototype. Its data and actions are not connected yet.",
+            stringResource(R.string.hidden_root_this_screen_is_part_of_the_prototype_its_data_an_e873e9),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsMuted,
             textAlign = TextAlign.Center,
@@ -471,7 +489,7 @@ private fun DashboardPlaceholder(
             onClick = onBackToHome,
             modifier = Modifier.heightIn(min = 48.dp).testTag("dashboardBackHome"),
         ) {
-            Text("Back to Your space")
+            Text(stringResource(R.string.hidden_root_back_to_your_space_e083ba))
         }
     }
 }
@@ -521,7 +539,7 @@ private fun DashboardNavigation(
                     FeatureIcon(tab.icon, Modifier.size(24.dp), tint)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(tab.label, color = tint, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(tab.labelRes), color = tint, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

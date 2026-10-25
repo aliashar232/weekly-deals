@@ -84,15 +84,16 @@ class FirebaseMessageDataSource(
 
                     scope.launch {
                         try {
-                            val plaintext = withContext(Dispatchers.IO) {
-                                cipher.decrypt(remoteConversationId, dto.body)
+                            val payload = withContext(Dispatchers.IO) {
+                                EncryptedMessagePayload.decode(cipher.decrypt(remoteConversationId, dto.body))
                             }
                             repository.receiveRemote(
                                 conversationId = localConversationId,
                                 id = document.id,
-                                body = plaintext,
+                                body = payload.body,
                                 sentAt = sentAt,
                                 outgoing = dto.senderUid == currentUid,
+                                expiresAt = payload.expiresAt,
                             )
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -108,7 +109,9 @@ class FirebaseMessageDataSource(
     /** Encrypts [message] for [remoteConversationId]; the outbox stores only this ciphertext. */
     suspend fun encrypt(remoteConversationId: String, message: MessageEntity): String {
         require(remoteConversationId.isNotBlank()) { "Remote conversation ID is blank" }
-        return withContext(Dispatchers.IO) { cipher.encrypt(remoteConversationId, message.body) }
+        return withContext(Dispatchers.IO) {
+            cipher.encrypt(remoteConversationId, EncryptedMessagePayload(message.body, message.expiresAt).encode())
+        }
     }
 
     /** Writes an encrypted outgoing message using its local ID as the immutable Firestore ID. */

@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.settings
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.auth.AuthManager
@@ -15,26 +17,26 @@ import kotlinx.coroutines.launch
  */
 data class PinFormState(
     val busy: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     /** Set once the PIN has changed; the form is then replaced by [PinMessages.CHANGED] or [PinMessages.RESET_DONE]. */
     val done: Boolean = false,
 )
 
 internal object PinMessages {
-    const val CURRENT_FORMAT = "Enter your current six-digit PIN."
-    const val NEW_FORMAT = "Enter a six-digit PIN."
-    const val MISMATCH = "PINs must match."
-    const val SAME_AS_CURRENT = "Choose a PIN different from your current one."
-    const val WRONG_CURRENT = "That isn't your current PIN."
-    const val CHANGE_FAILED = "Your PIN couldn't be changed. Try again."
-    const val CHANGED = "Your Privacy PIN has been changed. Use the new one from now on."
-    const val PASSWORD_NEEDED = "Enter your account password."
-    const val WRONG_PASSWORD = "That password is incorrect."
-    const val RESET_FAILED = "Your PIN couldn't be reset on this phone."
-    const val RESET_DONE = "Your new Privacy PIN is set."
+    val CURRENT_FORMAT: UiText = UiText.Resource(R.string.pin_current_format)
+    val NEW_FORMAT: UiText = UiText.Resource(R.string.pin_new_format)
+    val MISMATCH: UiText = UiText.Resource(R.string.pin_mismatch)
+    val SAME_AS_CURRENT: UiText = UiText.Resource(R.string.pin_same_as_current)
+    val WRONG_CURRENT: UiText = UiText.Resource(R.string.pin_wrong_current)
+    val CHANGE_FAILED: UiText = UiText.Resource(R.string.pin_change_failed)
+    val CHANGED: UiText = UiText.Resource(R.string.pin_changed)
+    val PASSWORD_NEEDED: UiText = UiText.Resource(R.string.pin_password_needed)
+    val WRONG_PASSWORD: UiText = UiText.Resource(R.string.pin_wrong_password)
+    val RESET_FAILED: UiText = UiText.Resource(R.string.pin_reset_failed)
+    val RESET_DONE: UiText = UiText.Resource(R.string.pin_reset_done)
 
     /** Checks the new PIN pair; null when both are fine. */
-    fun newPinError(newPin: String, confirmedPin: String): String? = when {
+    fun newPinError(newPin: String, confirmedPin: String): UiText? = when {
         !AuthManager.isValidPin(newPin) -> NEW_FORMAT
         confirmedPin != newPin -> MISMATCH
         else -> null

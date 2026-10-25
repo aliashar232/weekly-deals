@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
@@ -17,6 +18,7 @@ import ca.weeklydeals.app.ui.documents.DocumentsUiState
 import ca.weeklydeals.app.ui.archive.ArchiveViewModel
 import ca.weeklydeals.app.ui.archive.ArchiveUiState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -30,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.core.AutoLock
+import ca.weeklydeals.app.core.runLocalErase
+import ca.weeklydeals.app.core.runPrivateUnlock
 import ca.weeklydeals.app.core.ReportTyping
 import ca.weeklydeals.app.data.auth.AuthError
 import ca.weeklydeals.app.data.auth.AuthManager
@@ -77,6 +81,22 @@ import ca.weeklydeals.app.ui.cover.CoverUiState
 import ca.weeklydeals.app.ui.settings.AlertCodeRoute
 import ca.weeklydeals.app.ui.settings.ChangePinRoute
 import ca.weeklydeals.app.ui.settings.ResetPinRoute
+import ca.weeklydeals.app.ui.settings.PrivateSettingsNavigation
+import ca.weeklydeals.app.ui.settings.HiddenAppLocale
+import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.data.settings.PrivateSettingsState
+import ca.weeklydeals.app.data.settings.HiddenAppLanguage
+import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.sound.SoundAlertState
+import ca.weeklydeals.app.ui.alerts.AlertCountdownScreen
+import ca.weeklydeals.app.ui.help.HelpChatScreen
+import ca.weeklydeals.app.ui.help.HelpChatViewModel
+import ca.weeklydeals.app.ui.wallet.WalletScreen
+import ca.weeklydeals.app.ui.wallet.WalletViewModel
+import ca.weeklydeals.app.ui.wallet.InMemorySandboxWalletGateway
+import ca.weeklydeals.app.ui.text.UiText
+import ca.weeklydeals.app.ui.dashboard.ChatExpiryOption
+import kotlinx.coroutines.flow.StateFlow
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
 import ca.weeklydeals.app.ui.dashboard.ChatScreen
@@ -156,6 +176,12 @@ class MainActivity : ComponentActivity() {
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
                         getNoteRepository = { container.noteRepository },
+                        getUnlockHistoryRepository = { container.unlockHistoryRepository },
+                        getPrivateSettingsStore = { container.privateSettingsStore },
+                        verifyPrivacyPin = container::verifyPrivacyPin,
+                        eraseLocalData = container::eraseLocalData,
+                        soundAlertState = container.soundAlertState,
+                        onCancelSoundAlert = { container.cancelSoundAlert() },
                         getResourceRepository = { container.resourceRepository },
                         getProfileRepository = { container.profileRepository },
                         getDocumentRepository = { container.documentRepository },
@@ -253,6 +279,12 @@ fun WeeklyDealsApp(
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
+    getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
+    getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
+    verifyPrivacyPin: suspend (String) -> Boolean = { false },
+    eraseLocalData: suspend () -> Boolean = { false },
+    soundAlertState: StateFlow<SoundAlertState>? = null,
+    onCancelSoundAlert: () -> Unit = {},
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
     getDocumentRepository: () -> DocumentRepository? = { null },
@@ -276,9 +308,25 @@ fun WeeklyDealsApp(
     adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val privateSettings = remember { getPrivateSettingsStore() }
+    val privateSettingsState = privateSettings?.state?.collectAsStateWithLifecycle()?.value ?: PrivateSettingsState()
+    val privateContext = remember(context, privateSettingsState.language) {
+        if (privateSettingsState.language == HiddenAppLanguage.DEVICE) context else context.createConfigurationContext(
+            android.content.res.Configuration(context.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(privateSettingsState.language.languageTag))
+            })
+    }
+    val alertState = soundAlertState?.collectAsStateWithLifecycle()?.value ?: SoundAlertState.Idle
+    LaunchedEffect(privateSettings) {
+        try { privateSettings?.load() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* The settings route presents a retry if its encrypted file cannot load. */ }
+    }
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
+    var eraseCleanupFailed by remember { mutableStateOf(false) }
+    var retryingErase by remember { mutableStateOf(false) }
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
     var saved by remember { mutableStateOf(emptySet<String>()) }
@@ -336,8 +384,10 @@ fun WeeklyDealsApp(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Sign-in and the signed-in check below may both route; only one may open the store.
     val routingLock = remember { Mutex() }
+    var searchGeneration by remember { mutableLongStateOf(0L) }
 
     fun exitToCover() {
+        searchGeneration++
         // Admin sessions never linger on a phone that looks like a deals app: Back, backgrounding,
         // Quick Exit and sign-out from the admin dashboard or the support inbox all end the
         // admin's sign-in, not only the database lock (backlog 35.5).
@@ -406,31 +456,48 @@ fun WeeklyDealsApp(
      */
     fun onSearch() {
         val input = query.trim()
+        val generation = ++searchGeneration
+        fun isCurrentSearch() = generation == searchGeneration && screen == Screen.Cover &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         if (PasscodeGate.CODE.matches(input)) query = ""
         scope.launch {
             val result = passcodeGate?.submit(input)
                 ?: if (PasscodeGate.CODE.matches(input)) GateResult.Rejected else GateResult.Search(input)
             when (result) {
-                is GateResult.Search -> submittedQuery = result.text
+                is GateResult.Search -> if (isCurrentSearch()) submittedQuery = result.text
                 // An unmatched code produces the same result as an ordinary empty search.
-                GateResult.Rejected -> submittedQuery = "\u0000"
+                GateResult.Rejected -> if (isCurrentSearch()) submittedQuery = "\u0000"
                 // The alert code looks exactly like a wrong code; the SOS goes out in the background.
                 GateResult.Alert -> {
-                    submittedQuery = "\u0000"
+                    if (isCurrentSearch()) submittedQuery = "\u0000"
                     onSecretAlert()
                 }
                 is GateResult.Unlocked -> {
                     // Opening the database performs the SQLCipher key derivation, which blocks.
                     // A failure here (wrong key, unreadable file) must look like any other bad
                     // code, never a crash: a crash on the cover would give the disguise away.
-                    val opened = withContext(Dispatchers.IO) {
-                        runCatching { onUnlock(result.key) }
-                    }.isSuccess
-                    if (opened) {
-                        submittedQuery = ""
-                        screen = Screen.Dashboard
-                    } else {
-                        submittedQuery = "\u0000"
+                    var opened = false
+                    try {
+                        opened = routingLock.withLock {
+                            runPrivateUnlock(
+                                isCurrent = ::isCurrentSearch,
+                                unlock = { withContext(Dispatchers.IO) { onUnlock(result.key) } },
+                                lock = onLock,
+                            )
+                        }
+                        if (opened) {
+                            submittedQuery = ""
+                            screen = Screen.Dashboard
+                        } else if (isCurrentSearch()) {
+                            submittedQuery = "\u0000"
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        if (isCurrentSearch()) submittedQuery = "\u0000"
+                    } finally {
+                        // A successful unlock transfers key ownership to the container.
+                        if (!opened) result.key.fill(0)
                     }
                 }
             }
@@ -453,10 +520,10 @@ fun WeeklyDealsApp(
             val localContact = messagingContact(pairing, contacts)
             // A trusted person sees the same "Person" label as on their dashboard cards.
             val label = if (screen == Screen.TrustedDashboard) {
-                "Person · ${pairing.partnerUid.takeLast(4)}"
+                privateContext.getString(R.string.hidden_root_person_1_s_6c28fa, pairing.partnerUid.takeLast(4))
             } else {
                 localContact?.name?.takeIf(String::isNotBlank)
-                    ?: "Contact · ${pairing.partnerUid.takeLast(4)}"
+                    ?: privateContext.getString(R.string.hidden_root_contact_1_s_9898ae, pairing.partnerUid.takeLast(4))
             }
             archiveLabels = archiveLabels + (pairing.conversationId to label)
             if (local == null || local.archived) return@mapNotNull null
@@ -489,9 +556,9 @@ fun WeeklyDealsApp(
                     kotlinx.coroutines.withTimeout(15_000) { refreshPairings() }
                 } catch (error: CancellationException) {
                     if (error !is kotlinx.coroutines.TimeoutCancellationException) throw error
-                    chatState = chatState.copy(canSend = false, errorMessage = "Connections timed out. Check your connection and refresh again.")
+                    chatState = chatState.copy(canSend = false, errorMessage = UiText.Resource(R.string.hidden_root_connections_timed_out_check_your_connection_and__8c4655))
                 } catch (_: Exception) {
-                    chatState = chatState.copy(canSend = false, errorMessage = "Could not verify paired contacts. Check your account and connection, then refresh.")
+                    chatState = chatState.copy(canSend = false, errorMessage = UiText.Resource(R.string.hidden_root_could_not_verify_paired_contacts_check_your_acco_17b919))
                 } finally { chatState = chatState.copy(isRefreshingPairings = false) }
             }
         }
@@ -529,10 +596,11 @@ fun WeeklyDealsApp(
         val remoteId = chatRemoteConversationId
         val syncSource = getFirebaseMessageDataSource()
         val outbox = getOutboxQueue()
+        val expiresAt = chatState.selectedExpiry.expiresAt(System.currentTimeMillis())
         if (repository == null || conversationId == null || remoteId == null || syncSource == null || outbox == null ||
             !chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) {
             chatState = chatState.copy(
-                errorMessage = "Select a verified paired contact before sending. Refresh connections if needed.",
+                errorMessage = UiText.Resource(R.string.hidden_root_select_a_verified_paired_contact_before_sending__fe26e1),
             )
             return
         }
@@ -540,7 +608,7 @@ fun WeeklyDealsApp(
         chatOperationJob = scope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) {
-                    repository.send(conversationId, body)
+                    repository.send(conversationId, body, expiresAt = expiresAt)
                 }
                 if (saved != null) {
                     // The outbox sends it now, or once the phone reconnects, even after Exit
@@ -560,7 +628,7 @@ fun WeeklyDealsApp(
                         }
                         chatState = chatState.copy(
                             isSending = false,
-                            errorMessage = "Saved on this device, but it could not be sent.",
+                            errorMessage = UiText.Resource(R.string.hidden_root_saved_on_this_device_but_it_could_not_be_sent_f523d1),
                         )
                         return@launch
                     }
@@ -568,7 +636,7 @@ fun WeeklyDealsApp(
                 chatState = chatState.copy(
                     isSending = false,
                     errorMessage = if (saved == null) {
-                        "This conversation is read-only."
+                        UiText.Resource(R.string.hidden_root_this_conversation_is_read_only_fae39f)
                     } else {
                         null
                     },
@@ -578,7 +646,7 @@ fun WeeklyDealsApp(
             } catch (_: Exception) {
                 chatState = chatState.copy(
                     isSending = false,
-                    errorMessage = "Message could not be saved. Please try again.",
+                    errorMessage = UiText.Resource(R.string.hidden_root_message_could_not_be_saved_please_try_again_281940),
                 )
             }
         }
@@ -618,7 +686,7 @@ fun WeeklyDealsApp(
 
         val repository = getMessageRepository()
         if (repository == null) {
-            chatState = ChatUiState(errorMessage = "Private message storage is unavailable.")
+            chatState = ChatUiState(errorMessage = UiText.Resource(R.string.hidden_root_private_message_storage_is_unavailable_d91d72))
             return@LaunchedEffect
         }
 
@@ -635,7 +703,7 @@ fun WeeklyDealsApp(
             } catch (_: Exception) {
                 // Quick Exit closes the database before this effect is cancelled; a query caught
                 // in between fails, and must not crash the cover app (design doc 3.1.1).
-                chatState = ChatUiState(errorMessage = "Private message storage is unavailable.")
+                chatState = ChatUiState(errorMessage = UiText.Resource(R.string.hidden_root_private_message_storage_is_unavailable_d91d72))
                 return@LaunchedEffect
             }
             chatThreads = emptyList()
@@ -643,7 +711,7 @@ fun WeeklyDealsApp(
             chatConversationId = local.id
             chatRemoteConversationId = null
             chatState = ChatUiState(
-                connectionMessage = "Couldn’t load paired chats. Local messages are still available.",
+                connectionMessage = UiText.Resource(R.string.hidden_root_couldn_t_load_paired_chats_local_messages_are_st_d4874a),
             )
         }
     }
@@ -663,7 +731,7 @@ fun WeeklyDealsApp(
                 repository = repository,
                 scope = this,
                 onError = {
-                    chatState = chatState.copy(canSend = false, errorMessage = "Messaging connection could not be verified. Refresh connections to retry.")
+                    chatState = chatState.copy(canSend = false, errorMessage = UiText.Resource(R.string.hidden_root_messaging_connection_could_not_be_verified_refre_b3f427))
                 },
             )
         } else {
@@ -671,15 +739,16 @@ fun WeeklyDealsApp(
         }
         chatState = ChatUiState(
             isLoading = true,
+            selectedExpiry = chatState.selectedExpiry,
             threads = chatThreads,
             selectedThreadId = selectedChatThreadId,
             canSend = listener != null,
             unpairedContacts = chatState.unpairedContacts,
             errorMessage = chatState.errorMessage,
             connectionMessage = if (listener == null) {
-                "No active messaging connection. Refresh connections or pair through Trusted contacts if needed. Archived conversations are read-only; open Archives to review them."
+                UiText.Resource(R.string.hidden_root_no_active_messaging_connection_refresh_connectio_a25512)
             } else {
-                "Encrypted messaging is available. Sent to server confirms upload; recipient delivery/read receipts are not implemented."
+                UiText.Resource(R.string.hidden_root_encrypted_messaging_is_available_sent_to_server__4758a4)
             },
         )
         try {
@@ -692,6 +761,7 @@ fun WeeklyDealsApp(
                             sentAt = message.sentAt,
                             outgoing = message.outgoing,
                             status = message.status,
+                            expiresAt = message.expiresAt,
                         )
                     },
                     isLoading = false,
@@ -700,7 +770,7 @@ fun WeeklyDealsApp(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            chatState = chatState.copy(isLoading = false, errorMessage = "Messages could not be loaded. Please try again.")
+            chatState = chatState.copy(isLoading = false, errorMessage = UiText.Resource(R.string.hidden_root_messages_could_not_be_loaded_please_try_again_d95581))
         } finally {
             listener?.remove()
         }
@@ -722,7 +792,7 @@ fun WeeklyDealsApp(
             throw error
         } catch (_: Exception) {
             // Same Quick Exit race as the chat fallback above: the database closed mid-query.
-            trustedContactsUiState = trustedContactsUiState.copy(isLoading = false, errorMessage = "Contacts could not be loaded. Try again.")
+            trustedContactsUiState = trustedContactsUiState.copy(isLoading = false, errorMessage = UiText.Resource(R.string.hidden_root_contacts_could_not_be_loaded_try_again_6426c0))
         }
     }
 
@@ -751,7 +821,7 @@ fun WeeklyDealsApp(
     }
     DisposableEffect(Unit) {
         registerBackgroundExit {
-            if (screen != Screen.Cover) exitToCover()
+            if (screen != Screen.Cover) exitToCover() else searchGeneration++
         }
         onDispose { registerBackgroundExit(null) }
     }
@@ -777,6 +847,22 @@ fun WeeklyDealsApp(
         }
     }
 
+    if (screen == Screen.Cover && eraseCleanupFailed) {
+        AlertDialog(
+            onDismissRequest = { if (!retryingErase) eraseCleanupFailed = false },
+            title = { Text(stringResource(R.string.private_cleanup_title)) },
+            text = { Text(stringResource(R.string.private_cleanup_failed)) },
+            confirmButton = { TextButton(enabled = !retryingErase, onClick = {
+                retryingErase = true
+                scope.launch {
+                    try { eraseCleanupFailed = !eraseLocalData() }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { eraseCleanupFailed = true }
+                    finally { retryingErase = false }
+                }
+            }) { Text(stringResource(R.string.private_cleanup_retry)) } },
+        )
+    }
     if (showNotificationOffer) {
         val answer = { allow: Boolean ->
             showNotificationOffer = false
@@ -791,6 +877,7 @@ fun WeeklyDealsApp(
         )
     }
 
+    HiddenAppLocale(if (screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)) privateSettingsState.language else HiddenAppLanguage.DEVICE) {
     Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
@@ -823,10 +910,10 @@ fun WeeklyDealsApp(
                         },
                         modifier = Modifier.testTag("resetPinBack"),
                     ) {
-                        Text("← Settings")
+                        Text(stringResource(R.string.hidden_root_settings_861b68))
                     }
                     Text(
-                        "Reset Privacy PIN",
+                        stringResource(R.string.hidden_root_reset_privacy_pin_96b0ff),
                         modifier = Modifier.padding(horizontal = 24.dp),
                         style = MaterialTheme.typography.titleLarge,
                     )
@@ -873,7 +960,7 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val journalState = journal?.state?.collectAsStateWithLifecycle()?.value
-                        ?: NotesIncidentsUiState(errorMessage = "Unlock your private store to load entries.")
+                        ?: NotesIncidentsUiState(errorMessage = UiText.Resource(R.string.hidden_root_unlock_your_private_store_to_load_entries_51f2ef))
                     val resourceRepository = remember { getResourceRepository() }
                     val resources = if (resourceRepository != null) {
                         viewModel<ResourcesViewModel>(viewModelStoreOwner = journalOwner) {
@@ -881,7 +968,7 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val resourcesState = resources?.state?.collectAsStateWithLifecycle()?.value
-                        ?: ResourcesUiState(isLoading = false, loadError = "Unlock your private store to load services.")
+                        ?: ResourcesUiState(isLoading = false, loadError = UiText.Resource(R.string.hidden_root_unlock_your_private_store_to_load_services_077362))
                     // Created with the dashboard and cleared with it, so the inbox is read only after unlock (#7).
                     val inbox = remember(signedIn) { if (signedIn) getInboxSource() else null }
                     val updates = if (inbox != null) {
@@ -931,7 +1018,7 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val profileState = profile?.state?.collectAsStateWithLifecycle()?.value
-                        ?: ProfileUiState(loading = false, error = "Unlock your private store to load your profile.")
+                        ?: ProfileUiState(loading = false, error = UiText.Resource(R.string.hidden_root_unlock_your_private_store_to_load_your_profile_2eaa3b))
                     val context = LocalContext.current.applicationContext
                     val documentRepository = remember { getDocumentRepository() }
                     val documentModel = if (documentRepository != null) {
@@ -945,6 +1032,12 @@ fun WeeklyDealsApp(
                         viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
                     } else null
                     val archiveState = archiveModel?.state?.collectAsStateWithLifecycle()?.value ?: ArchiveUiState()
+                    val help = viewModel<HelpChatViewModel>(viewModelStoreOwner = journalOwner) { HelpChatViewModel() }
+                    val helpState by help.state.collectAsStateWithLifecycle()
+                    val wallet = viewModel<WalletViewModel>(viewModelStoreOwner = journalOwner) {
+                        WalletViewModel(InMemorySandboxWalletGateway())
+                    }
+                    val walletState by wallet.state.collectAsStateWithLifecycle()
                     DashboardScreen(
                     startInDocuments = pendingDocumentUri != null,
                     documentsState = documentsState,
@@ -980,7 +1073,7 @@ fun WeeklyDealsApp(
                                     chatPairingsVersion++
                                     chatState = chatState.copy(threads = chatThreads, selectedThreadId = nextId)
                                 } catch (error: CancellationException) { throw error }
-                                catch (_: Exception) { chatState = chatState.copy(errorMessage = "Conversation could not be archived. Try again.") }
+                                catch (_: Exception) { chatState = chatState.copy(errorMessage = UiText.Resource(R.string.hidden_root_conversation_could_not_be_archived_try_again_02e4e3)) }
                             }
                         }
                     },
@@ -996,6 +1089,29 @@ fun WeeklyDealsApp(
                     chatState = chatState,
                     onSelectChatThread = ::selectChatThread,
                     onSendChatMessage = ::sendChatMessage,
+                    onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
+                    helpContent = { modifier -> HelpChatScreen(helpState, help::send, help::retry, modifier) },
+                    walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
+                    settingsContent = if (privateSettings != null) ({ change, alert, modifier ->
+                        CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {
+                        PrivateSettingsNavigation(
+                            settings = privateSettings,
+                            history = getUnlockHistoryRepository(),
+                            verifyPin = verifyPrivacyPin,
+                            eraseData = {
+                                runLocalErase(eraseLocalData) { success ->
+                                    eraseCleanupFailed = !success
+                                    exitToCover()
+                                    authViewModel.signOut()
+                                }
+                            },
+                            onErased = {}, // Completion is owned above even if this page is disposed.
+                            onChangePin = change,
+                            onAlertCode = alert,
+                            modifier = modifier,
+                        )
+                        }
+                    }) else null,
                     trustedContactsState = trustedContactsUiState.copy(contacts = trustedContacts),
                     pairingAvailable = signedIn && getFirebasePairingDataSource() != null,
                     onRetryTrustedContacts = {
@@ -1009,7 +1125,7 @@ fun WeeklyDealsApp(
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isLoading = false,
-                                    errorMessage = "Could not refresh trusted contacts. Check Firebase and try again.",
+                                    errorMessage = UiText.Resource(R.string.hidden_root_could_not_refresh_trusted_contacts_check_firebas_b21cb5),
                                 )
                             }
                         }
@@ -1018,7 +1134,7 @@ fun WeeklyDealsApp(
                         val contacts = getContactRepository()
                         if (contacts == null) {
                             trustedContactsUiState = trustedContactsUiState.copy(
-                                errorMessage = "Private contact storage is unavailable.",
+                                errorMessage = UiText.Resource(R.string.hidden_root_private_contact_storage_is_unavailable_796aa3),
                             )
                         } else if (!trustedContactsUiState.isSaving) scope.launch {
                             trustedContactsUiState = trustedContactsUiState.copy(isSaving = true, errorMessage = null)
@@ -1030,7 +1146,7 @@ fun WeeklyDealsApp(
                                 throw error
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
-                                    errorMessage = "Contact could not be saved. Check the name, relationship, phone and optional email, then try again.",
+                                    errorMessage = UiText.Resource(R.string.hidden_root_contact_could_not_be_saved_check_the_name_relati_5f2cac),
                                 )
                             } finally {
                                 trustedContactsUiState = trustedContactsUiState.copy(isSaving = false)
@@ -1045,7 +1161,7 @@ fun WeeklyDealsApp(
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
                             } catch (error: CancellationException) { throw error }
                             catch (_: Exception) {
-                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "Contact could not be removed. Try again.")
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Resource(R.string.hidden_root_contact_could_not_be_removed_try_again_cf3868))
                             }
                         }
                     },
@@ -1057,7 +1173,7 @@ fun WeeklyDealsApp(
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
                             } catch (error: CancellationException) { throw error }
                             catch (_: Exception) {
-                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "SOS selection could not be saved. Try again.")
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Resource(R.string.hidden_root_sos_selection_could_not_be_saved_try_again_8b3bcb))
                             }
                         }
                     },
@@ -1075,14 +1191,14 @@ fun WeeklyDealsApp(
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isPairingBusy = false,
                                     inviteCode = code,
-                                    pairingMessage = "Invite ready. Share the code with ${trustedContacts.firstOrNull { it.id == id }?.name ?: "your contact"}.",
+                                    pairingMessage = UiText.Resource(R.string.hidden_root_invite_ready_share_the_code_with_1_s_982f51, listOf(trustedContacts.firstOrNull { it.id == id }?.name ?: privateContext.getString(R.string.hidden_root_your_contact_7b13a7))),
                                 )
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isPairingBusy = false,
-                                    pairingErrorMessage = "Could not create an invite. Check your connection and account role.",
+                                    pairingErrorMessage = UiText.Resource(R.string.hidden_root_could_not_create_an_invite_check_your_connection_08a084),
                                 )
                             }
                         }
@@ -1098,14 +1214,14 @@ fun WeeklyDealsApp(
                                 refreshPairings()
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isPairingBusy = false,
-                                    pairingMessage = "Connections refreshed.",
+                                    pairingMessage = UiText.Resource(R.string.hidden_root_connections_refreshed_f92570),
                                 )
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isPairingBusy = false,
-                                    pairingErrorMessage = "Could not refresh connections. Check your connection and try again.",
+                                    pairingErrorMessage = UiText.Resource(R.string.hidden_root_could_not_refresh_connections_check_your_connect_5b4469),
                                 )
                             }
                         }
@@ -1124,14 +1240,14 @@ fun WeeklyDealsApp(
                                 refreshPairings()
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isPairingBusy = false,
-                                    pairingMessage = "Connected. Open Messages to chat securely.",
+                                    pairingMessage = UiText.Resource(R.string.hidden_root_connected_open_messages_to_chat_securely_0bb5df),
                                 )
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(
                                     isPairingBusy = false,
-                                    pairingErrorMessage = "Could not connect. Check the code and your connection.",
+                                    pairingErrorMessage = UiText.Resource(R.string.hidden_root_could_not_connect_check_the_code_and_your_connec_3df7ae),
                                 )
                             }
                         }
@@ -1183,7 +1299,7 @@ fun WeeklyDealsApp(
                             )
                         } else {
                             Text(
-                                "Support isn't available right now.",
+                                stringResource(R.string.hidden_root_support_isn_t_available_right_now_14a905),
                                 modifier = modifier.padding(24.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -1216,7 +1332,7 @@ fun WeeklyDealsApp(
                     val dashboardState = dashboard?.state?.collectAsStateWithLifecycle()?.value
                         ?: TrustedDashboardUiState(
                             loading = false,
-                            error = "The people you support can't be loaded right now.",
+                            error = UiText.Resource(R.string.hidden_root_the_people_you_support_can_t_be_loaded_right_now_721c05),
                         )
                     if (trustedChatOpen) {
                         BackHandler { trustedChatOpen = false }
@@ -1225,12 +1341,13 @@ fun WeeklyDealsApp(
                                 onClick = { trustedChatOpen = false },
                                 modifier = Modifier.testTag("trustedChatBack"),
                             ) {
-                                Text("← People you support")
+                                Text(stringResource(R.string.hidden_root_people_you_support_460542))
                             }
                             ChatScreen(
                                 state = chatState,
                                 onSendMessage = ::sendChatMessage,
                                 onSelectThread = ::selectChatThread,
+                                onSelectExpiry = { chatState = chatState.copy(selectedExpiry = it) },
                                 onRefreshPairings = ::refreshMessagePairings,
                                 onOpenContacts = { trustedChatOpen = false },
                                 modifier = Modifier.weight(1f),
@@ -1241,6 +1358,7 @@ fun WeeklyDealsApp(
                             state = dashboardState,
                             onRefresh = { dashboard?.refresh() },
                             onSelectPerson = { dashboard?.selectPerson(it) },
+                            onAcknowledgeAlert = { dashboard?.acknowledgeAlert(it) },
                             onBack = { dashboard?.clearSelection() },
                             onOpenMessages = { conversationId ->
                                 selectedChatThreadId = conversationId
@@ -1270,7 +1388,7 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val inboxState = inbox?.state?.collectAsStateWithLifecycle()?.value
-                        ?: SupportInboxUiState(isLoading = false, errorMessage = "The support inbox isn't available right now.")
+                        ?: SupportInboxUiState(isLoading = false, errorMessage = UiText.Resource(R.string.hidden_root_the_support_inbox_isn_t_available_right_now_a8fab2))
                     var documentsOpen by remember { mutableStateOf(false) }
                     val documentContext = LocalContext.current.applicationContext
                     val documentSharing = remember { getDocumentSharing() }
@@ -1281,7 +1399,7 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val documentsState = documents?.state?.collectAsStateWithLifecycle()?.value
-                        ?: DocumentsUiState(role = Role.ADMIN, error = "Document sharing is unavailable.")
+                        ?: DocumentsUiState(role = Role.ADMIN, error = UiText.Resource(R.string.hidden_root_document_sharing_is_unavailable_50db96))
                     BackHandler(enabled = !documentsOpen && inboxState.selectedCaseId != null) { inbox?.closeCase() }
                     BackHandler(enabled = documentsOpen) {
                         if (documentsState.preview != null) documents?.closePreview() else documentsOpen = false
@@ -1292,7 +1410,7 @@ fun WeeklyDealsApp(
                                 onClick = { screen = Screen.Admin },
                                 modifier = Modifier.testTag("staffAdminDashboard"),
                             ) {
-                                Text("← Admin dashboard")
+                                Text(stringResource(R.string.hidden_root_admin_dashboard_f57fef))
                             }
                         }
                         TextButton(
@@ -1302,7 +1420,7 @@ fun WeeklyDealsApp(
                             },
                             modifier = Modifier.testTag("staffDocuments"),
                         ) {
-                            Text(if (documentsOpen) "← Support inbox" else "Shared documents")
+                            Text(if (documentsOpen) stringResource(R.string.hidden_root_support_inbox_7f9591) else stringResource(R.string.hidden_root_shared_documents_b21b1a))
                         }
                         if (documentsOpen) {
                             DocumentsScreen(
@@ -1337,7 +1455,15 @@ fun WeeklyDealsApp(
                     screen = Screen.SupportInbox
                 }
             }
+            if (screen == Screen.Dashboard && alertState is SoundAlertState.Counting) {
+                Column(Modifier.fillMaxSize().background(Color.White)) {
+                    ca.weeklydeals.app.ui.components.QuickExitButton(onClick = ::exitToCover,
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.End).padding(16.dp))
+                    AlertCountdownScreen(alertState, onCancelSoundAlert, {}, Modifier.weight(1f))
+                }
+            }
         }
+    }
     }
 }
 

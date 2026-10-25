@@ -1,6 +1,8 @@
 package ca.weeklydeals.app.ui.auth
 
 import app.cash.turbine.test
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.auth.AuthError
 import ca.weeklydeals.app.data.auth.AuthManager
 import ca.weeklydeals.app.data.auth.AuthResult
@@ -78,7 +80,7 @@ class AuthViewModelTest {
         runCurrent()
 
         assertEquals(
-            AuthFormState(message = FormMessage("That code isn't valid. Check it and try again.")),
+            AuthFormState(message = FormMessage(UiText.Resource(R.string.auth_invalid_invite))),
             viewModel.state.value,
         )
     }
@@ -91,7 +93,7 @@ class AuthViewModelTest {
         runCurrent()
 
         assertEquals(
-            AuthFormState(message = FormMessage("An account with this email already exists.")),
+            AuthFormState(message = FormMessage(UiText.Resource(R.string.auth_email_in_use))),
             viewModel.state.value,
         )
     }
@@ -101,7 +103,7 @@ class AuthViewModelTest {
         viewModel.createAccount("not-an-email", "password1")
         runCurrent()
 
-        assertEquals(FormMessage("Enter a valid email address."), viewModel.state.value.message)
+        assertEquals(FormMessage(UiText.Resource(R.string.auth_invalid_email)), viewModel.state.value.message)
         assertTrue(repository.calls.isEmpty())
     }
 
@@ -128,7 +130,7 @@ class AuthViewModelTest {
         repository.signInResult = AuthResult.Failure(AuthError.InvalidCredentials)
         viewModel.logIn("sam@example.test", "wrong-password")
         runCurrent()
-        assertEquals(FormMessage("Email or password is incorrect."), viewModel.state.value.message)
+        assertEquals(FormMessage(UiText.Resource(R.string.auth_invalid_credentials)), viewModel.state.value.message)
 
         repository.pause = CompletableDeferred()
         viewModel.logIn("sam@example.test", "password1")

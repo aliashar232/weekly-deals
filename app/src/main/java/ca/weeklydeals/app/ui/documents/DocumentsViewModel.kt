@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.documents
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -17,7 +19,7 @@ import kotlinx.coroutines.flow.*
 data class DocumentPreview(val name: String, val type: String, val bytes: ByteArray)
 data class DocumentsUiState(val documents: List<DocumentEntity> = emptyList(), val role: Role? = null,
     val cases: List<DocumentCase> = emptyList(), val shared: List<SharedDocument> = emptyList(),
-    val busy: Boolean = false, val status: String? = null, val error: String? = null,
+    val busy: Boolean = false, val status: UiText? = null, val error: UiText? = null,
     val invite: String? = null, val preview: DocumentPreview? = null, val confirmedShared: Set<String> = emptySet(),
     val verifiedIds: Set<String> = emptySet())
 
@@ -34,7 +36,8 @@ private class DocumentVaultLocked : IllegalStateException("Unlock the document v
 /** A null [repository] means staff mode: the local vault is never touched. */
 class DocumentsViewModel(context: Context, private val repository: DocumentRepository?,
     private val sharing: FirebaseDocumentSharing?, private val currentRole: suspend () -> Role?) : ViewModel() {
-    private val resolver = context.applicationContext.contentResolver
+    private val appContext = context.applicationContext
+    private val resolver = appContext.contentResolver
     private val mutable = MutableStateFlow(DocumentsUiState())
     val state = mutable.asStateFlow()
     private fun documentService() = sharing ?: throw DocumentSharingUnavailable()
@@ -44,12 +47,12 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             viewModelScope.launch {
                 try { vault.observeAll().collect { rows -> mutable.update { it.copy(documents = rows) } } }
                 catch (error: CancellationException) { throw error }
-                catch (_: Exception) { mutable.update { it.copy(error = "Private storage closed. Unlock again to load documents.") } }
+                catch (_: Exception) { mutable.update { it.copy(error = UiText.Resource(R.string.hidden_docs_7cc01292)) } }
             }
         }
         refresh()
     }
-    fun refresh() = operation("Refreshing authorized documents…") {
+    fun refresh() = operation(UiText.Resource(R.string.hidden_docs_aae54db8)) {
         closePreview()
         mutable.update { it.copy(shared = emptyList(), cases = emptyList(), verifiedIds = emptySet()) }
         val role = currentRole()
@@ -65,22 +68,22 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             val verified = if (role == Role.SURVIVOR) vault().observeAll().first().map { it.id }.toSet() else emptySet()
             mutable.update { it.copy(cases = cases, shared = shared, confirmedShared = confirmed, verifiedIds = verified) }
         }
-        mutable.update { it.copy(status = "Connections refreshed. Private documents stay on this device.") }
+        mutable.update { it.copy(status = UiText.Resource(R.string.hidden_docs_682a4633)) }
     }
-    fun createInvite() = operation("Creating support-case invite…") {
+    fun createInvite() = operation(UiText.Resource(R.string.hidden_docs_0b076e44)) {
         val code = documentService().createInvite()
-        mutable.update { it.copy(invite = code, status = "Give this code only to the admin you want to authorize. Pairing alone does not share documents.") }
+        mutable.update { it.copy(invite = code, status = UiText.Resource(R.string.hidden_docs_c43fc45e)) }
     }
-    fun acceptInvite(code: String) = operation("Accepting support-case invite…") {
+    fun acceptInvite(code: String) = operation(UiText.Resource(R.string.hidden_docs_475a0399)) {
         val service = documentService()
         service.acceptInvite(code)
         val cases = service.refreshCases()
-        mutable.update { it.copy(cases = cases, status = "Support case paired. Refresh to view documents explicitly shared with you.") }
+        mutable.update { it.copy(cases = cases, status = UiText.Resource(R.string.hidden_docs_d9b9a574)) }
     }
-    fun import(uri: Uri, category: DocCategory, sensitive: Boolean, done: () -> Unit) = operation("Encrypting and saving on this device…") {
+    fun import(uri: Uri, category: DocCategory, sensitive: Boolean, done: () -> Unit) = operation(UiText.Resource(R.string.hidden_docs_87cc0962)) {
         val vault = vault()
         val document = withContext(Dispatchers.IO) {
-            var name = "Selected document"
+            var name = appContext.getString(R.string.hidden_selected_document)
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0)?.let { name = it.take(255) }
             }
@@ -101,9 +104,9 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             vault.add(name, resolver.getType(uri) ?: "application/octet-stream", bytes, category, sensitive = sensitive)
         }
         done()
-        mutable.update { it.copy(verifiedIds = it.verifiedIds + document.id, status = "${document.fileName} saved encrypted and private. Nothing was uploaded.") }
+        mutable.update { it.copy(verifiedIds = it.verifiedIds + document.id, status = UiText.Resource(R.string.hidden_document_saved, listOf(document.fileName))) }
     }
-    fun share(id: String, case: DocumentCase) = operation("Encrypting and uploading for the selected admin…") {
+    fun share(id: String, case: DocumentCase) = operation(UiText.Resource(R.string.hidden_docs_65980708)) {
         val vault = vault()
         mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id) }
         val document = requireNotNull(vault.get(id))
@@ -112,17 +115,17 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         val bytes = requireNotNull(vault.read(id)) { "Document file is unavailable" }
         try { documentService().share(document, bytes, case) } finally { bytes.fill(0) }
         vault.setShared(id, true)
-        mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared + id, status = "Encrypted upload confirmed. Authorized viewer: ${case.partnerUid}") }
+        mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared + id, status = UiText.Resource(R.string.hidden_document_share_confirmed, listOf(case.partnerUid))) }
     }
-    fun revoke(id: String) = operation("Revoking remote document access…") {
+    fun revoke(id: String) = operation(UiText.Resource(R.string.hidden_docs_13f7a625)) {
         val vault = vault()
         mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id) }
         documentService().revoke(id)
         vault.setShared(id, false)
-        mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = "Future remote access revoked. Previously downloaded copies cannot be recalled.") }
+        mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = UiText.Resource(R.string.hidden_docs_422260cf)) }
     }
-    fun preview(id: String) = operation("Opening encrypted document…",
-        "Cannot preview this document. Its encrypted file may be missing or damaged. Close the preview and try another file.") {
+    fun preview(id: String) = operation(UiText.Resource(R.string.hidden_docs_90502d01),
+        UiText.Resource(R.string.hidden_document_preview_failed)) {
         val vault = vault()
         val row = requireNotNull(vault.get(id))
         require(row.sizeBytes <= DocumentTransferCipher.MAX_BYTES) { "Document exceeds the preview size limit" }
@@ -130,17 +133,17 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         closePreview()
         mutable.update { it.copy(preview = DocumentPreview(row.fileName, row.mimeType, bytes), status = null) }
     }
-    fun previewShared(document: SharedDocument) = operation("Downloading and decrypting authorized document…") {
+    fun previewShared(document: SharedDocument) = operation(UiText.Resource(R.string.hidden_docs_ed6bbd8c)) {
         val service = documentService()
         service.refreshCases()
         val bytes = service.download(document)
         closePreview()
-        mutable.update { it.copy(preview = DocumentPreview(document.fileName, document.mimeType, bytes), status = "Authorized encrypted download verified.") }
+        mutable.update { it.copy(preview = DocumentPreview(document.fileName, document.mimeType, bytes), status = UiText.Resource(R.string.hidden_docs_a132aa76)) }
     }
     fun closePreview() { state.value.preview?.bytes?.fill(0); mutable.update { it.copy(preview = null) } }
     override fun onCleared() { state.value.preview?.bytes?.fill(0) }
-    private fun operation(status: String,
-        failureMessage: String = "Operation could not be completed. Check the file (maximum 8 MiB), signed-in account, connection and paired admin, then retry. Refresh before relying on remote sharing changes.",
+    private fun operation(status: UiText,
+        failureMessage: UiText = UiText.Resource(R.string.hidden_docs_1b62cb5f),
         block: suspend () -> Unit) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true, status = status, error = null) }
@@ -148,9 +151,13 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             try { withTimeout(30_000) { block() } }
             catch (error: CancellationException) {
                 if (error !is TimeoutCancellationException) throw error
-                mutable.update { it.copy(error = "Operation timed out. Remote sharing changes are not confirmed; refresh or retry before relying on them.", status = null) }
+                mutable.update { it.copy(error = UiText.Resource(R.string.hidden_docs_f4e307fc), status = null) }
             } catch (error: Exception) {
-                val message = if (error is DocumentSharingUnavailable || error is DocumentVaultLocked) error.message else failureMessage
+                val message = when (error) {
+                    is DocumentSharingUnavailable -> UiText.Resource(R.string.hidden_document_sharing_unavailable)
+                    is DocumentVaultLocked -> UiText.Resource(R.string.hidden_document_vault_locked)
+                    else -> failureMessage
+                }
                 mutable.update { it.copy(error = message, status = null) }
             } finally { mutable.update { it.copy(busy = false) } }
         }

@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.location
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.location.SosOutcome
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
@@ -73,11 +75,8 @@ class ShareLocationViewModelTest {
 
     @Test
     fun `rationale text uses only cover wording`() {
-        val text = (LOCATION_RATIONALE_TITLE + " " + LOCATION_RATIONALE_TEXT).lowercase()
-        assertTrue(text.contains("deals"))
-        for (word in listOf("safe", "abuse", "track", "share", "contact", "emergency", "trusted")) {
-            assertFalse("rationale mentions '$word'", text.contains(word))
-        }
+        assertEquals(UiText.Resource(R.string.hidden_find_deals_near_you_96ef), LOCATION_RATIONALE_TITLE)
+        assertEquals(UiText.Resource(R.string.hidden_weekly_deals_uses_your_location_to_find_2eee), LOCATION_RATIONALE_TEXT)
     }
 
     @Test
@@ -369,9 +368,13 @@ class ShareLocationViewModelTest {
         val nextDay = LocalDateTime.of(2026, 10, 13, 9, 0).atZone(zone).toInstant().toEpochMilli()
 
         // Newer CLDR data puts a narrow no-break space before "PM".
-        assertEquals("Updated 3:42 PM", formatUpdated(at, sameDay, zone, Locale.US).replace(' ', ' '))
-        assertTrue(formatUpdated(at, nextDay, zone, Locale.US).startsWith("Updated Oct 12, 2026"))
-        assertEquals("Accurate to about 12 m", formatAccuracy(12.4))
+        val todayText = formatUpdated(at, sameDay, zone, Locale.US) as UiText.Resource
+        assertEquals(R.string.hidden_location_updated, todayText.id)
+        assertEquals("3:42 PM", (todayText.args.single() as String).replace(' ', ' '))
+        val earlierText = formatUpdated(at, nextDay, zone, Locale.US) as UiText.Resource
+        assertEquals(R.string.hidden_location_updated, earlierText.id)
+        assertTrue((earlierText.args.single() as String).startsWith("Oct 12, 2026"))
+        assertEquals(UiText.Resource(R.string.hidden_location_accuracy, listOf(12)), formatAccuracy(12.4))
         assertNull(formatAccuracy(0.0))
     }
 

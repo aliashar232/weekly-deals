@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -106,27 +109,27 @@ fun AuthScreen(
     val needsPin = creatingAccount && effectiveRole == Role.SURVIVOR
 
     val emailError = if (!AuthManager.isValidEmail(email)) {
-        "Enter a valid email address."
+        stringResource(R.string.auth_invalid_email)
     } else null
     val passwordError = when {
-        password.isBlank() -> "Enter your password."
-        creatingAccount && !AuthManager.isValidPassword(password) -> "Use at least ${AuthManager.MIN_PASSWORD_LENGTH} characters."
+        password.isBlank() -> stringResource(R.string.auth_enter_password)
+        creatingAccount && !AuthManager.isValidPassword(password) -> stringResource(R.string.auth_min_password_characters, AuthManager.MIN_PASSWORD_LENGTH)
         else -> null
     }
     val passwordConfirmationError = if (confirmedPassword != password || confirmedPassword.isEmpty()) {
-        "Passwords must match."
+        stringResource(R.string.auth_password_match)
     } else null
     val pinError = if (!AuthManager.isValidPin(pin)) {
-        "Enter a six-digit PIN."
+        stringResource(R.string.auth_pin_six_digits)
     } else null
     val pinConfirmationError = if (confirmedPin != pin || confirmedPin.isEmpty()) {
-        "PINs must match."
+        stringResource(R.string.auth_pin_match)
     } else null
     val inviteCodeError = when {
         creatingAccount && effectiveRole == Role.TRUSTED && inviteCode.isBlank() ->
-            "Enter the invite code shared by the survivor."
+            stringResource(R.string.auth_invite_required)
         usingInvite && !AuthManager.isValidInviteCode(inviteCode) ->
-            "Enter the ${AuthManager.INVITE_CODE_LENGTH}-character code."
+            stringResource(R.string.auth_invite_length_error, AuthManager.INVITE_CODE_LENGTH)
         else -> null
     }
 
@@ -164,25 +167,25 @@ fun AuthScreen(
                 .padding(top = 8.dp, bottom = 24.dp),
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                AuthSymbol(AuthSymbolKind.Back, contentDescription = "Back to Weekly Deals")
+                AuthSymbol(AuthSymbolKind.Back, contentDescription = stringResource(R.string.auth_back_cover))
             }
             Spacer(Modifier.height(if (creatingAccount) 8.dp else 20.dp))
             Text(
-                text = if (creatingAccount) "Create account" else "Welcome back",
+                text = if (creatingAccount) stringResource(R.string.auth_create_account) else stringResource(R.string.auth_welcome_back),
                 fontSize = 28.sp,
                 lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (creatingAccount) DealsText else DealsGreen,
             )
             Text(
-                text = if (creatingAccount) "Set up your account to get started." else "Log in to your account",
+                text = if (creatingAccount) stringResource(R.string.auth_create_intro) else stringResource(R.string.auth_login_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = DealsMuted,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (creatingAccount) {
                 Spacer(Modifier.height(16.dp))
-                Text("Account type", color = DealsText, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.auth_account_type), color = DealsText, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -190,14 +193,14 @@ fun AuthScreen(
                     FilterChip(
                         selected = effectiveRole == Role.SURVIVOR,
                         onClick = { accountRole = Role.SURVIVOR },
-                        label = { Text("I need support") },
+                        label = { Text(stringResource(R.string.auth_need_support)) },
                         enabled = !usingInvite,
                         modifier = Modifier.weight(1f).testTag("survivorAccountType"),
                     )
                     FilterChip(
                         selected = effectiveRole == Role.TRUSTED,
                         onClick = { accountRole = Role.TRUSTED },
-                        label = { Text("Trusted contact") },
+                        label = { Text(stringResource(R.string.auth_trusted_contact)) },
                         enabled = !usingInvite,
                         modifier = Modifier.weight(1f).testTag("trustedAccountType"),
                     )
@@ -205,10 +208,11 @@ fun AuthScreen(
             }
             Spacer(Modifier.height(if (creatingAccount) 24.dp else 32.dp))
             AuthField(
-                label = "Email address",
+                label = stringResource(R.string.auth_email_label),
+                tag = "Email address",
                 value = email,
                 onValueChange = { email = it },
-                placeholder = "Enter your email",
+                placeholder = stringResource(R.string.auth_email_placeholder),
                 error = emailError.takeIf { submitted },
                 keyboardType = KeyboardType.Email,
                 leadingIcon = if (!creatingAccount) {
@@ -217,10 +221,11 @@ fun AuthScreen(
             )
             Spacer(Modifier.height(16.dp))
             AuthField(
-                label = "Password",
+                label = stringResource(R.string.auth_password_label),
+                tag = "Password",
                 value = password,
                 onValueChange = { password = it },
-                placeholder = "Enter your password",
+                placeholder = stringResource(R.string.auth_password_placeholder),
                 error = passwordError.takeIf { submitted },
                 secret = true,
                 keyboardType = KeyboardType.Password,
@@ -233,10 +238,11 @@ fun AuthScreen(
             if (creatingAccount) {
                 Spacer(Modifier.height(16.dp))
                 AuthField(
-                    label = "Confirm password",
+                    label = stringResource(R.string.auth_confirm_password_label),
+                tag = "Confirm password",
                     value = confirmedPassword,
                     onValueChange = { confirmedPassword = it },
-                    placeholder = "Re-enter your password",
+                    placeholder = stringResource(R.string.auth_confirm_password_placeholder),
                     error = passwordConfirmationError.takeIf { submitted },
                     secret = true,
                     keyboardType = KeyboardType.Password,
@@ -244,7 +250,7 @@ fun AuthScreen(
                 Spacer(Modifier.height(16.dp))
                 if (inviteCodeShown || accountRole == Role.TRUSTED || usingInvite) {
                     AuthField(
-                        label = "Invite code",
+                        label = stringResource(R.string.auth_invite_label),
                         tag = "inviteCode",
                         value = inviteCode,
                         onValueChange = { value ->
@@ -252,7 +258,7 @@ fun AuthScreen(
                                 .filter(AuthManager::isInviteCodeCharacter)
                                 .take(AuthManager.INVITE_CODE_LENGTH)
                         },
-                        placeholder = "${AuthManager.INVITE_CODE_LENGTH}-character code from the survivor",
+                        placeholder = stringResource(R.string.auth_invite_placeholder, AuthManager.INVITE_CODE_LENGTH),
                         error = inviteCodeError.takeIf { submitted },
                         imeAction = if (needsPin) ImeAction.Next else ImeAction.Done,
                         onDone = submit,
@@ -263,27 +269,29 @@ fun AuthScreen(
                         modifier = Modifier.testTag("inviteCodeToggle"),
                         colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
                     ) {
-                        Text("Have an invite code?", fontSize = 12.sp)
+                        Text(stringResource(R.string.auth_have_invite), fontSize = 12.sp)
                     }
                 }
             }
             if (needsPin) {
                 Spacer(Modifier.height(16.dp))
                 AuthField(
-                    label = "Privacy PIN",
+                    label = stringResource(R.string.auth_pin_label),
+                tag = "Privacy PIN",
                     value = pin,
                     onValueChange = { pin = it.filter { character -> character in '0'..'9' }.take(6) },
-                    placeholder = "Six-digit PIN",
+                    placeholder = stringResource(R.string.auth_pin_placeholder),
                     error = pinError.takeIf { submitted },
                     secret = true,
                     keyboardType = KeyboardType.NumberPassword,
                 )
                 Spacer(Modifier.height(16.dp))
                 AuthField(
-                    label = "Confirm PIN",
+                    label = stringResource(R.string.auth_confirm_pin_label),
+                tag = "Confirm PIN",
                     value = confirmedPin,
                     onValueChange = { confirmedPin = it.filter { character -> character in '0'..'9' }.take(6) },
-                    placeholder = "Re-enter your PIN",
+                    placeholder = stringResource(R.string.auth_confirm_pin_placeholder),
                     error = pinConfirmationError.takeIf { submitted },
                     secret = true,
                     keyboardType = KeyboardType.NumberPassword,
@@ -303,13 +311,13 @@ fun AuthScreen(
                     modifier = Modifier.align(Alignment.End),
                     colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
                 ) {
-                    Text("Forgot password?", fontSize = 12.sp)
+                    Text(stringResource(R.string.auth_forgot_password), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
             }
             if (message != null) {
                 Text(
-                    message.text,
+                    message.text.asString(),
                     color = if (message.isError) MaterialTheme.colorScheme.error else DealsGreen,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("authMessage"),
@@ -330,7 +338,7 @@ fun AuthScreen(
                     )
                 } else {
                     Text(
-                        if (creatingAccount) "Create account" else "Log in",
+                        if (creatingAccount) stringResource(R.string.auth_create_account) else stringResource(R.string.auth_log_in),
                         modifier = Modifier.padding(vertical = 5.dp),
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -342,7 +350,7 @@ fun AuthScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (creatingAccount) "Already have an account?" else "New here?",
+                    if (creatingAccount) stringResource(R.string.auth_already_account) else stringResource(R.string.auth_new_here),
                     style = MaterialTheme.typography.bodySmall,
                     color = DealsText,
                     modifier = Modifier.weight(1f, fill = false),
@@ -354,7 +362,7 @@ fun AuthScreen(
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
                 ) {
-                    Text(if (creatingAccount) "Sign in" else "Create account", fontSize = 12.sp)
+                    Text(if (creatingAccount) stringResource(R.string.auth_sign_in) else stringResource(R.string.auth_create_account), fontSize = 12.sp)
                 }
             }
         }
@@ -392,28 +400,29 @@ private fun MfaCodeStep(
             .testTag("authMfaStep"),
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            AuthSymbol(AuthSymbolKind.Back, contentDescription = "Back to Weekly Deals")
+            AuthSymbol(AuthSymbolKind.Back, contentDescription = stringResource(R.string.auth_back_cover))
         }
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "Verify it's you",
+            text = stringResource(R.string.auth_verify_you),
             fontSize = 28.sp,
             lineHeight = 34.sp,
             fontWeight = FontWeight.Bold,
             color = DealsGreen,
         )
         Text(
-            text = AuthMessages.MFA_PROMPT,
+            text = AuthMessages.MFA_PROMPT.asString(),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsMuted,
             modifier = Modifier.padding(top = 4.dp),
         )
         Spacer(Modifier.height(32.dp))
         AuthField(
-            label = "Verification code",
+            label = stringResource(R.string.auth_verification_label),
+                tag = "Verification code",
             value = code,
             onValueChange = { code = it.filter { character -> character in '0'..'9' }.take(AuthViewModel.MFA_CODE_LENGTH) },
-            placeholder = "6-digit code",
+            placeholder = stringResource(R.string.auth_verification_placeholder),
             keyboardType = KeyboardType.NumberPassword,
             imeAction = ImeAction.Done,
             onDone = submit,
@@ -421,7 +430,7 @@ private fun MfaCodeStep(
         Spacer(Modifier.height(18.dp))
         if (message != null) {
             Text(
-                message.text,
+                message.text.asString(),
                 color = if (message.isError) MaterialTheme.colorScheme.error else DealsGreen,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("authMessage"),
@@ -441,7 +450,7 @@ private fun MfaCodeStep(
                     strokeWidth = 2.dp,
                 )
             } else {
-                Text("Verify", modifier = Modifier.padding(vertical = 5.dp), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.auth_verify), modifier = Modifier.padding(vertical = 5.dp), fontWeight = FontWeight.SemiBold)
             }
         }
         TextButton(
@@ -453,7 +462,7 @@ private fun MfaCodeStep(
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = DealsGreen),
         ) {
-            Text("Use a different account", fontSize = 12.sp)
+            Text(stringResource(R.string.auth_different_account), fontSize = 12.sp)
         }
     }
 }
@@ -586,10 +595,11 @@ private fun AuthSymbol(kind: AuthSymbolKind, contentDescription: String? = null)
 /** Drawn locally to avoid adding the material-icons dependency. */
 @Composable
 private fun PasswordVisibilityToggle(visible: Boolean, label: String, onClick: () -> Unit) {
+    val description = stringResource(if (visible) R.string.auth_hide_field else R.string.auth_show_field, label)
     IconButton(
         onClick = onClick,
         modifier = Modifier.semantics {
-            contentDescription = "${if (visible) "Hide" else "Show"} ${label.lowercase()}"
+            contentDescription = description
         },
     ) {
         Canvas(Modifier.size(20.dp)) {
@@ -650,7 +660,7 @@ private fun LoginPreview() {
         AuthScreen(
             AuthMode.Login, onBack = {}, onSwitchMode = {},
             onCreateAccount = { _, _, _, _, _ -> }, onLogin = { _, _ -> }, onForgotPassword = {},
-            message = FormMessage("Email or password is incorrect."),
+            message = FormMessage(AuthMessages.forError(ca.weeklydeals.app.data.auth.AuthError.InvalidCredentials)),
         )
     }
 }

@@ -47,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import ca.weeklydeals.app.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -79,23 +82,24 @@ private const val MAP_HEIGHT_DP = 220
 @Composable
 fun AdminBlockedScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
     CenteredPanel(modifier.testTag("adminBlocked")) {
-        Text("Not available", style = MaterialTheme.typography.titleLarge, color = DealsText, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.admin_not_available), style = MaterialTheme.typography.titleLarge, color = DealsText, modifier = Modifier.semantics { heading() })
         Text(
-            "This area isn't available for this account.",
+            stringResource(R.string.admin_not_available_detail),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsMuted,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
-        PrimaryButton("Exit", onExit, Modifier.testTag("adminExit"))
+        PrimaryButton(stringResource(R.string.admin_exit), onExit, Modifier.testTag("adminExit"))
     }
 }
 
 @Composable
 fun AdminCheckingScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
+    val checkingAccount = stringResource(R.string.admin_checking_account)
     CenteredPanel(modifier.testTag("adminChecking")) {
-        CircularProgressIndicator(color = DealsGreen, modifier = Modifier.semantics { contentDescription = "Checking account" })
+        CircularProgressIndicator(color = DealsGreen, modifier = Modifier.semantics { contentDescription = checkingAccount })
         Spacer(Modifier.height(24.dp))
-        TextButton(onClick = onExit, modifier = Modifier.heightIn(min = MinTouch).testTag("adminExit")) { Text("Exit", color = DealsGreen) }
+        TextButton(onClick = onExit, modifier = Modifier.heightIn(min = MinTouch).testTag("adminExit")) { Text(stringResource(R.string.admin_exit), color = DealsGreen) }
     }
 }
 
@@ -109,6 +113,8 @@ fun AdminEnrollmentScreen(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val sixDigitCode = stringResource(R.string.admin_six_digit_code)
+    val preparingSetup = stringResource(R.string.admin_preparing_setup)
     var code by remember { mutableStateOf("") }
     val uriHandler = LocalUriHandler.current
     Column(
@@ -122,13 +128,13 @@ fun AdminEnrollmentScreen(
             .testTag("adminMfaEnroll"),
     ) {
         Text(
-            "Set up two-step verification",
+            stringResource(R.string.admin_mfa_title),
             style = MaterialTheme.typography.titleLarge,
             color = DealsText,
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            "Add this account to an authenticator app (for example Google Authenticator), then enter the 6-digit code it shows.",
+            stringResource(R.string.admin_mfa_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsMuted,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
@@ -136,7 +142,7 @@ fun AdminEnrollmentScreen(
         when {
             state.signInAgain -> {
                 Text(
-                    "Two-step verification is set up. Exit, then sign in again and enter the code from your authenticator app.",
+                    stringResource(R.string.admin_mfa_sign_in_again),
                     style = MaterialTheme.typography.bodyLarge,
                     color = DealsText,
                     modifier = Modifier.testTag("adminMfaSignInAgain"),
@@ -144,10 +150,10 @@ fun AdminEnrollmentScreen(
                 Button(
                     onClick = onExit,
                     modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp),
-                ) { Text("Exit") }
+                ) { Text(stringResource(R.string.admin_exit)) }
             }
             state.secretKey != null -> {
-                Text("Setup key", style = MaterialTheme.typography.labelLarge, color = DealsText)
+                Text(stringResource(R.string.admin_setup_key), style = MaterialTheme.typography.labelLarge, color = DealsText)
                 SelectionContainer {
                     Text(
                         state.secretKey,
@@ -158,44 +164,44 @@ fun AdminEnrollmentScreen(
                     )
                 }
                 state.qrCodeUri?.let { uri ->
-                    Text("Setup link", style = MaterialTheme.typography.labelLarge, color = DealsText, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.admin_setup_link), style = MaterialTheme.typography.labelLarge, color = DealsText, modifier = Modifier.padding(top = 8.dp))
                     SelectionContainer {
                         Text(uri, style = MaterialTheme.typography.bodySmall, color = DealsMuted, modifier = Modifier.padding(vertical = 6.dp))
                     }
                     OutlinedButton(
                         onClick = { runCatching { uriHandler.openUri(uri) } },
                         modifier = Modifier.heightIn(min = MinTouch),
-                    ) { Text("Open in authenticator app", color = DealsGreen) }
+                    ) { Text(stringResource(R.string.admin_authenticator_open), color = DealsGreen) }
                 }
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.filter { c -> c in '0'..'9' }.take(AdminViewModel.CODE_LENGTH) },
-                    label = { Text("6-digit code") },
+                    label = { Text(sixDigitCode) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.fillMaxWidth().testTag("adminMfaCode").semantics { contentDescription = "6-digit code" },
+                    modifier = Modifier.fillMaxWidth().testTag("adminMfaCode").semantics { contentDescription = sixDigitCode },
                 )
                 Spacer(Modifier.height(12.dp))
                 PrimaryButton(
-                    if (state.busy) "Checking…" else "Confirm",
+                    if (state.busy) stringResource(R.string.admin_checking) else stringResource(R.string.admin_confirm),
                     onClick = { onConfirm(code) },
                     modifier = Modifier.fillMaxWidth().testTag("adminMfaConfirm"),
                     enabled = !state.busy,
                 )
             }
-            state.startFailed -> PrimaryButton("Retry", onRetry, Modifier.testTag("adminMfaRetry"))
-            else -> CircularProgressIndicator(color = DealsGreen, modifier = Modifier.semantics { contentDescription = "Preparing set-up" })
+            state.startFailed -> PrimaryButton(stringResource(R.string.admin_retry), onRetry, Modifier.testTag("adminMfaRetry"))
+            else -> CircularProgressIndicator(color = DealsGreen, modifier = Modifier.semantics { contentDescription = preparingSetup })
         }
         state.message?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp).testTag("adminMfaMessage"))
+            Text(it.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp).testTag("adminMfaMessage"))
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.optional) {
-                TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = MinTouch)) { Text("Not now", color = DealsGreen) }
+                TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = MinTouch)) { Text(stringResource(R.string.admin_not_now), color = DealsGreen) }
             }
-            TextButton(onClick = onExit, modifier = Modifier.heightIn(min = MinTouch).testTag("adminExit")) { Text("Exit", color = DealsGreen) }
+            TextButton(onClick = onExit, modifier = Modifier.heightIn(min = MinTouch).testTag("adminExit")) { Text(stringResource(R.string.admin_exit), color = DealsGreen) }
         }
     }
 }
@@ -239,17 +245,17 @@ fun AdminDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Admin dashboard",
+                    stringResource(R.string.admin_dashboard),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 actions.onOpenSupportInbox?.let { openInbox ->
                     TextButton(onClick = openInbox, modifier = Modifier.heightIn(min = MinTouch).testTag("adminSupportInbox")) {
-                        Text("Support inbox", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.admin_support_inbox), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 TextButton(onClick = actions.onExit, modifier = Modifier.heightIn(min = MinTouch).testTag("adminExit")) {
-                    Text("Exit", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.admin_exit), color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -259,12 +265,12 @@ fun AdminDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Two-step verification is off in this environment",
+                    stringResource(R.string.admin_mfa_off),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = actions.onSetUpSecondFactor, modifier = Modifier.heightIn(min = MinTouch)) { Text("Set up", color = DealsGreen) }
+                TextButton(onClick = actions.onSetUpSecondFactor, modifier = Modifier.heightIn(min = MinTouch)) { Text(stringResource(R.string.admin_setup), color = DealsGreen) }
             }
         }
         state.message?.let { message ->
@@ -272,8 +278,8 @@ fun AdminDashboardScreen(
                 Modifier.fillMaxWidth().background(DealsSoftGreen).padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = DealsText, modifier = Modifier.weight(1f).testTag("adminMessage"))
-                TextButton(onClick = actions.onDismissMessage, modifier = Modifier.heightIn(min = MinTouch)) { Text("OK", color = DealsGreen) }
+                Text(message.asString(), style = MaterialTheme.typography.bodyMedium, color = DealsText, modifier = Modifier.weight(1f).testTag("adminMessage"))
+                TextButton(onClick = actions.onDismissMessage, modifier = Modifier.heightIn(min = MinTouch)) { Text(stringResource(R.string.admin_ok), color = DealsGreen) }
             }
         }
         when {
@@ -284,8 +290,8 @@ fun AdminDashboardScreen(
                 PrimaryTabRow(selectedTabIndex = tabs.indexOf(state.tab), containerColor = MaterialTheme.colorScheme.surface, contentColor = DealsGreen) {
                     tabs.forEach { tab ->
                         val label = when (tab) {
-                            AdminTab.Users -> "Users (${state.users.size})"
-                            AdminTab.Alerts -> "Active alerts (${state.alerts.size})"
+                            AdminTab.Users -> stringResource(R.string.admin_users_count, state.users.size)
+                            AdminTab.Alerts -> stringResource(R.string.admin_alerts_count, state.alerts.size)
                         }
                         Tab(
                             selected = state.tab == tab,
@@ -296,8 +302,9 @@ fun AdminDashboardScreen(
                     }
                 }
                 if (state.loading) {
+                    val loadingDescription = stringResource(R.string.admin_loading)
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = DealsGreen, modifier = Modifier.semantics { contentDescription = "Loading" })
+                        CircularProgressIndicator(color = DealsGreen, modifier = Modifier.semantics { contentDescription = loadingDescription })
                     }
                 } else when (state.tab) {
                     AdminTab.Users -> UsersList(state, now, actions)
@@ -311,21 +318,21 @@ fun AdminDashboardScreen(
 @Composable
 private fun LoadError(onRetry: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(24.dp).testTag("adminLoadError"), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Could not load", style = MaterialTheme.typography.titleMedium, color = DealsText)
+        Text(stringResource(R.string.admin_load_failed), style = MaterialTheme.typography.titleMedium, color = DealsText)
         Text(
-            "Check your connection. If this keeps happening, exit and sign in again.",
+            stringResource(R.string.admin_load_failed_detail),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsMuted,
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        PrimaryButton("Retry", onRetry)
+        PrimaryButton(stringResource(R.string.admin_retry), onRetry)
     }
 }
 
 @Composable
 private fun UsersList(state: DashboardUiState, now: Long, actions: DashboardActions) {
     if (state.users.isEmpty()) {
-        EmptyText("No user accounts yet.")
+        EmptyText(stringResource(R.string.admin_no_users))
         return
     }
     LazyColumn(Modifier.fillMaxSize().testTag("adminUserList")) {
@@ -338,19 +345,19 @@ private fun UsersList(state: DashboardUiState, now: Long, actions: DashboardActi
 
 @Composable
 private fun UserRow(user: UserStatusEntry, staff: StaffProfile?, now: Long, onClick: () -> Unit) {
-    val label = AdminData.shortUserLabel(user.uid)
+    val label = shortUserLabel(user.uid)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClickLabel = "Open details", onClick = onClick)
+            .clickable(onClickLabel = stringResource(R.string.admin_open_details), onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("adminUserRow_${user.uid}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleSmall, color = DealsText)
-            Text("Last seen ${AdminFormat.lastSeen(user.lastSeenAt, now)}", style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+            Text(stringResource(R.string.admin_last_seen, lastSeen(user.lastSeenAt, now)), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
             Text(
                 staffLine(user.assignedStaffUid, staff),
                 style = MaterialTheme.typography.bodySmall,
@@ -361,10 +368,11 @@ private fun UserRow(user: UserStatusEntry, staff: StaffProfile?, now: Long, onCl
     }
 }
 
+@Composable
 private fun staffLine(assignedUid: String?, staff: StaffProfile?): String = when {
-    assignedUid == null -> "No staff assigned"
-    staff != null -> "Staff: ${staff.displayName.ifBlank { "Unnamed" }}"
-    else -> "Staff: profile not set up"
+    assignedUid == null -> stringResource(R.string.admin_no_staff)
+    staff != null -> stringResource(R.string.admin_staff_name, staff.displayName.ifBlank { stringResource(R.string.admin_unnamed) })
+    else -> stringResource(R.string.admin_staff_unavailable)
 }
 
 @Composable
@@ -374,14 +382,15 @@ fun StatusChip(status: UserStatus, modifier: Modifier = Modifier) {
         UserStatus.SAFE -> DealsSoftGreen to DealsGreen
         UserStatus.UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val label = AdminFormat.statusLabel(status)
+    val label = AdminFormat.statusLabel(status).asString()
+    val description = stringResource(R.string.admin_status_description, label)
     Text(
         label,
         color = foreground,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
-            .semantics { contentDescription = "Status: $label" }
+            .semantics { contentDescription = description }
             .background(background, RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
@@ -390,14 +399,14 @@ fun StatusChip(status: UserStatus, modifier: Modifier = Modifier) {
 @Composable
 private fun AlertsTab(state: DashboardUiState, now: Long, actions: DashboardActions, mapContent: AdminMapContent) {
     val pins = state.alerts.mapNotNull { model ->
-        model.position?.let { MapPin(model.alert.id, AdminData.shortUserLabel(model.alert.survivorUid), it.latitude, it.longitude) }
+        model.position?.let { MapPin(model.alert.id, shortUserLabel(model.alert.survivorUid), it.latitude, it.longitude) }
     }
     Column(Modifier.fillMaxSize()) {
         if (pins.isNotEmpty()) {
             mapContent(pins, Modifier.fillMaxWidth().height(MAP_HEIGHT_DP.dp).testTag("adminAlertsMap"))
         }
         if (state.alerts.isEmpty()) {
-            EmptyText("No active alerts.")
+            EmptyText(stringResource(R.string.admin_no_alerts))
             return
         }
         LazyColumn(Modifier.fillMaxSize().testTag("adminAlertList")) {
@@ -412,11 +421,11 @@ private fun AlertsTab(state: DashboardUiState, now: Long, actions: DashboardActi
 @Composable
 private fun AlertRow(model: AlertUiModel, now: Long, busy: Boolean, actions: DashboardActions) {
     val alert: AlertEntry = model.alert
-    val label = AdminData.shortUserLabel(alert.survivorUid)
+    val label = shortUserLabel(alert.survivorUid)
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Open user details") { actions.onSelectUser(alert.survivorUid) }
+            .clickable(onClickLabel = stringResource(R.string.admin_open_user_details)) { actions.onSelectUser(alert.survivorUid) }
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("adminAlertRow_${alert.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -424,16 +433,16 @@ private fun AlertRow(model: AlertUiModel, now: Long, busy: Boolean, actions: Das
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleSmall, color = DealsText)
             Text(
-                "Sent ${AdminFormat.lastSeen(alert.createdAt, now)}",
+                stringResource(R.string.admin_sent, lastSeen(alert.createdAt, now)),
                 style = MaterialTheme.typography.bodySmall,
                 color = DealsMuted,
             )
             val position = model.position
             Text(
                 when {
-                    position == null -> "No location"
-                    model.fromLiveLocation -> "Last shared: ${AdminFormat.coordinates(position)} · ${AdminFormat.updated(position.recordedAt, now)}"
-                    else -> "At alert: ${AdminFormat.coordinates(position)}"
+                    position == null -> stringResource(R.string.admin_no_location)
+                    model.fromLiveLocation -> stringResource(R.string.admin_location_last_shared, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
+                    else -> stringResource(R.string.admin_location_at_alert, AdminFormat.coordinates(position).asString())
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = DealsMuted,
@@ -445,7 +454,7 @@ private fun AlertRow(model: AlertUiModel, now: Long, busy: Boolean, actions: Das
             enabled = !busy,
             modifier = Modifier.heightIn(min = MinTouch).testTag("adminResolve_${alert.id}"),
             colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
-        ) { Text(if (busy) "Resolving…" else "Resolve") }
+        ) { Text(if (busy) stringResource(R.string.admin_resolving) else stringResource(R.string.admin_resolve)) }
     }
 }
 
@@ -465,10 +474,10 @@ private fun UserDetail(state: DashboardUiState, now: Long, actions: DashboardAct
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { actions.onSelectUser(null) }, modifier = Modifier.heightIn(min = MinTouch).testTag("adminDetailBack")) {
-                Text("‹ Back", color = DealsGreen)
+                Text(stringResource(R.string.admin_back), color = DealsGreen)
             }
             Text(
-                AdminData.shortUserLabel(uid),
+                shortUserLabel(uid),
                 style = MaterialTheme.typography.titleLarge,
                 color = DealsText,
                 modifier = Modifier.weight(1f).semantics { heading() },
@@ -476,7 +485,7 @@ private fun UserDetail(state: DashboardUiState, now: Long, actions: DashboardAct
             StatusChip(user?.status ?: UserStatus.UNKNOWN, Modifier.testTag("adminStatus_$uid"))
         }
         Text(
-            "Last seen ${AdminFormat.lastSeen(user?.lastSeenAt, now)}",
+            stringResource(R.string.admin_last_seen, lastSeen(user?.lastSeenAt, now)),
             style = MaterialTheme.typography.bodyMedium,
             color = DealsMuted,
             modifier = Modifier.padding(top = 4.dp),
@@ -484,17 +493,17 @@ private fun UserDetail(state: DashboardUiState, now: Long, actions: DashboardAct
         user?.activeAlertId?.let { alertId ->
             val busy = alertId in state.busyKeys
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Active alert", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.admin_active_alert), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Button(
                     onClick = { actions.onResolveAlert(alertId) },
                     enabled = !busy,
                     modifier = Modifier.heightIn(min = MinTouch).testTag("adminResolve_$alertId"),
                     colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
-                ) { Text(if (busy) "Resolving…" else "Resolve") }
+                ) { Text(if (busy) stringResource(R.string.admin_resolving) else stringResource(R.string.admin_resolve)) }
             }
         }
 
-        SectionTitle("Assigned support staff")
+        SectionTitle(stringResource(R.string.admin_assigned_staff))
         StaffCard(
             assignedUid = assigned,
             staff = staff,
@@ -505,7 +514,7 @@ private fun UserDetail(state: DashboardUiState, now: Long, actions: DashboardAct
             onAssign = { staffUid -> actions.onAssignStaff(uid, staffUid) },
         )
 
-        SectionTitle("Last shared location")
+        SectionTitle(stringResource(R.string.admin_shared_location))
         LocationCard(state.selectedLocation, state.selectedLocationError, now, mapContent)
     }
 }
@@ -524,28 +533,28 @@ private fun StaffCard(
     InfoCard(Modifier.testTag("adminStaffCard")) {
         when {
             staff != null -> {
-                Text(staff.displayName.ifBlank { "Unnamed" }, style = MaterialTheme.typography.titleMedium, color = DealsText)
+                Text(staff.displayName.ifBlank { stringResource(R.string.admin_unnamed) }, style = MaterialTheme.typography.titleMedium, color = DealsText)
                 if (staff.title.isNotBlank()) Text(staff.title, style = MaterialTheme.typography.bodyMedium, color = DealsMuted)
-                if (staff.phone.isNotBlank()) Text("Phone: ${staff.phone}", style = MaterialTheme.typography.bodyMedium, color = DealsText)
-                if (staff.email.isNotBlank()) Text("Email: ${staff.email}", style = MaterialTheme.typography.bodyMedium, color = DealsText)
+                if (staff.phone.isNotBlank()) Text(stringResource(R.string.admin_phone, staff.phone), style = MaterialTheme.typography.bodyMedium, color = DealsText)
+                if (staff.email.isNotBlank()) Text(stringResource(R.string.admin_email, staff.email), style = MaterialTheme.typography.bodyMedium, color = DealsText)
             }
-            assignedUid != null -> Text("Assigned, but their staff profile isn't set up.", color = DealsMuted)
-            else -> Text("No staff assigned.", color = DealsMuted)
+            assignedUid != null -> Text(stringResource(R.string.admin_assigned_no_profile), color = DealsMuted)
+            else -> Text(stringResource(R.string.admin_no_staff_detail), color = DealsMuted)
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canAssignMe) {
-                PrimaryButton(if (busy) "Assigning…" else "Assign me", onAssignMe, Modifier.testTag("adminAssignMe"), enabled = !busy)
+                PrimaryButton(if (busy) stringResource(R.string.admin_assigning) else stringResource(R.string.admin_assign_me), onAssignMe, Modifier.testTag("adminAssignMe"), enabled = !busy)
             }
             Box {
                 OutlinedButton(
                     onClick = { menuOpen = true },
                     enabled = !busy && allStaff.isNotEmpty(),
                     modifier = Modifier.heightIn(min = MinTouch).testTag("adminAssignOther"),
-                ) { Text(if (assignedUid == null) "Assign staff" else "Change", color = DealsGreen) }
+                ) { Text(if (assignedUid == null) stringResource(R.string.admin_assign_staff) else stringResource(R.string.admin_change), color = DealsGreen) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     allStaff.forEach { profile ->
                         DropdownMenuItem(
-                            text = { Text(listOf(profile.displayName, profile.title).filter(String::isNotBlank).joinToString(" · ").ifBlank { "Unnamed" }) },
+                            text = { Text(listOf(profile.displayName, profile.title).filter(String::isNotBlank).joinToString(" · ").ifBlank { stringResource(R.string.admin_unnamed) }) },
                             onClick = {
                                 menuOpen = false
                                 onAssign(profile.uid)
@@ -563,23 +572,23 @@ private fun StaffCard(
 private fun LocationCard(location: LiveLocationEntry?, error: Boolean, now: Long, mapContent: AdminMapContent) {
     InfoCard(Modifier.testTag("adminLocationCard")) {
         when {
-            error -> Text("Could not load the location.", color = MaterialTheme.colorScheme.error)
-            location == null -> Text("Not sharing location right now.", color = DealsMuted, modifier = Modifier.testTag("adminLocationText"))
+            error -> Text(stringResource(R.string.admin_location_failed), color = MaterialTheme.colorScheme.error)
+            location == null -> Text(stringResource(R.string.admin_location_not_sharing), color = DealsMuted, modifier = Modifier.testTag("adminLocationText"))
             else -> {
                 val reading: LocationReading = location.reading
                 mapContent(
-                    listOf(MapPin(location.uid, AdminData.shortUserLabel(location.uid), reading.latitude, reading.longitude)),
+                    listOf(MapPin(location.uid, shortUserLabel(location.uid), reading.latitude, reading.longitude)),
                     Modifier.fillMaxWidth().height(MAP_HEIGHT_DP.dp).testTag("adminUserMap"),
                 )
                 // Always shown as text too: the map is blank without a Maps key.
                 Text(
-                    AdminFormat.coordinates(reading),
+                    AdminFormat.coordinates(reading).asString(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = DealsText,
                     modifier = Modifier.padding(top = 8.dp).testTag("adminLocationText"),
                 )
                 Text(
-                    AdminFormat.updated(reading.recordedAt, now),
+                    updated(reading.recordedAt, now),
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsMuted,
                     modifier = Modifier.testTag("adminLocationUpdated"),
@@ -588,6 +597,17 @@ private fun LocationCard(location: LiveLocationEntry?, error: Boolean, now: Long
         }
     }
 }
+
+@Composable
+private fun shortUserLabel(uid: String): String = stringResource(R.string.admin_user_label, uid.takeLast(4))
+
+@Composable
+private fun lastSeen(epochMs: Long?, now: Long): String =
+    AdminFormat.lastSeen(epochMs, now, locale = LocalConfiguration.current.locales[0]).asString()
+
+@Composable
+private fun updated(epochMs: Long, now: Long): String =
+    AdminFormat.updated(epochMs, now, locale = LocalConfiguration.current.locales[0]).asString()
 
 // ---------------------------------------------------------------- Small parts
 

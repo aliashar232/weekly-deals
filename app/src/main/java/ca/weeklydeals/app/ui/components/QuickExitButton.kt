@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.components
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +36,6 @@ fun QuickExitButton(
     ) {
         DealsIcon(DealsSymbol.Exit, DealsGreen, Modifier.size(20.dp))
         Spacer(Modifier.width(5.dp))
-        Text("Quick Exit", fontSize = 12.sp, color = DealsGreen)
+        Text(stringResource(R.string.hidden_quick_exit_70f0), fontSize = 12.sp, color = DealsGreen)
     }
 }

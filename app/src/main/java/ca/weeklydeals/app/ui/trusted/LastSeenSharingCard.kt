@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -27,8 +28,8 @@ import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
-
-private const val TOGGLE_LABEL = "Let paired trusted people see when I was last active"
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 
 /** Last-seen sharing switch for the survivor's Trusted contacts screen (#10). Off by default. */
 @Composable
@@ -37,6 +38,7 @@ fun LastSeenSharingCard(
     onToggle: (enabled: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val toggleLabel = stringResource(R.string.trusted_last_seen_toggle)
     Surface(
         modifier = modifier.fillMaxWidth().testTag("lastSeenSharingCard"),
         shape = RoundedCornerShape(14.dp),
@@ -46,7 +48,7 @@ fun LastSeenSharingCard(
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    TOGGLE_LABEL,
+                    toggleLabel,
                     modifier = Modifier.weight(1f),
                     color = DealsText,
                     fontSize = 13.sp,
@@ -58,19 +60,19 @@ fun LastSeenSharingCard(
                     onCheckedChange = onToggle,
                     enabled = !state.loading && !state.saving,
                     modifier = Modifier.testTag("lastSeenSharingToggle").semantics {
-                        contentDescription = TOGGLE_LABEL
+                        contentDescription = toggleLabel
                     },
                 )
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Off by default. Turning it off removes the stored time, so they no longer see when you were last active.",
+                stringResource(R.string.trusted_last_seen_description),
                 color = DealsMuted,
                 fontSize = 11.sp,
             )
             state.error?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it, modifier = Modifier.testTag("lastSeenSharingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
+                Text(it.asString(), modifier = Modifier.testTag("lastSeenSharingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
             }
         }
     }
@@ -91,7 +93,7 @@ private fun LastSeenSharingErrorPreview() {
         LastSeenSharingCard(
             state = LastSeenSharingUiState(
                 loading = false,
-                error = "Could not change this setting. Check your connection and try again.",
+                error = UiText.Resource(R.string.trusted_last_seen_save_error),
             ),
             onToggle = {},
             modifier = Modifier.padding(20.dp),

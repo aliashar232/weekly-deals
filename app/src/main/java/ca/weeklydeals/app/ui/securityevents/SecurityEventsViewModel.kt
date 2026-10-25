@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.ui.securityevents
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.local.entity.NoteEntity
@@ -74,7 +77,7 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
                 throw error
             } catch (_: Exception) {
                 mutableState.update {
-                    it.copy(isLoading = false, errorMessage = "Could not load your entries. Try again.")
+                    it.copy(isLoading = false, errorMessage = UiText.Resource(R.string.hidden_could_not_load_your_entries_try_again_9649))
                 }
             }
         }
@@ -89,7 +92,7 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
     ) {
         if (state.value.isSaving) return
         if (draft.body.isBlank()) {
-            mutableState.update { it.copy(actionError = "Add some details before saving.") }
+            mutableState.update { it.copy(actionError = UiText.Resource(R.string.hidden_add_some_details_before_saving_0f3f)) }
             return
         }
         mutableState.update { it.copy(isSaving = true, actionError = null) }
@@ -111,7 +114,7 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
                 throw error
             } catch (_: Exception) {
                 mutableState.update {
-                    it.copy(isSaving = false, actionError = "Could not save this entry. Your draft is still here; try again.")
+                    it.copy(isSaving = false, actionError = UiText.Resource(R.string.hidden_could_not_save_this_entry_your_draft_41e6))
                 }
             } finally {
                 photos.forEach { it.bytes.fill(0) }
@@ -130,7 +133,7 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                mutableState.update { it.copy(actionError = "Could not open this photo.") }
+                mutableState.update { it.copy(actionError = UiText.Resource(R.string.hidden_could_not_open_this_photo_eaac)) }
             }
         }
     }
@@ -156,7 +159,7 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
                 throw error
             } catch (_: Exception) {
                 mutableState.update {
-                    it.copy(isSaving = false, actionError = "Could not delete this entry. Try again.")
+                    it.copy(isSaving = false, actionError = UiText.Resource(R.string.hidden_could_not_delete_this_entry_try_again_4132))
                 }
             }
         }

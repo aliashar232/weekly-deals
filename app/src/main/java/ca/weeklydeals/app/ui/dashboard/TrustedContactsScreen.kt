@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -73,10 +77,10 @@ data class TrustedContactUiModel(
 data class TrustedContactsUiState(
     val contacts: List<TrustedContactUiModel> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val isPairingBusy: Boolean = false,
-    val pairingMessage: String? = null,
-    val pairingErrorMessage: String? = null,
+    val pairingMessage: UiText? = null,
+    val pairingErrorMessage: UiText? = null,
     val inviteCode: String? = null,
     val isSaving: Boolean = false,
     val saveRevision: Int = 0,
@@ -123,7 +127,7 @@ fun TrustedContactsScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Text(
-            "Add people you trust. Their private contact details stay in your encrypted vault.",
+            stringResource(R.string.hjc_contacts_intro),
             color = DealsMuted,
             fontSize = 14.sp,
         )
@@ -147,9 +151,9 @@ fun TrustedContactsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
-                Text("Your contacts", color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.hjc_your_contacts), color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (state.contacts.size == 1) "1 trusted contact" else "${state.contacts.size} trusted contacts",
+                    pluralStringResource(R.plurals.hjc_contact_count, state.contacts.size, state.contacts.size),
                     color = DealsMuted,
                     fontSize = 12.sp,
                 )
@@ -160,11 +164,11 @@ fun TrustedContactsScreen(
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) {
-                Text("Add contact")
+                Text(stringResource(R.string.hjc_add_contact))
             }
         }
         Spacer(Modifier.height(12.dp))
-        state.errorMessage?.let { Text(it, color = Color(0xFFB3261E)) }
+        state.errorMessage?.let { Text(it.asString(), color = Color(0xFFB3261E)) }
         when {
             state.isLoading -> TrustedContactsLoading()
             state.errorMessage != null && state.contacts.isEmpty() && !showAddForm -> TrustedContactsError(state.errorMessage, onRetry)
@@ -199,7 +203,7 @@ fun TrustedContactsScreen(
             )
         }
         TrustedContactFormDialog(
-            title = if (formContact == null) "Add trusted contact" else "Edit trusted contact",
+            title = if (formContact == null) stringResource(R.string.hjc_add_trusted) else stringResource(R.string.hjc_edit_trusted),
             initialDraft = initialDraft,
             saving = state.isSaving,
             error = state.errorMessage,
@@ -213,15 +217,15 @@ fun TrustedContactsScreen(
     pendingRemoval?.let { contact ->
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
-            title = { Text("Remove ${contact.name}?") },
-            text = { Text("This removes the contact from your trusted contacts and SOS recipient lists on this device. Existing chat history and account pairing are retained.") },
+            title = { Text(stringResource(R.string.hjc_remove_named, contact.name)) },
+            text = { Text(stringResource(R.string.hjc_remove_description)) },
             confirmButton = {
                 TextButton(
                     onClick = { onRemoveContact(contact.id); pendingRemoval = null },
                     modifier = Modifier.testTag("confirmRemoveTrustedContact"),
-                ) { Text("Remove", color = Color(0xFFB3261E)) }
+                ) { Text(stringResource(R.string.hjc_remove), color = Color(0xFFB3261E)) }
             },
-            dismissButton = { TextButton(onClick = { pendingRemoval = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingRemoval = null }) { Text(stringResource(R.string.hjc_cancel)) } },
         )
     }
 }
@@ -235,7 +239,7 @@ private fun PrivateDataNotice() {
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Text(
-            "Names, phone numbers, email addresses, and private notes stay on this device. Pairing shares only account IDs and encryption public keys.",
+            stringResource(R.string.hjc_contacts_privacy),
             modifier = Modifier.padding(12.dp),
             color = DealsGreen,
             fontSize = 12.sp,
@@ -258,10 +262,10 @@ private fun InviteCodePanel(
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text("Connect with an invite code", color = DealsText, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.hjc_connect_invite), color = DealsText, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Enter a code shared by the other account. Survivors can create one from a contact card below.",
+                stringResource(R.string.hjc_invite_intro),
                 color = DealsMuted,
                 fontSize = 12.sp,
             )
@@ -272,8 +276,8 @@ private fun InviteCodePanel(
                     code = it.uppercase().filter { char -> char in "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" }.take(20)
                 },
                 modifier = Modifier.fillMaxWidth().testTag("trustedContactInviteCode"),
-                label = { Text("Invite code") },
-                placeholder = { Text("7K3M9Q2W4X6B8C5D2FHG") },
+                label = { Text(stringResource(R.string.hjc_invite_code)) },
+                placeholder = { Text(stringResource(R.string.hjc_invite_placeholder)) },
                 singleLine = true,
                 enabled = pairingAvailable && !state.isPairingBusy,
             )
@@ -288,18 +292,18 @@ private fun InviteCodePanel(
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
             ) {
                 if (state.isPairingBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Connect account")
+                else Text(stringResource(R.string.hjc_connect_account))
             }
             OutlinedButton(
                 onClick = onRefreshPairings,
                 enabled = pairingAvailable && !state.isPairingBusy,
                 modifier = Modifier.fillMaxWidth().testTag("refreshTrustedContactPairings"),
             ) {
-                Text(if (state.isPairingBusy) "Refreshing…" else "Refresh connections")
+                Text(if (state.isPairingBusy) stringResource(R.string.hjc_refreshing) else stringResource(R.string.hjc_refresh_connections))
             }
             state.inviteCode?.let { invite ->
                 Spacer(Modifier.height(12.dp))
-                Text("Share this one-time code with your trusted contact:", color = DealsMuted, fontSize = 12.sp)
+                Text(stringResource(R.string.hjc_share_code), color = DealsMuted, fontSize = 12.sp)
                 SelectionContainer {
                     Text(
                         invite,
@@ -310,15 +314,15 @@ private fun InviteCodePanel(
                         textAlign = TextAlign.Center,
                     )
                 }
-                Text("It expires after 24 hours and can only be used once.", color = DealsMuted, fontSize = 11.sp)
+                Text(stringResource(R.string.hjc_code_expiry), color = DealsMuted, fontSize = 11.sp)
             }
             state.pairingMessage?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it, modifier = Modifier.testTag("pairingSuccess"), color = DealsGreen, fontSize = 12.sp)
+                Text(it.asString(), modifier = Modifier.testTag("pairingSuccess"), color = DealsGreen, fontSize = 12.sp)
             }
             state.pairingErrorMessage?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it, modifier = Modifier.testTag("pairingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
+                Text(it.asString(), modifier = Modifier.testTag("pairingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
             }
         }
     }
@@ -333,23 +337,23 @@ private fun TrustedContactsLoading() {
     ) {
         CircularProgressIndicator(color = DealsGreen, modifier = Modifier.size(34.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Loading your contacts...", color = DealsMuted)
+        Text(stringResource(R.string.hjc_contacts_loading), color = DealsMuted)
     }
 }
 
 @Composable
-private fun TrustedContactsError(message: String, onRetry: () -> Unit) {
+private fun TrustedContactsError(message: UiText, onRetry: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = 220.dp).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Couldn't load contacts", color = DealsText, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.hjc_contacts_load_title), color = DealsText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text(message, color = DealsMuted, textAlign = TextAlign.Center)
+        Text(message.asString(), color = DealsMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("trustedContactsRetry")) {
-            Text("Try again")
+            Text(stringResource(R.string.hjc_retry))
         }
     }
 }
@@ -366,16 +370,16 @@ private fun TrustedContactsEmpty(onAdd: () -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Your list is empty", color = DealsText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Text(stringResource(R.string.hjc_contacts_empty), color = DealsText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Add someone you trust. You can choose whether they are included in your future SOS contact list.",
+                stringResource(R.string.hjc_contacts_empty_description),
                 color = DealsMuted,
                 textAlign = TextAlign.Center,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(16.dp))
-            OutlinedButton(onClick = onAdd) { Text("Add your first contact") }
+            OutlinedButton(onClick = onAdd) { Text(stringResource(R.string.hjc_add_first_contact)) }
         }
     }
 }
@@ -390,6 +394,7 @@ private fun TrustedContactCard(
     onSetSosRecipient: (Boolean) -> Unit,
     onInvite: () -> Unit,
 ) {
+    val sosDescription = stringResource(R.string.hjc_include_named_sos, contact.name)
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("trustedContact_${contact.id}"),
         shape = RoundedCornerShape(14.dp),
@@ -412,7 +417,7 @@ private fun TrustedContactCard(
                     Text(contact.relationship, color = DealsMuted, fontSize = 12.sp)
                 }
                 ContactStatusChip(
-                    label = if (contact.paired) "Paired" else "Not paired",
+                    label = if (contact.paired) stringResource(R.string.hjc_paired) else stringResource(R.string.hjc_not_paired),
                     connected = contact.paired,
                 )
             }
@@ -423,21 +428,21 @@ private fun TrustedContactCard(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Can offer a place to stay: ${contact.safeToStay.toLabel()}",
+                stringResource(R.string.hjc_can_offer_stay, contact.safeToStay.toLabel()),
                 color = DealsMuted,
                 fontSize = 12.sp,
             )
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Include in SOS contact list", color = DealsText, fontSize = 13.sp)
-                    Text("Saved on this device", color = DealsMuted, fontSize = 11.sp)
+                    Text(stringResource(R.string.hjc_include_sos), color = DealsText, fontSize = 13.sp)
+                    Text(stringResource(R.string.hjc_device_saved), color = DealsMuted, fontSize = 11.sp)
                 }
                 Switch(
                     checked = contact.sosRecipient,
                     onCheckedChange = onSetSosRecipient,
                     modifier = Modifier.semantics {
-                        contentDescription = "Include ${contact.name} in SOS contact list"
+                        contentDescription = sosDescription
                     },
                 )
             }
@@ -447,16 +452,16 @@ private fun TrustedContactCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).testTag("editTrustedContact_${contact.id}")) { Text("Edit") }
+                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).testTag("editTrustedContact_${contact.id}")) { Text(stringResource(R.string.hjc_edit)) }
                 if (!contact.paired) {
                     OutlinedButton(
                         onClick = onInvite,
                         enabled = pairingAvailable && !pairingBusy,
                         modifier = Modifier.weight(1f).testTag("inviteTrustedContact_${contact.id}"),
-                    ) { Text(if (pairingAvailable) "Create invite" else "Invite later") }
+                    ) { Text(if (pairingAvailable) stringResource(R.string.hjc_create_invite) else stringResource(R.string.hjc_invite_later)) }
                 }
                 TextButton(onClick = onRemove, modifier = Modifier.testTag("removeTrustedContact_${contact.id}")) {
-                    Text("Remove", color = Color(0xFFB3261E))
+                    Text(stringResource(R.string.hjc_remove), color = Color(0xFFB3261E))
                 }
             }
         }
@@ -481,7 +486,7 @@ private fun TrustedContactFormDialog(
     title: String,
     initialDraft: TrustedContactDraft,
     saving: Boolean,
-    error: String?,
+    error: UiText?,
     onDismiss: () -> Unit,
     onSave: (TrustedContactDraft) -> Unit,
 ) {
@@ -505,29 +510,29 @@ private fun TrustedContactFormDialog(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                error?.let { Text(it, color = Color(0xFFB3261E)) }
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true,
+                error?.let { Text(it.asString(), color = Color(0xFFB3261E)) }
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.hjc_name)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("trustedContactName"))
                 OutlinedTextField(
                     phone,
                     { phone = it },
-                    label = { Text("Phone number") },
-                    supportingText = { Text(if (showErrors && !phoneValid) "Enter a complete number, e.g. (780) 555-1234" else "10 digits or country code, e.g. (780) 555-1234") },
+                    label = { Text(stringResource(R.string.hjc_phone)) },
+                    supportingText = { Text(if (showErrors && !phoneValid) stringResource(R.string.hjc_phone_invalid) else stringResource(R.string.hjc_phone_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("trustedContactPhone"),
                 )
-                OutlinedTextField(relationship, { relationship = it }, label = { Text("Relationship") },
+                OutlinedTextField(relationship, { relationship = it }, label = { Text(stringResource(R.string.hjc_relationship)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth().testTag("trustedContactRelationship"))
-                OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") },
+                OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.hjc_email_optional)) },
                     isError = showErrors && !emailValid,
-                    supportingText = { if (showErrors && !emailValid) Text("Enter a valid email address or leave it blank.") },
+                    supportingText = { if (showErrors && !emailValid) Text(stringResource(R.string.hjc_email_invalid)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth().testTag("trustedContactEmail"))
-                Text("Can this person offer a safe place to stay?", color = DealsText, fontSize = 12.sp)
+                Text(stringResource(R.string.hjc_safe_stay_question), color = DealsText, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        SafeToStay.UNKNOWN to "Not sure",
-                        SafeToStay.YES to "Yes",
-                        SafeToStay.NO to "No",
+                        SafeToStay.UNKNOWN to stringResource(R.string.hjc_not_sure),
+                        SafeToStay.YES to stringResource(R.string.hjc_yes),
+                        SafeToStay.NO to stringResource(R.string.hjc_no),
                     ).forEach { (value, label) ->
                         FilterChip(
                             selected = safeToStay == value,
@@ -539,16 +544,16 @@ private fun TrustedContactFormDialog(
                 OutlinedTextField(
                     privateNote,
                     { privateNote = it },
-                    label = { Text("Private note (local only)") },
+                    label = { Text(stringResource(R.string.hjc_private_note_local)) },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Include in SOS contact list", modifier = Modifier.weight(1f), color = DealsText)
+                    Text(stringResource(R.string.hjc_include_sos), modifier = Modifier.weight(1f), color = DealsText)
                     Switch(checked = sosRecipient, onCheckedChange = { sosRecipient = it })
                 }
                 if (showErrors && (name.isBlank() || relationship.isBlank())) {
-                    Text("Name and relationship are required.", color = Color(0xFFB3261E), fontSize = 12.sp)
+                    Text(stringResource(R.string.hjc_contact_required), color = Color(0xFFB3261E), fontSize = 12.sp)
                 }
             }
         },
@@ -573,9 +578,9 @@ private fun TrustedContactFormDialog(
                 modifier = Modifier.testTag("saveTrustedContact"),
                 enabled = !saving,
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
-            ) { Text("Save contact") }
+            ) { Text(stringResource(R.string.hjc_save_contact)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.hjc_cancel)) } },
     )
 }
 
@@ -589,10 +594,11 @@ private fun TrustedContactUiModel.toDraft() = TrustedContactDraft(
     sosRecipient = sosRecipient,
 )
 
+@Composable
 private fun SafeToStay.toLabel() = when (this) {
-    SafeToStay.YES -> "Yes"
-    SafeToStay.NO -> "No"
-    SafeToStay.UNKNOWN -> "Not specified"
+    SafeToStay.YES -> stringResource(R.string.hjc_yes)
+    SafeToStay.NO -> stringResource(R.string.hjc_no)
+    SafeToStay.UNKNOWN -> stringResource(R.string.hjc_unspecified)
 }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 800)
@@ -663,7 +669,7 @@ private fun TrustedContactsLoadingPreview() {
 private fun TrustedContactsErrorPreview() {
     WeeklyDealsTheme {
         TrustedContactsScreen(
-            state = TrustedContactsUiState(errorMessage = "Please try again."),
+            state = TrustedContactsUiState(errorMessage = UiText.Resource(R.string.hjc_retry)),
             pairingAvailable = false,
             onRetry = {},
             onSaveContact = { _, _ -> },

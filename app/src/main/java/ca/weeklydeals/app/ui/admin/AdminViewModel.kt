@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.ui.admin
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.admin.AdminData
@@ -37,7 +39,7 @@ data class EnrollmentUiState(
     val secretKey: String? = null,
     val qrCodeUri: String? = null,
     val busy: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
     /** Starting enrollment failed; the screen offers Retry. */
     val startFailed: Boolean = false,
     /** Chosen from the dashboard banner while not required, so it can be skipped. */
@@ -71,7 +73,7 @@ data class DashboardUiState(
     val secondFactorOff: Boolean = false,
     /** Alert ids and `assign:<uid>` keys with a request running. */
     val busyKeys: Set<String> = emptySet(),
-    val message: String? = null,
+    val message: UiText? = null,
 ) {
     val selectedUser: UserStatusEntry? get() = users.firstOrNull { it.uid == selectedUid }
 }
@@ -310,7 +312,7 @@ class AdminViewModel(
 
     fun dismissMessage() = _state.update { it.copy(dashboard = it.dashboard.copy(message = null)) }
 
-    private fun runAction(key: String, success: String, failure: String, action: suspend () -> Boolean) {
+    private fun runAction(key: String, success: UiText, failure: UiText, action: suspend () -> Boolean) {
         val dashboard = _state.value.dashboard
         if (_state.value.gate != AdminGate.Dashboard || key in dashboard.busyKeys) return
         _state.update { it.copy(dashboard = it.dashboard.copy(busyKeys = it.dashboard.busyKeys + key, message = null)) }
@@ -336,21 +338,21 @@ class AdminViewModel(
 
     companion object {
         const val CODE_LENGTH = 6
-        const val CODE_FORMAT = "Enter the 6-digit code."
-        const val CODE_REJECTED = "That code didn't work. Check the time on your phone and try again."
-        const val START_FAILED = "Could not start set-up. Check your connection, or exit and sign in again."
-        const val ENROLL_FAILED = "Could not finish set-up. Try again."
-        const val RESOLVED = "Alert resolved."
-        const val RESOLVE_FAILED = "Could not resolve the alert. Try again."
-        const val ASSIGNED = "Staff assigned."
-        const val ASSIGN_FAILED = "Could not assign staff. Try again."
-        const val NO_PROFILE = "Your staff profile isn't set up yet, so you can't be assigned."
+        val CODE_FORMAT: UiText = UiText.Resource(R.string.admin_code_format)
+        val CODE_REJECTED: UiText = UiText.Resource(R.string.admin_code_rejected)
+        val START_FAILED: UiText = UiText.Resource(R.string.admin_setup_failed)
+        val ENROLL_FAILED: UiText = UiText.Resource(R.string.admin_enroll_failed)
+        val RESOLVED: UiText = UiText.Resource(R.string.admin_resolved)
+        val RESOLVE_FAILED: UiText = UiText.Resource(R.string.admin_resolve_failed)
+        val ASSIGNED: UiText = UiText.Resource(R.string.admin_assigned)
+        val ASSIGN_FAILED: UiText = UiText.Resource(R.string.admin_assign_failed)
+        val NO_PROFILE: UiText = UiText.Resource(R.string.admin_own_profile_missing)
 
         fun assignKey(survivorUid: String) = "assign:$survivorUid"
 
-        private fun enrollmentMessage(error: AuthError): String = when (error) {
+        private fun enrollmentMessage(error: AuthError): UiText = when (error) {
             AuthError.InvalidCredentials, AuthError.InvalidEmail -> CODE_REJECTED
-            AuthError.Network -> "Can't connect right now. Check your connection and try again."
+            AuthError.Network -> UiText.Resource(R.string.admin_network_error)
             else -> ENROLL_FAILED
         }
     }

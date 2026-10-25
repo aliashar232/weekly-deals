@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.auth.AuthError
 import ca.weeklydeals.app.data.auth.AuthResult
 import ca.weeklydeals.app.ui.auth.AuthMessages
+import ca.weeklydeals.app.ui.text.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +61,6 @@ class ResetPinViewModel(
         }
     }
 
-    private fun messageFor(error: AuthError): String =
+    private fun messageFor(error: AuthError): UiText =
         if (error == AuthError.InvalidCredentials) PinMessages.WRONG_PASSWORD else AuthMessages.forError(error)
 }

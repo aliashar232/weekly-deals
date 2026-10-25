@@ -10,7 +10,15 @@ import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import ca.weeklydeals.app.data.remote.dto.MessageDto
+import com.google.firebase.Timestamp
+import java.util.Date
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class FirebaseMessageDataSourceTest {
     private val firestore = mockk<FirebaseFirestore>()
     private val auth = mockk<FirebaseAuth>()
@@ -79,5 +87,58 @@ class FirebaseMessageDataSourceTest {
         callback.captured.onEvent(snapshot, null)
         coVerify(exactly = 0) { cipher.decrypt(any(), any()) }
         coVerify(exactly = 0) { repository.receiveRemote(any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun expiryIsEncryptedWithTheMessageRatherThanWrittenAsPublicMetadata() = runTest {
+        val source = source()
+        val plaintext = slot<String>()
+        coEvery { cipher.encrypt("chosen-conversation", capture(plaintext)) } returns "encrypted-expiring-body"
+        val document = mockk<DocumentReference>()
+        val payload = slot<Map<String, Any>>()
+        every { messages.document("message-id") } returns document
+        every { document.set(capture(payload)) } returns Tasks.forResult(null)
+
+        val ciphertext = source.encrypt("chosen-conversation", MessageEntity(
+            "message-id", "chosen-conversation", true, "Private text", 1_000L, expiresAt = 5_000L,
+        ))
+        source.write("chosen-conversation", "message-id", ciphertext)
+
+        assertEquals(EncryptedMessagePayload("Private text", 5_000L), EncryptedMessagePayload.decode(plaintext.captured))
+        assertEquals(setOf("senderUid", "body", "sentAt"), payload.captured.keys)
+        assertEquals("encrypted-expiring-body", payload.captured["body"])
+    }
+
+    @Test fun listenerPassesDecryptedExpiryToTheRepositoryOnEveryReplay() {
+        val repository = mockk<MessageRepository>()
+        val received = mutableListOf<Pair<String, Long?>>()
+        val failures = mutableListOf<Throwable>()
+        runTest {
+            val source = source()
+            val query = mockk<Query>()
+            val callback = slot<EventListener<QuerySnapshot>>()
+            val snapshot = mockk<QuerySnapshot>()
+            val change = mockk<DocumentChange>()
+            val document = mockk<QueryDocumentSnapshot>()
+            val metadata = mockk<SnapshotMetadata>()
+            every { messages.orderBy("sentAt", Query.Direction.ASCENDING) } returns query
+            every { query.addSnapshotListener(capture(callback)) } returns mockk()
+            every { snapshot.documentChanges } returns listOf(change)
+            every { change.document } returns document
+            every { document.metadata } returns metadata
+            every { metadata.hasPendingWrites() } returns false
+            every { document.id } returns "expiring-message"
+            every { document.toObject(MessageDto::class.java) } returns MessageDto(senderUid = "other-uid", body = "ciphertext")
+            every { document.getTimestamp("sentAt") } returns Timestamp(Date(1_000L))
+            coEvery { cipher.decrypt("chosen-conversation", "ciphertext") } returns EncryptedMessagePayload("Gone later", 5_000L).encode()
+            coEvery { repository.receiveRemote(any(), any(), any(), any(), any(), any()) } coAnswers {
+                received += thirdArg<String>() to arg<Long?>(5)
+                true
+            }
+            source.listen("chosen-conversation", "local-conversation", repository, this, failures::add)
+            callback.captured.onEvent(snapshot, null)
+            callback.captured.onEvent(snapshot, null)
+        }
+        assertEquals(listOf("Gone later" to 5_000L, "Gone later" to 5_000L), received)
+        assertTrue(failures.isEmpty())
     }
 }

@@ -1,0 +1,46 @@
+package ca.weeklydeals.app.ui.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+
+private enum class SettingsPage { Home, History, Language, Trigger, Microphone, Erase }
+
+@Composable
+fun PrivateSettingsNavigation(
+    settings: PrivateSettingsStore,
+    history: UnlockHistoryRepository?,
+    verifyPin: suspend (String) -> Boolean,
+    eraseData: suspend () -> Boolean,
+    onErased: (Boolean) -> Unit,
+    onChangePin: () -> Unit,
+    onAlertCode: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var page by remember { mutableStateOf(SettingsPage.Home) }
+    BackHandler(page != SettingsPage.Home) { page = SettingsPage.Home }
+    Column(modifier) {
+        if (page != SettingsPage.Home) TextButton(onClick = { page = SettingsPage.Home }, Modifier.testTag("privateSettingsBack")) {
+            Text(stringResource(R.string.private_back_settings))
+        }
+        when (page) {
+            SettingsPage.Home -> SprintSettingsScreen(onChangePin, onAlertCode,
+                { page = SettingsPage.History }, { page = SettingsPage.Language },
+                { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f))
+            SettingsPage.History -> if (history != null) LoginHistoryRoute(history, Modifier.weight(1f))
+                else Text(stringResource(R.string.private_history_unavailable))
+            SettingsPage.Language -> HiddenLanguageRoute(settings, Modifier.weight(1f))
+            SettingsPage.Trigger -> TriggerPhraseRoute(settings, Modifier.weight(1f))
+            SettingsPage.Microphone -> MicrophoneSettingsScreen(modifier = Modifier.weight(1f))
+            SettingsPage.Erase -> EraseDataRoute(verifyPin, eraseData, onErased, Modifier.weight(1f))
+        }
+    }
+}

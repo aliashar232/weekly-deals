@@ -3,6 +3,7 @@ package ca.weeklydeals.app.data.local
 import android.content.Context
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.WrapKeyProvider
+import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import java.io.File
 import java.nio.file.Files
 import org.junit.After
@@ -87,6 +88,19 @@ class LocalDataEraserTest {
         eraser.erase()
 
         assertEquals("[milk 2.99]", prefs(DEAL_CACHE).getString("deals", null))
+    }
+
+    @Test
+    fun `private language and voice trigger settings file and wrapping key are erased`() {
+        // Explicit coverage prevents a future change to the eraser lists from leaving this phrase behind.
+        val phraseFile = File(keyDir, PrivateSettingsStore.FILE_NAME)
+        assertTrue(phraseFile.isFile)
+        assertTrue(PrivateSettingsStore.KEY_ALIAS in keystore.entries)
+
+        assertTrue(eraser.erase())
+
+        assertFalse(phraseFile.exists())
+        assertFalse(PrivateSettingsStore.KEY_ALIAS in keystore.entries)
     }
 
     @Test

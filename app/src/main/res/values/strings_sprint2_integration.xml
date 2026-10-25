@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_back_settings">← Settings</string>
+    <string name="private_help_subtitle">Help with using your app</string>
+    <string name="private_wallet_subtitle">Practice with test funds</string>
+    <string name="private_history_unavailable">Unlock history is unavailable. Exit and unlock again.</string>
+    <string name="private_cleanup_title">App cleanup</string>
+    <string name="private_cleanup_failed">Some app settings could not be cleared. Try the cleanup again.</string>
+    <string name="private_cleanup_retry">Try again</string>
+</resources>

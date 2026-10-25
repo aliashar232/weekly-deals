@@ -23,6 +23,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,13 +53,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Wording shown before the system permission dialog. Must read like the cover deals app. */
-const val LOCATION_RATIONALE_TITLE = "Find deals near you"
-const val LOCATION_RATIONALE_TEXT = "Weekly Deals uses your location to find deals at stores near you."
+val LOCATION_RATIONALE_TITLE = UiText.Resource(R.string.hidden_find_deals_near_you_96ef)
+val LOCATION_RATIONALE_TEXT = UiText.Resource(R.string.hidden_weekly_deals_uses_your_location_to_find_2eee)
 
 private val EmergencyRed = Color(0xFFB3261E)
 private val MinTouchTarget = 48.dp
 
-/** Stateless "Share location" screen; [ShareLocationRoute] supplies the state and callbacks. */
+/** Stateless stringResource(R.string.hidden_share_location_4c2b) screen; [ShareLocationRoute] supplies the state and callbacks. */
 @Composable
 fun ShareLocationScreen(
     state: ShareLocationUiState,
@@ -71,6 +74,7 @@ fun ShareLocationScreen(
     modifier: Modifier = Modifier,
     now: Long = System.currentTimeMillis(),
 ) {
+    val updatingLabel = stringResource(R.string.hidden_updating_location_61d5)
     Column(
         modifier
             .fillMaxWidth()
@@ -80,7 +84,7 @@ fun ShareLocationScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            "Share location",
+            stringResource(R.string.hidden_share_location_4c2b),
             style = MaterialTheme.typography.titleLarge,
             color = DealsText,
             modifier = Modifier.semantics { heading() },
@@ -102,11 +106,11 @@ fun ShareLocationScreen(
                     strokeWidth = 2.dp,
                     modifier = Modifier
                         .size(18.dp)
-                        .semantics { contentDescription = "Updating location" },
+                        .semantics { contentDescription = updatingLabel },
                 )
                 Spacer(Modifier.width(8.dp))
             }
-            Text("Update my location")
+            Text(stringResource(R.string.hidden_update_my_location_6b21))
         }
 
         if (state.permission == LocationPermissionStatus.PERMANENTLY_DENIED) {
@@ -117,7 +121,7 @@ fun ShareLocationScreen(
                     .heightIn(min = MinTouchTarget)
                     .testTag("openSettingsButton"),
             ) {
-                Text("Open settings", color = DealsGreen)
+                Text(stringResource(R.string.hidden_open_settings_fd71), color = DealsGreen)
             }
         }
 
@@ -130,13 +134,13 @@ fun ShareLocationScreen(
                     .heightIn(min = MinTouchTarget)
                     .testTag("stopSharingButton"),
             ) {
-                Text("Stop sharing", color = DealsGreen)
+                Text(stringResource(R.string.hidden_stop_sharing_0e45), color = DealsGreen)
             }
         }
 
         state.message?.let { message ->
             Text(
-                message,
+                message.asString(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = DealsText,
                 modifier = Modifier
@@ -147,9 +151,9 @@ fun ShareLocationScreen(
 
         if (state.canSendAlert) {
             HorizontalDivider(color = DealsBorder)
-            Text("Emergency", style = MaterialTheme.typography.titleMedium, color = DealsText)
+            Text(stringResource(R.string.hidden_emergency_3efe), style = MaterialTheme.typography.titleMedium, color = DealsText)
             Text(
-                "Alerts your trusted contacts with your last saved location.",
+                stringResource(R.string.hidden_alerts_your_trusted_contacts_with_your_last_32da),
                 style = MaterialTheme.typography.bodyMedium,
                 color = DealsMuted,
             )
@@ -162,7 +166,7 @@ fun ShareLocationScreen(
                     .heightIn(min = MinTouchTarget)
                     .testTag("sendEmergencyAlertButton"),
             ) {
-                Text(if (state.alertSending) "Sending alert..." else "Send emergency alert")
+                Text(if (state.alertSending) stringResource(R.string.hidden_sending_alert_a187) else stringResource(R.string.hidden_send_emergency_alert_5ddb))
             }
         }
     }
@@ -170,15 +174,15 @@ fun ShareLocationScreen(
     if (state.showRationale) {
         AlertDialog(
             onDismissRequest = onRationaleDismiss,
-            title = { Text(LOCATION_RATIONALE_TITLE) },
-            text = { Text(LOCATION_RATIONALE_TEXT) },
+            title = { Text(LOCATION_RATIONALE_TITLE.asString()) },
+            text = { Text(LOCATION_RATIONALE_TEXT.asString()) },
             confirmButton = {
                 TextButton(
                     onClick = onRationaleAccept,
                     modifier = Modifier
                         .heightIn(min = MinTouchTarget)
                         .testTag("locationRationaleContinue"),
-                ) { Text("Continue", color = DealsGreen) }
+                ) { Text(stringResource(R.string.hidden_continue_2e02), color = DealsGreen) }
             },
             dismissButton = {
                 TextButton(
@@ -186,7 +190,7 @@ fun ShareLocationScreen(
                     modifier = Modifier
                         .heightIn(min = MinTouchTarget)
                         .testTag("locationRationaleDismiss"),
-                ) { Text("Not now", color = DealsMuted) }
+                ) { Text(stringResource(R.string.hidden_not_now_e457), color = DealsMuted) }
             },
             modifier = Modifier.testTag("locationRationaleDialog"),
         )
@@ -195,15 +199,15 @@ fun ShareLocationScreen(
     if (state.showAlertConfirm) {
         AlertDialog(
             onDismissRequest = onAlertDismiss,
-            title = { Text("Send emergency alert?") },
-            text = { Text("Your trusted contacts will be alerted right away with your last saved location.") },
+            title = { Text(stringResource(R.string.hidden_send_emergency_alert_d857)) },
+            text = { Text(stringResource(R.string.hidden_your_trusted_contacts_will_be_alerted_right_42a2)) },
             confirmButton = {
                 TextButton(
                     onClick = onAlertConfirm,
                     modifier = Modifier
                         .heightIn(min = MinTouchTarget)
                         .testTag("confirmEmergencyAlert"),
-                ) { Text("Send alert", color = EmergencyRed) }
+                ) { Text(stringResource(R.string.hidden_send_alert_fa13), color = EmergencyRed) }
             },
             dismissButton = {
                 TextButton(
@@ -211,7 +215,7 @@ fun ShareLocationScreen(
                     modifier = Modifier
                         .heightIn(min = MinTouchTarget)
                         .testTag("cancelEmergencyAlert"),
-                ) { Text("Cancel", color = DealsMuted) }
+                ) { Text(stringResource(R.string.hidden_cancel_77df), color = DealsMuted) }
             },
             modifier = Modifier.testTag("emergencyAlertDialog"),
         )
@@ -230,21 +234,21 @@ private fun LastKnownCard(reading: LocationReading?, permission: LocationPermiss
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (reading == null) {
-                Text("No location saved yet", style = MaterialTheme.typography.titleMedium, color = DealsText)
+                Text(stringResource(R.string.hidden_no_location_saved_yet_aa55), style = MaterialTheme.typography.titleMedium, color = DealsText)
                 Text(
-                    "Tap \"Update my location\" to save where you are now.",
+                    stringResource(R.string.hidden_tap_update_my_location_to_save_where_faaa),
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsMuted,
                 )
             } else {
                 Text(
-                    formatUpdated(reading.recordedAt, now),
+                    formatUpdated(reading.recordedAt, now).asString(),
                     style = MaterialTheme.typography.titleMedium,
                     color = DealsText,
                     modifier = Modifier.testTag("lastKnownTime"),
                 )
                 formatAccuracy(reading.accuracyMeters)?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = DealsMuted)
+                    Text(it.asString(), style = MaterialTheme.typography.bodyMedium, color = DealsMuted)
                 }
                 Text(
                     formatCoordinates(reading),
@@ -256,7 +260,7 @@ private fun LastKnownCard(reading: LocationReading?, permission: LocationPermiss
             if (permission == LocationPermissionStatus.APPROXIMATE) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Using approximate location",
+                        stringResource(R.string.hidden_using_approximate_location_5381),
                         style = MaterialTheme.typography.labelMedium,
                         color = DealsMuted,
                         modifier = Modifier.testTag("approximateLocationNote"),
@@ -273,7 +277,7 @@ fun formatUpdated(
     now: Long,
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
-): String {
+): UiText {
     val at = Instant.ofEpochMilli(recordedAt).atZone(zone)
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val formatter = if (at.toLocalDate() == today) {
@@ -281,12 +285,12 @@ fun formatUpdated(
     } else {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
     }
-    return "Updated " + formatter.withLocale(locale).format(at)
+    return UiText.Resource(R.string.hidden_location_updated, listOf(formatter.withLocale(locale).format(at)))
 }
 
 /** "Accurate to about 12 m", or null when the provider gave no accuracy. */
-fun formatAccuracy(accuracyMeters: Double): String? =
-    if (accuracyMeters > 0.0 && accuracyMeters.isFinite()) "Accurate to about ${accuracyMeters.roundToInt()} m" else null
+fun formatAccuracy(accuracyMeters: Double): UiText? =
+    if (accuracyMeters > 0.0 && accuracyMeters.isFinite()) UiText.Resource(R.string.hidden_location_accuracy, listOf(accuracyMeters.roundToInt())) else null
 
 fun formatCoordinates(reading: LocationReading): String =
     String.format(Locale.US, "%.5f, %.5f", reading.latitude, reading.longitude)

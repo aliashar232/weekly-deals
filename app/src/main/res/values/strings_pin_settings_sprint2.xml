@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_current_format">Enter your current six-digit PIN.</string>
+    <string name="pin_new_format">Enter a six-digit PIN.</string>
+    <string name="pin_mismatch">PINs must match.</string>
+    <string name="pin_same_as_current">Choose a PIN different from your current one.</string>
+    <string name="pin_wrong_current">That isn\'t your current PIN.</string>
+    <string name="pin_change_failed">Your PIN couldn\'t be changed. Try again.</string>
+    <string name="pin_changed">Your Privacy PIN has been changed. Use the new one from now on.</string>
+    <string name="pin_password_needed">Enter your account password.</string>
+    <string name="pin_wrong_password">That password is incorrect.</string>
+    <string name="pin_reset_failed">Your PIN couldn\'t be reset on this phone.</string>
+    <string name="pin_reset_done">Your new Privacy PIN is set.</string>
+    <string name="pin_alert_format">Enter six digits.</string>
+    <string name="pin_alert_mismatch">Codes must match.</string>
+    <string name="pin_alert_same_as_pin">Choose a code different from your Privacy PIN.</string>
+    <string name="pin_alert_failed">The code couldn\'t be saved. Try again.</string>
+    <string name="pin_alert_saved">Emergency alert code saved.</string>
+    <string name="pin_alert_cleared">Emergency alert code turned off.</string>
+    <string name="pin_alert_is_pin">Choose a PIN different from your emergency alert code.</string>
+    <string name="pin_change_detail">The code you type in the search bar to open this space</string>
+    <string name="pin_alert_detail">A second code that sends an alert without opening this space</string>
+    <string name="pin_alert_intro">Type # and this code in the Weekly Deals search bar to send an emergency alert with your location to your trusted contacts. The app stays closed and the search shows \"No deals found\", so nobody nearby can tell. It must be different from your Privacy PIN.</string>
+    <string name="pin_alert_status_on">Status: on</string>
+    <string name="pin_alert_status_off">Status: off</string>
+    <string name="pin_alert_status_checking">Status: checking...</string>
+    <string name="pin_alert_new_code">New alert code</string>
+    <string name="pin_alert_code">Alert code</string>
+    <string name="pin_alert_confirm">Confirm alert code</string>
+    <string name="pin_alert_change">Change code</string>
+    <string name="pin_alert_save">Save code</string>
+    <string name="pin_alert_turn_off">Turn off</string>
+    <string name="pin_change_intro">Enter your current PIN, then choose a new one. Your saved information stays as it is.</string>
+    <string name="pin_change_action">Change PIN</string>
+    <string name="pin_current">Current PIN</string>
+    <string name="pin_new">New PIN</string>
+    <string name="pin_new_confirm">Confirm new PIN</string>
+    <string name="pin_reset_intro">A forgotten Privacy PIN can\'t be recovered. Resetting it clears anything it protected on this phone, then the new PIN takes its place.</string>
+    <string name="pin_reset_action">Reset PIN</string>
+    <string name="pin_account_password">Account password</string>
+</resources>

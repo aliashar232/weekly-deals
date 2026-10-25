@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.resources
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -27,15 +31,15 @@ fun ResourcesScreen(
     openIntent: ((Intent) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    var linkError by remember { mutableStateOf<String?>(null) }
+    var linkError by remember { mutableStateOf<UiText?>(null) }
     fun open(intent: Intent) {
         linkError = null
         try {
             if (openIntent != null) openIntent(intent) else context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            linkError = "No app is available to open this link."
+            linkError = UiText.Resource(R.string.hidden_no_app_is_available_to_open_this_b172)
         } catch (_: SecurityException) {
-            linkError = "This device could not open this link."
+            linkError = UiText.Resource(R.string.hidden_this_device_could_not_open_this_link_1f45)
         }
     }
 
@@ -45,26 +49,26 @@ fun ResourcesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Edmonton and Alberta support services", color = DealsText)
+            Text(stringResource(R.string.hidden_edmonton_and_alberta_support_services_95b1), color = DealsText)
             Spacer(Modifier.height(8.dp))
-            Text("Saved on this device for offline browsing. Calls and websites require service or a connection.",
+            Text(stringResource(R.string.hidden_saved_on_this_device_for_offline_browsing_b6fb),
                 color = DealsMuted, style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onRefresh, enabled = !state.isRefreshing,
                 modifier = Modifier.testTag("refreshResources")) {
-                Text(if (state.isRefreshing) "Refreshing..." else "Refresh directory")
+                Text(if (state.isRefreshing) stringResource(R.string.hidden_refreshing) else stringResource(R.string.hidden_refresh_directory_bbec))
             }
-            state.refreshMessage?.let { Text(it, color = DealsMuted, modifier = Modifier.testTag("resourcesRefreshMessage")) }
-            linkError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.refreshMessage?.let { Text(it.asString(), color = DealsMuted, modifier = Modifier.testTag("resourcesRefreshMessage")) }
+            linkError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
         }
         if (state.isLoading) {
             item { CircularProgressIndicator(modifier = Modifier.testTag("resourcesLoading")) }
         } else if (state.loadError != null) {
             item {
-                Text(state.loadError, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry, modifier = Modifier.testTag("resourcesRetry")) { Text("Try again") }
+                Text(state.loadError.asString(), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onRetry, modifier = Modifier.testTag("resourcesRetry")) { Text(stringResource(R.string.hidden_try_again_042c)) }
             }
         } else if (state.resources.isEmpty()) {
-            item { Text("No services saved yet. Refresh the directory to try again.") }
+            item { Text(stringResource(R.string.hidden_no_services_saved_yet_refresh_the_directory_5d59)) }
         } else {
             ResourceCategory.entries.forEach { category ->
                 val group = state.resources.filter { it.category == category }.sortedBy { it.name.lowercase() }
@@ -82,12 +86,13 @@ fun ResourcesScreen(
     }
 }
 
+@Composable
 private fun ResourceCategory.label(): String = when (this) {
-    ResourceCategory.HOTLINE -> "Hotlines"
-    ResourceCategory.SHELTER -> "Shelters"
-    ResourceCategory.LEGAL -> "Legal support"
-    ResourceCategory.COUNSELLING -> "Counselling"
-    ResourceCategory.CRISIS -> "Crisis lines"
+    ResourceCategory.HOTLINE -> stringResource(R.string.hidden_hotlines_fb79)
+    ResourceCategory.SHELTER -> stringResource(R.string.hidden_shelters_a5c3)
+    ResourceCategory.LEGAL -> stringResource(R.string.hidden_legal_support_3e7b)
+    ResourceCategory.COUNSELLING -> stringResource(R.string.hidden_counselling_9719)
+    ResourceCategory.CRISIS -> stringResource(R.string.hidden_crisis_lines_2e5e)
 }
 
 @Composable
@@ -96,22 +101,22 @@ private fun ResourceCard(resource: ResourceEntity, open: (Intent) -> Unit) {
         modifier = Modifier.fillMaxWidth().testTag("resource-" + resource.id)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(resource.name, fontWeight = FontWeight.SemiBold, color = DealsText)
-            if (resource.open24h) Text("Available 24/7", color = DealsMuted)
+            if (resource.open24h) Text(stringResource(R.string.hidden_available_24_7_29e1), color = DealsMuted)
             resource.address?.let { Text(it, color = DealsMuted) }
             resource.phone?.let { Text(it, color = DealsText) }
             resource.website?.let { Text(it, color = DealsMuted, style = MaterialTheme.typography.bodySmall) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ResourceLinks.dial(resource.phone)?.let { intent ->
                     OutlinedButton(onClick = { open(intent) },
-                        modifier = Modifier.testTag("callResource-" + resource.id)) { Text("Call") }
+                        modifier = Modifier.testTag("callResource-" + resource.id)) { Text(stringResource(R.string.hidden_call_291a)) }
                 }
                 ResourceLinks.website(resource.website)?.let { intent ->
                     OutlinedButton(onClick = { open(intent) },
-                        modifier = Modifier.testTag("websiteResource-" + resource.id)) { Text("Website") }
+                        modifier = Modifier.testTag("websiteResource-" + resource.id)) { Text(stringResource(R.string.hidden_website_2e8a)) }
                 }
             }
             if (ResourceLinks.dial(resource.phone) == null && ResourceLinks.website(resource.website) == null) {
-                Text("Contact details unavailable", color = DealsMuted)
+                Text(stringResource(R.string.hidden_contact_details_unavailable_f578), color = DealsMuted)
             }
         }
     }

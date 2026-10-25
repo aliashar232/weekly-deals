@@ -1,10 +1,13 @@
 package ca.weeklydeals.app.data.admin
 
 import ca.weeklydeals.app.ui.admin.AdminFormat
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.location.LocationReading
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.ZoneOffset
+import java.util.Locale
 
 class AdminDataTest {
 
@@ -47,18 +50,18 @@ class AdminDataTest {
     @Test
     fun `relative times`() {
         val now = 1_000_000_000_000L
-        assertEquals("Never", AdminFormat.relative(null, now))
-        assertEquals("Just now", AdminFormat.relative(now - 10_000, now))
-        assertEquals("5 min ago", AdminFormat.relative(now - 300_000, now))
-        assertEquals("2 h ago", AdminFormat.relative(now - 7_200_000, now))
-        assertEquals("Sep 7, 1:46 AM", AdminFormat.relative(now - 2 * 86_400_000L, now, ZoneOffset.UTC))
+        assertEquals(UiText.Resource(R.string.admin_time_never), AdminFormat.relative(null, now))
+        assertEquals(UiText.Resource(R.string.admin_time_now), AdminFormat.relative(now - 10_000, now))
+        assertEquals(UiText.Resource(R.string.admin_time_minutes_ago, listOf(5L)), AdminFormat.relative(now - 300_000, now))
+        assertEquals(UiText.Resource(R.string.admin_time_hours_ago, listOf(2L)), AdminFormat.relative(now - 7_200_000, now))
+        assertEquals(UiText.Dynamic("Sep 7, 1:46 AM"), AdminFormat.relative(now - 2 * 86_400_000L, now, ZoneOffset.UTC, Locale.US))
     }
 
     @Test
     fun `status labels and coordinates`() {
-        assertEquals("In danger", AdminFormat.statusLabel(UserStatus.IN_DANGER))
-        assertEquals("Safe", AdminFormat.statusLabel(UserStatus.SAFE))
-        assertEquals("No status", AdminFormat.statusLabel(UserStatus.UNKNOWN))
-        assertEquals("51.04500, -114.07000 (±12 m)", AdminFormat.coordinates(LocationReading(51.045, -114.07, 12.4, 0)))
+        assertEquals(UiText.Resource(R.string.admin_status_danger), AdminFormat.statusLabel(UserStatus.IN_DANGER))
+        assertEquals(UiText.Resource(R.string.admin_status_safe), AdminFormat.statusLabel(UserStatus.SAFE))
+        assertEquals(UiText.Resource(R.string.admin_status_unknown), AdminFormat.statusLabel(UserStatus.UNKNOWN))
+        assertEquals(UiText.Resource(R.string.admin_coordinates_accuracy, listOf("51.04500", "-114.07000", 12)), AdminFormat.coordinates(LocationReading(51.045, -114.07, 12.4, 0)))
     }
 }

@@ -1,5 +1,9 @@
 package ca.weeklydeals.app.ui.support
 
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.text.UiText
+import androidx.compose.ui.res.stringResource
+
 import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -53,7 +57,7 @@ import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 
 /**
  * Support staff inbox (#34): the case list, or the open case's thread with a reply box. A case is
- * labelled only by its case number and either "Anonymous" or the name the survivor chose to give.
+ * labelled only by its case number and either stringResource(R.string.hidden_anonymous_9bed) or the name the survivor chose to give.
  */
 @Composable
 fun SupportInboxScreen(
@@ -70,19 +74,19 @@ fun SupportInboxScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Support inbox",
+                stringResource(R.string.hidden_support_inbox_611b),
                 modifier = Modifier.weight(1f),
                 color = DealsGreen,
                 style = MaterialTheme.typography.titleLarge,
             )
             OutlinedButton(onClick = onSignOut, modifier = Modifier.testTag("supportInboxSignOut")) {
-                Text("Sign out")
+                Text(stringResource(R.string.hidden_sign_out_dc16))
             }
         }
 
         state.errorMessage?.let { message ->
             Text(
-                message,
+                message.asString(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("supportInboxError"),
                 color = Color(0xFFB3261E),
@@ -111,7 +115,7 @@ private fun ColumnScope.CaseList(
         ) {
             CircularProgressIndicator(color = DealsGreen)
             Spacer(Modifier.height(12.dp))
-            Text("Loading cases…", color = DealsMuted)
+            Text(stringResource(R.string.hidden_loading_cases_562c), color = DealsMuted)
         }
 
         state.cases.isEmpty() -> Column(
@@ -120,7 +124,7 @@ private fun ColumnScope.CaseList(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "No support cases yet",
+                stringResource(R.string.hidden_no_support_cases_yet_f960),
                 color = DealsGreen,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -172,7 +176,7 @@ private fun ColumnScope.CaseThread(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(onClick = onBack, modifier = Modifier.testTag("supportInboxBack")) { Text("Back") }
+        OutlinedButton(onClick = onBack, modifier = Modifier.testTag("supportInboxBack")) { Text(stringResource(R.string.hidden_back_b52b)) }
         Spacer(Modifier.width(12.dp))
         state.selectedCase?.let { case ->
             Column {
@@ -185,8 +189,8 @@ private fun ColumnScope.CaseThread(
     SupportThread(
         messages = state.messages,
         isLoading = state.isLoadingThread,
-        emptyTitle = "No messages in this case",
-        emptyBody = "Replies you send appear here.",
+        emptyTitle = stringResource(R.string.hidden_no_messages_in_this_case_8be7),
+        emptyBody = stringResource(R.string.hidden_replies_you_send_appear_here_02df),
         listState = listState,
     )
 
@@ -198,7 +202,7 @@ private fun ColumnScope.CaseThread(
             value = draft,
             onValueChange = { draft = it },
             modifier = Modifier.weight(1f).testTag("supportReplyInput"),
-            placeholder = { Text("Write a reply") },
+            placeholder = { Text(stringResource(R.string.hidden_write_a_reply_0a58)) },
             maxLines = 4,
             enabled = !state.isSending,
             shape = RoundedCornerShape(16.dp),
@@ -217,13 +221,14 @@ private fun ColumnScope.CaseThread(
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
         ) {
-            Text(if (state.isSending) "Sending" else "Reply")
+            Text(if (state.isSending) stringResource(R.string.hidden_sending_ceaf) else stringResource(R.string.hidden_reply_6c2b))
         }
     }
 }
 
 /** The only survivor identity staff ever see: the name they typed, or nothing. */
-private fun SupportCaseSummary.label(): String = displayName?.takeIf { it.isNotBlank() } ?: "Anonymous"
+@Composable
+private fun SupportCaseSummary.label(): String = displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.hidden_anonymous_9bed)
 
 private fun relativeTime(at: Long): String =
     DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()

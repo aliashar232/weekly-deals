@@ -79,6 +79,11 @@ android {
         buildConfig = true
     }
 
+    // MediaPipe memory-maps assets/yamnet.tflite (backlog 11.2), which needs it stored uncompressed.
+    androidResources {
+        noCompress += "tflite"
+    }
+
     testOptions {
         // android.util.Log returns defaults in JVM unit tests instead of throwing.
         unitTests.isReturnDefaultValues = true
@@ -145,6 +150,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.play.services.location)
     implementation(libs.maps.compose)
+    implementation(libs.mediapipe.tasks.audio)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)

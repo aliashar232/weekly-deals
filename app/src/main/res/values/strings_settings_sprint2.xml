@@ -46,10 +46,15 @@
     <string name="settings_mic_cover_title">Weekly Deals microphone</string>
     <string name="settings_mic_cover_body">Allow microphone access for optional voice features. You can change this permission at any time in your phone settings.</string>
     <string name="settings_mic_private_notice">When sound or voice detection is enabled, audio is processed on this phone. Android displays its microphone indicator while the microphone is in use. Background listening requires an ongoing Weekly Deals notification; dismissing this screen does not hide Android’s indicator.</string>
-    <string name="settings_mic_not_running">Granting permission alone does not start listening. Background detection is not running from this screen.</string>
+    <string name="settings_mic_not_running">Granting permission alone does not start listening. Turn on sound alerts below to start it.</string>
     <string name="settings_mic_granted">Microphone permission granted</string>
     <string name="settings_mic_missing">Microphone permission not granted</string>
     <string name="settings_mic_allow">Allow microphone</string>
     <string name="settings_mic_denied">Microphone access was not granted. You can try again or open phone settings.</string>
     <string name="settings_mic_system_settings">Open phone settings</string>
+    <string name="settings_mic_listen">Sound alerts</string>
+    <string name="settings_mic_listen_detail">Listens for gunshots, breaking glass or a crash, even after you leave the app. A detected sound starts a 10-second countdown to an alert, shown as a \"Flash deal ending soon\" notification you can cancel with \"Not interested\". While on, the \"Deal finder is on\" notification stays visible.</string>
+    <string name="settings_mic_listen_on">Listening for emergency sounds</string>
+    <string name="settings_mic_listen_off">Sound alerts are off</string>
+    <string name="settings_mic_listen_unavailable">Sound alerts stopped: the microphone isn\'t available right now. Turn them on again to retry.</string>
 </resources>

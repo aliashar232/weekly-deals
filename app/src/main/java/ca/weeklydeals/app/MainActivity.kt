@@ -172,6 +172,13 @@ class MainActivity : ComponentActivity() {
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
+                        preparationContent = { medical, modifier ->
+                            ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, medical, modifier)
+                        },
+                        medicalAlertsContent = { admin, onBack ->
+                            ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
+                                container.medicalAlertViewerUid, admin, onBack)
+                        },
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
@@ -217,6 +224,10 @@ class MainActivity : ComponentActivity() {
                                 mfa = container.adminMfaRepository,
                                 onExit = onExit,
                                 onOpenSupportInbox = onOpenSupportInbox,
+                                medicalAlertsContent = { back ->
+                                    ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
+                                        container.medicalAlertViewerUid, true, back)
+                                },
                             )
                         },
                     )
@@ -275,6 +286,8 @@ fun WeeklyDealsApp(
     onSecretAlert: () -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
     onLock: () -> Unit = {},
+    preparationContent: (@Composable (Boolean, Modifier) -> Unit)? = null,
+    medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
@@ -1040,6 +1053,7 @@ fun WeeklyDealsApp(
                     val walletState by wallet.state.collectAsStateWithLifecycle()
                     DashboardScreen(
                     startInDocuments = pendingDocumentUri != null,
+                    preparationContent = preparationContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
@@ -1355,6 +1369,7 @@ fun WeeklyDealsApp(
                         }
                     } else {
                         TrustedDashboardScreen(
+                            medicalAlertsContent = medicalAlertsContent?.let { content -> { back -> content(false, back) } },
                             state = dashboardState,
                             onRefresh = { dashboard?.refresh() },
                             onSelectPerson = { dashboard?.selectPerson(it) },

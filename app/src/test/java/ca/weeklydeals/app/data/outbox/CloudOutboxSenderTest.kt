@@ -25,10 +25,11 @@ class CloudOutboxSenderTest {
     private val reading = LocationReading(53.5461, -113.4938, 12.0, 1_000L)
     private val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
     private var callError: Exception? = null
+    private var callResult: Any? = null
     private val invoker = CallableInvoker { name, data ->
         calls += name to data
         callError?.let { throw it }
-        null
+        callResult
     }
     private val writer = FakeWriter()
     private var uid: String? = UID
@@ -40,6 +41,18 @@ class CloudOutboxSenderTest {
 
     private fun message(sender: String = UID) =
         OutboxItem(MESSAGE_ID, OutboxKind.MESSAGE, MessagePayload(sender, CONVERSATION, CIPHERTEXT).toJson(), nextAttemptAt = 0L)
+
+    @Test fun medicalSnapshotRequiresBackendAcknowledgmentAndNeverChangesOnRetry() = runTest {
+        val medical = mapOf("allergies" to "Test allergy")
+        val item = OutboxItem(ALERT_ID, OutboxKind.SOS, SosPayload(UID, null, medical).toJson(), nextAttemptAt = 0L)
+        assertEquals(SendResult.Retry, sender.send(item))
+        assertEquals(medical, calls.last().second!!["medicalInfo"])
+        callResult = mapOf("medicalAttached" to true)
+        assertEquals(SendResult.Ok, sender.send(item))
+        assertEquals(calls.first().second, calls.last().second)
+        uid = "other-account"
+        assertEquals(SendResult.Rejected, sender.send(item))
+    }
 
     // SOS
 

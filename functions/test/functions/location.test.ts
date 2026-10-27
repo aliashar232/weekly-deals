@@ -255,3 +255,45 @@ describe("sendDistressAlert", () => {
     expect(await doc(`userStatus/${uid}`)).toMatchObject({ status: "in_danger", assignedStaffUid: "staff-1" });
   });
 });
+
+
+describe("Story 38 alert-scoped medical data", () => {
+  it("stores only explicitly submitted medical fields separately and removes them on resolution", async () => {
+    await signInAs(c, "medical-owner", "survivor");
+    const result = await sendDistressAlert({ clientAlertId: "medical-alert-test", medicalInfo: { allergies: "Test allergy", medications: "Test medicine" } });
+    const id = (result.data as { alertId: string }).alertId;
+    expect((result.data as { medicalAttached: boolean }).medicalAttached).toBe(true);
+    expect(await doc(`alerts/${id}/medical/info`)).toEqual({ allergies: "Test allergy", medications: "Test medicine" });
+    expect((await doc(`alerts/${id}`))?.medicalInfo).toBeUndefined();
+    await signInAs(c, "medical-admin", "admin");
+    await adminDb().doc("config/adminSecurity").set({ mfaRequired: false });
+    await call("resolveAlert", { alertId: id });
+    expect(await doc(`alerts/${id}/medical/info`)).toBeUndefined();
+  });
+  it("does not implicitly copy medical data from a profile", async () => {
+    const uid = await signInAs(c, "private-medical-owner", "survivor");
+    await adminDb().doc(`sharedProfiles/${uid}`).set({ fields: { medicalInfo: "Private test" } });
+    const result = await sendDistressAlert({ clientAlertId: "private-medical-test" });
+    expect(await doc(`alerts/${(result.data as { alertId: string }).alertId}/medical/info`)).toBeUndefined();
+  });
+  it.each([{ secret: "extra" }, { notes: "x".repeat(1001) }, { allergies: 123 }, ["invalid"]])("rejects invalid medical payloads without creating an alert", async (medicalInfo) => {
+    await signInAs(c, "bad-medical-owner", "survivor");
+    await expectCallableError(sendDistressAlert({ clientAlertId: "invalid-medical-test", medicalInfo }), "invalid-argument");
+    expect((await adminDb().collection("alerts").get()).empty).toBe(true);
+  });
+});
+
+
+describe("medical alert Firestore-role compatibility", () => {
+  it("accepts a stored survivor role without custom claims", async () => {
+    const uid = await signInAs(c, "new-role-survivor");
+    await adminDb().doc(`users/${uid}`).set({ role: "survivor" });
+    const result = await sendDistressAlert({ clientAlertId: "new-role-medical", medicalInfo: { allergies: "Test allergy" } });
+    expect((result.data as { medicalAttached: boolean }).medicalAttached).toBe(true);
+  });
+  it("rejects stale survivor claims after the stored role changes", async () => {
+    const uid = await signInAs(c, "downgraded-survivor", "survivor");
+    await adminDb().doc(`users/${uid}`).set({ role: "trusted" });
+    await expectCallableError(sendDistressAlert({ clientAlertId: "stale-role-medical", medicalInfo: { notes: "Test note" } }), "permission-denied");
+  });
+});

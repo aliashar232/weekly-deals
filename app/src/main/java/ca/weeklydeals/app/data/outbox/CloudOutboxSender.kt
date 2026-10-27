@@ -55,7 +55,15 @@ class CloudOutboxSender(
             data["longitude"] = it.longitude
             data["accuracyMeters"] = it.accuracyMeters
         }
-        return attempt { callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data) }
+        payload.medicalInfo?.let { data["medicalInfo"] = it }
+        return attempt {
+            val result = callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data)
+            if (payload.medicalInfo != null && (result as? Map<*, *>)?.get("medicalAttached") != true) {
+                // An older backend may send the SOS while ignoring medical details. Keep the
+                // original item for retry rather than falsely confirming the full payload.
+                throw IllegalStateException("Medical attachment was not acknowledged")
+            }
+        }
     }
 
     private suspend fun sendMessage(item: OutboxItem): SendResult {

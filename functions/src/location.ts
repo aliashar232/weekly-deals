@@ -1,3 +1,4 @@
+import { medicalPayload, requireAlertSurvivor } from "./medical";
 import { createHash } from "node:crypto";
 import { DocumentReference, FieldValue, Firestore, getFirestore, Timestamp, Transaction } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/https";
@@ -126,22 +127,26 @@ export function alertIdFor(uid: string, clientAlertId: string): string {
  * Idempotent per clientAlertId: a retry returns the same alertId and changes nothing.
  * Latitude and longitude are omitted from the alert when the caller sent no location.
  */
-export const sendDistressAlert = onCall(async (request): Promise<{ alertId: string }> => {
-  const uid = requireRole(request, "survivor");
+export const sendDistressAlert = onCall(async (request): Promise<{ alertId: string; medicalAttached?: boolean }> => {
+  const uid = await requireAlertSurvivor(request);
   const clientAlertId = field(request.data, "clientAlertId");
   if (typeof clientAlertId !== "string" || !CLIENT_ALERT_ID.test(clientAlertId)) {
     throw new HttpsError("invalid-argument", "A valid client alert id is required.");
   }
   const location = optionalLocation(request.data);
+  const medical = medicalPayload(field(request.data, "medicalInfo"));
 
   const db = getFirestore();
   const alertId = alertIdFor(uid, clientAlertId);
   const alertRef = db.collection(ALERTS).doc(alertId);
   const statusRef = db.collection(USER_STATUS).doc(uid);
   const locationRef = db.collection(LIVE_LOCATIONS).doc(uid);
-  await db.runTransaction(async (tx) => {
+  const medicalAttached = await db.runTransaction(async (tx) => {
     const existing = await tx.get(alertRef);
-    if (existing.exists) return;
+    if (existing.exists) {
+      if (!medical || existing.get("status") !== "active") return false;
+      return (await tx.get(alertRef.collection("medical").doc("info"))).exists;
+    }
     const recipients = await acceptedTrustedUids(db, tx, uid);
 
     const now = FieldValue.serverTimestamp();
@@ -160,6 +165,7 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
       alert.longitude = location.longitude;
     }
     tx.create(alertRef, alert);
+    if (medical) tx.create(alertRef.collection("medical").doc("info"), medical);
     tx.set(
       statusRef,
       {
@@ -173,8 +179,9 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
     if (location) {
       tx.set(locationRef, liveLocationDoc(location, recipients));
     }
+    return medical !== null;
   });
-  return { alertId };
+  return { alertId, ...(medical ? { medicalAttached } : {}) };
 });
 
 /**
@@ -204,6 +211,7 @@ export const resolveAlert = onCall(async (request): Promise<{ alertId: string; s
     const status = statusRef ? await tx.get(statusRef) : null;
 
     const now = FieldValue.serverTimestamp();
+    tx.delete(alertRef.collection("medical").doc("info"));
     tx.update(alertRef, { status: "resolved", resolvedAt: now, resolvedBy: actorUid });
     if (statusRef && status?.exists && status.get("activeAlertId") === alertId) {
       tx.update(statusRef, { status: "safe", activeAlertId: null, updatedAt: now });

@@ -1,0 +1,5 @@
+<resources>
+    <string name="preparation_medical_title">Medical Info</string>
+    <string name="preparation_plan_title">Safety Plan</string>
+    <string name="preparation_back">Back to Your space</string>
+</resources>

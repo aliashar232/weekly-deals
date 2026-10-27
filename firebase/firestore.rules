@@ -222,6 +222,21 @@ service cloud.firestore {
     match /alerts/{alertId} {
       allow read: if isUser(resource.data.survivorUid) || isListed(resource.data.recipientUids) || isAdmin();
       allow write: if false;
+
+      // Separate from alert metadata: medical details are never readable after resolution.
+      // Client writes cannot extend lifetime, authorize viewers, or inject private profile fields.
+      match /medical/{documentId} {
+        function alert() { return get(/databases/$(database)/documents/alerts/$(alertId)).data; }
+        function pairedRecipient() {
+          let pairing = get(/databases/$(database)/documents/pairings/$(alert().survivorUid + ':' + request.auth.uid)).data;
+          return documentRole('trusted') && isListed(alert().recipientUids)
+            && pairing.status == 'accepted' && pairing.survivorUid == alert().survivorUid
+            && pairing.trustedUid == request.auth.uid;
+        }
+        allow get: if signedIn() && documentId == 'info' && alert().status == 'active'
+          && (isUser(alert().survivorUid) || isAdmin() || pairedRecipient());
+        allow list, write: if false;
+      }
     }
 
     // Pairings are created only from an accepted, high-entropy invite.

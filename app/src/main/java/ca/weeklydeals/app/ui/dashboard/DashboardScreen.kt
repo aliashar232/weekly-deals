@@ -98,6 +98,8 @@ private enum class DashboardDestination(
     ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
+    Medical(R.string.preparation_medical_title),
+    SafetyPlan(R.string.preparation_plan_title),
 }
 
 private data class DashboardFeature(
@@ -107,6 +109,8 @@ private data class DashboardFeature(
 )
 
 private val dashboardFeatures = listOf(
+    DashboardFeature(R.string.preparation_medical_title, DashboardIcon.Notes, DashboardDestination.Medical),
+    DashboardFeature(R.string.preparation_plan_title, DashboardIcon.Notes, DashboardDestination.SafetyPlan),
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
     DashboardFeature(R.string.hidden_root_share_location_4c2bf5, DashboardIcon.Location, DashboardDestination.ShareLocation),
@@ -123,6 +127,7 @@ private val dashboardFeatures = listOf(
 fun DashboardScreen(
     onQuickExit: () -> Unit,
     startInDocuments: Boolean = false,
+    preparationContent: (@Composable (Boolean, Modifier) -> Unit)? = null,
     documentsState: ca.weeklydeals.app.ui.documents.DocumentsUiState = ca.weeklydeals.app.ui.documents.DocumentsUiState(),
     pendingDocumentUri: android.net.Uri? = null,
     onPickDocument: (Boolean) -> Unit = {},
@@ -261,7 +266,7 @@ fun DashboardScreen(
                     .coerceAtLeast(112.dp)
                     .coerceAtMost(160.dp)
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("dashboardFeatures"),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 ) {
                     items(dashboardFeatures.chunked(2)) { features ->
@@ -299,6 +304,12 @@ fun DashboardScreen(
                 ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
                     onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
                     onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.preparation_back)) }
+                preparationContent?.invoke(destination == DashboardDestination.Medical, Modifier.weight(1f))
+                    ?: Text("Unlock your private store to continue.")
             }
         } else if (destination == DashboardDestination.Archive) {
             Column(Modifier.fillMaxSize().padding(padding)) {

@@ -24,11 +24,12 @@ class OutboxQueue(
     private val currentUid: () -> String?,
     private val schedule: () -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val medicalForAlert: suspend () -> Map<String, String>? = { null },
 ) : SosQueue {
 
     override suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean {
         val uid = currentUid() ?: return false
-        put(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading).toJson())
+        put(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medicalForAlert()?.toMap()).toJson())
         return true
     }
 

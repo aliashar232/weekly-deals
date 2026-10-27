@@ -54,12 +54,15 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         DocumentKeysetEntity::class,
         ca.weeklydeals.app.data.local.entity.DeletedConversationEntity::class,
         LastLocationEntity::class,
+        ca.weeklydeals.app.data.local.entity.MedicalInfoEntity::class,
+        ca.weeklydeals.app.data.local.entity.SafetyPlanEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class DealsDatabase : RoomDatabase() {
+    abstract val preparationDao: ca.weeklydeals.app.data.local.dao.PreparationDao
     abstract val profileDao: ProfileDao
     abstract val contactDao: ContactDao
     abstract val noteDao: NoteDao
@@ -113,8 +116,24 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Accept either historical v5: Production message expiry or Japesh preparation tables. */
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val hasExpiry = db.query("PRAGMA table_info(`messages`)").use { cursor ->
+                    val name = cursor.getColumnIndexOrThrow("name")
+                    var found = false
+                    while (cursor.moveToNext()) if (cursor.getString(name) == "expiresAt") found = true
+                    found
+                }
+                if (!hasExpiry) db.execSQL("ALTER TABLE `messages` ADD COLUMN `expiresAt` INTEGER")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_expiresAt` ON `messages` (`expiresAt`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `medical_info` (`id` TEXT NOT NULL, `allergies` TEXT NOT NULL, `conditions` TEXT NOT NULL, `medications` TEXT NOT NULL, `notes` TEXT NOT NULL, `attachToAlerts` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `safety_plan` (`id` TEXT NOT NULL, `safePlace` TEXT NOT NULL, `supportPeople` TEXT NOT NULL, `transport` TEXT NOT NULL, `dependents` TEXT NOT NULL, `notes` TEXT NOT NULL, `checkedItems` TEXT NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         /**
          * Overwrites deleted rows instead of leaving them in free pages, where anyone with the

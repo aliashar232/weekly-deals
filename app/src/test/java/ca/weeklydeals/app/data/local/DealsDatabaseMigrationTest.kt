@@ -8,6 +8,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import ca.weeklydeals.app.data.local.entity.LastLocationEntity
 import java.io.File
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -120,7 +121,31 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6), steps)
+    }
+
+    @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
+        createDatabase(5) { db ->
+            db.execSQL("INSERT INTO conversations (id, kind, archived) VALUES ('c1', 'TRUSTED', 0)")
+            db.execSQL("INSERT INTO messages (id, conversationId, outgoing, body, sentAt, status, expiresAt) VALUES ('m1', 'c1', 1, 'kept', 1, 'SENT', 9999999)")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals(9999999L, db.messageDao.getById("m1")?.expiresAt)
+            assertNull(db.preparationDao.medical())
+        }
+    }
+
+    @Test fun japeshVersion5KeepsMedicalAndPlanWhileAddingMessageExpiry() = runTest {
+        createDatabase(5, legacyPreparation = true) { db ->
+            db.execSQL("INSERT INTO medical_info VALUES ('me', 'Test allergy', '', '', '', 1)")
+            db.execSQL("INSERT INTO safety_plan VALUES ('me', 'Test destination', '', '', '', '', 'phone')")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals("Test allergy", db.preparationDao.medical()?.allergies)
+            assertEquals(true, db.preparationDao.medical()?.attachToAlerts)
+            assertEquals("Test destination", db.preparationDao.observePlan().first()?.safePlace)
+            assertEquals(setOf("phone"), db.preparationDao.observePlan().first()?.checkedItems)
+        }
     }
 
     private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
@@ -130,7 +155,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(5, db.openHelper.writableDatabase.version)
+            assertEquals(6, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 
@@ -143,8 +168,10 @@ class DealsDatabaseMigrationTest {
         }
     }
 
-    private fun createDatabase(version: Int, seed: (SupportSQLiteDatabase) -> Unit = {}) {
-        val exported = schema(version)
+    private fun createDatabase(version: Int, legacyPreparation: Boolean = false, seed: (SupportSQLiteDatabase) -> Unit = {}) {
+        val exported = if (legacyPreparation) {
+            JSONObject(javaClass.classLoader!!.getResourceAsStream("legacy-preparation-5.json")!!.bufferedReader().use { it.readText() }).getJSONObject("database")
+        } else schema(version)
         val config = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name(DB_NAME)
             .callback(object : SupportSQLiteOpenHelper.Callback(version) {

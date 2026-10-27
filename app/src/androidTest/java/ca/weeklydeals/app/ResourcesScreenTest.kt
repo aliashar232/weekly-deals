@@ -62,7 +62,8 @@ class ResourcesScreenTest {
                 )
             }
         }
-        ui.onNodeWithText("Resources").performScrollTo().performClick()
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Resources"))
+        ui.onNodeWithText("Resources").performClick()
         ui.onNodeWithText("Find local support").assertIsDisplayed()
         ui.onNodeWithTag("refreshResources").performClick()
         ui.runOnIdle { assertTrue(refreshed) }

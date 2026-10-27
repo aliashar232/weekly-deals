@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,14 @@ fun TrustedDashboardScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     onAcknowledgeAlert: (alertId: String) -> Unit = {},
+    medicalAlertsContent: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
+    var showMedical by remember { mutableStateOf(false) }
+    if (showMedical && medicalAlertsContent != null) {
+        BackHandler { showMedical = false }
+        medicalAlertsContent { showMedical = false }
+        return
+    }
     val selected = state.selectedPerson
     BackHandler(enabled = selected != null, onBack = onBack)
 
@@ -107,6 +115,7 @@ fun TrustedDashboardScreen(
                 )
             }
         }
+        medicalAlertsContent?.let { TextButton(onClick = { showMedical = true }) { Text("Active alert medical information") } }
         if (selected != null) {
             PersonDetail(person = selected, state = state, onOpenMessages = onOpenMessages,
                 onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh)

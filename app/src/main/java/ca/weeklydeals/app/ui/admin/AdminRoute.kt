@@ -1,6 +1,11 @@
 package ca.weeklydeals.app.ui.admin
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +33,7 @@ fun AdminRoute(
     modifier: Modifier = Modifier,
     /** Opens the support inbox (#34); null hides the button. */
     onOpenSupportInbox: (() -> Unit)? = null,
+    medicalAlertsContent: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
     val viewModel: AdminViewModel = viewModel(key = ADMIN_VIEW_MODEL_KEY) { AdminViewModel(repository, mfa) }
     LaunchedEffect(authState) { viewModel.onAuthState(authState) }
@@ -58,6 +64,12 @@ fun AdminRoute(
                 }
             }
             BackHandler(enabled = state.dashboard.selectedUid != null) { viewModel.selectUser(null) }
+            var showMedical by remember { mutableStateOf(false) }
+            if (showMedical && medicalAlertsContent != null) {
+                BackHandler { showMedical = false }
+                medicalAlertsContent { showMedical = false }
+            } else Column(Modifier.fillMaxSize()) {
+            medicalAlertsContent?.let { TextButton(onClick = { showMedical = true }) { Text("Active alert medical information") } }
             AdminDashboardScreen(
                 state = state.dashboard,
                 now = now,
@@ -75,6 +87,7 @@ fun AdminRoute(
                 ),
                 modifier = modifier,
             )
+            }
         }
     }
 }

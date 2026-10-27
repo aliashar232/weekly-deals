@@ -7,10 +7,11 @@ import org.json.JSONObject
  * What a queued SOS needs at delivery time: the account that raised it and the location, if any.
  * The item's client ID is the `clientAlertId`, so it is not repeated here.
  */
-data class SosPayload(val senderUid: String, val reading: LocationReading?) {
+data class SosPayload(val senderUid: String, val reading: LocationReading?, val medicalInfo: Map<String, String>? = null) {
 
     fun toJson(): String = JSONObject().apply {
         put(SENDER_UID, senderUid)
+        medicalInfo?.let { put("medicalInfo", JSONObject(it)) }
         reading?.let {
             put(LATITUDE, it.latitude)
             put(LONGITUDE, it.longitude)
@@ -39,7 +40,18 @@ data class SosPayload(val senderUid: String, val reading: LocationReading?) {
             } else {
                 null
             }
-            return SosPayload(obj.getString(SENDER_UID), reading)
+            val medical = if (obj.has("medicalInfo")) {
+                val fields = obj.getJSONObject("medicalInfo")
+                val allowed = setOf("allergies", "conditions", "medications", "notes")
+                fields.keys().asSequence().associateWith { key ->
+                    val value = fields.get(key)
+                    if (key !in allowed || value !is String || value.length > 1000) {
+                        throw org.json.JSONException("Invalid medical attachment")
+                    }
+                    value
+                }.takeIf { it.isNotEmpty() }
+            } else null
+            return SosPayload(obj.getString(SENDER_UID), reading, medical)
         }
     }
 }

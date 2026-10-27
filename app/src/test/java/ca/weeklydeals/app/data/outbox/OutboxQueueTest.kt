@@ -30,6 +30,16 @@ class OutboxQueueTest {
     private val queue = OutboxQueue({ dao }, { uid }, { scheduled++ }, clock = { 5_000L })
     private val reading = LocationReading(53.5461, -113.4938, 12.0, 1_000L)
 
+    @Test fun explicitMedicalConsentIsSnapshottedAtQueueTime() = runBlocking {
+        var medical: Map<String, String>? = mapOf("notes" to "Test note")
+        val medicalQueue = OutboxQueue({ dao }, { uid }, { scheduled++ }, medicalForAlert = { medical })
+        assertTrue(medicalQueue.queue("medical-alert", null))
+        medical = null
+        assertEquals(mapOf("notes" to "Test note"), SosPayload.fromJson(dao.get("medical-alert")!!.payloadJson).medicalInfo)
+        assertTrue(medicalQueue.queue("private-alert", null))
+        assertEquals(null, SosPayload.fromJson(dao.get("private-alert")!!.payloadJson).medicalInfo)
+    }
+
     @After
     fun tearDown() {
         db.close()

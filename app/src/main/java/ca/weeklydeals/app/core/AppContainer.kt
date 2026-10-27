@@ -89,6 +89,8 @@ import kotlinx.coroutines.withContext
 class AppContainer(private val context: Context) {
 
     private val firebaseClients by lazy { FirebaseSetup.connect(context) }
+    val medicalAlertFirestore get() = firebaseClients?.firestore
+    val medicalAlertViewerUid get() = firebaseClients?.auth?.currentUser?.uid
 
     /** Public cover catalogue; its lightweight local cache contains no user-specific data. */
     val dealRepository: DealRepository by lazy {
@@ -221,7 +223,8 @@ class AppContainer(private val context: Context) {
 
     /** Queues SOS alerts and chat messages until there is a connection (backlog 22.3). */
     val outboxQueue: OutboxQueue by lazy {
-        OutboxQueue({ outboxDatabase.outboxDao }, ::currentUid, OutboxScheduler(context)::enqueue)
+        OutboxQueue({ outboxDatabase.outboxDao }, ::currentUid, OutboxScheduler(context)::enqueue,
+            medicalForAlert = { preparation?.medicalForAlert() })
     }
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
@@ -346,6 +349,8 @@ class AppContainer(private val context: Context) {
     private var seeding: Job? = null
     private var expiring: Job? = null
 
+    private var preparation: ca.weeklydeals.app.data.repository.PreparationRepository? = null
+    val preparationRepository get() = preparation
     private var contacts: ContactRepository? = null
     private var notes: NoteRepository? = null
     private var profiles: ProfileRepository? = null
@@ -462,6 +467,7 @@ class AppContainer(private val context: Context) {
         val db = DealsDatabase.open(context, key)
         database = db
         databaseKey = key
+        preparation = ca.weeklydeals.app.data.repository.PreparationRepository(db.preparationDao)
         expireMessages(db)
         contacts = ContactRepository(db.contactDao)
         notes = NoteRepository(db.noteDao)
@@ -555,6 +561,7 @@ class AppContainer(private val context: Context) {
         location = null
         unlockHistory = null
         database?.close()
+        preparation = null
         database = null
         databaseKey?.let { Arrays.fill(it, 0) }
         databaseKey = null

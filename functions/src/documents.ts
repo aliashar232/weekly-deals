@@ -52,7 +52,7 @@ export const acceptDocumentCaseInvite = onCall(async (request) => {
   await db.runTransaction(async (tx) => {
     const ref = db.doc(`documentCaseInvites/${hash(code)}`);
     const invite = await tx.get(ref);
-    if (!invite.exists || invite.get("used") || invite.get("expiresAt").toMillis() <= Date.now()) throw new HttpsError("not-found", "Invite expired or already accepted.");
+    if (!invite.exists || invite.get("used") || !(invite.get("expiresAt") instanceof Timestamp) || invite.get("expiresAt").toMillis() <= Date.now()) throw new HttpsError("not-found", "Invite expired or already accepted.");
     const caseId = invite.get("caseId");
     const link = await tx.get(db.doc(`caseLinks/${caseId}`));
     if (link.get("survivorUid") === uid) throw new HttpsError("permission-denied", "Cannot pair with yourself.");

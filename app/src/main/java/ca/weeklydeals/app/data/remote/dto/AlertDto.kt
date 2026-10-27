@@ -3,9 +3,11 @@ package ca.weeklydeals.app.data.remote.dto
 import com.google.firebase.Timestamp
 
 /**
- * `alerts/{clientAlertId}` (design doc 3.3.3.d, 3.3.6). The document ID is the outbox
- * client ID, so a retried `sendSos` cannot create a second alert. Written only by Cloud
- * Functions; readable by the survivor, the recipients and admins.
+ * `alerts/{alertId}` (design doc 3.3.3.d, 3.3.6). The document ID is
+ * `sha256("alert:{survivorUid}:{clientAlertId}")`, computed by `sendDistressAlert`, so a retry
+ * with the same client alert ID cannot create a second alert. Written only by Cloud Functions;
+ * readable by the survivor, the recipients and admins. An alert sent without a location has
+ * no latitude/longitude fields, which read here as 0.0.
  * Properties are `var` with defaults so Firestore's `toObject` can build and fill it.
  */
 data class AlertDto(

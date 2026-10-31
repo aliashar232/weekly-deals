@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -73,6 +74,8 @@ import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
+import ca.weeklydeals.app.ui.components.DictationViewModel
+import ca.weeklydeals.app.ui.components.LocalDictation
 import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.admin.AdminRoute
 import ca.weeklydeals.app.ui.location.ShareLocationRoute
@@ -154,6 +157,8 @@ class MainActivity : ComponentActivity() {
             val authViewModel: AuthViewModel = viewModel {
                 AuthViewModel(container.authManager, container.adminMfaRepository)
             }
+            val dictation: DictationViewModel = viewModel { DictationViewModel(container.speechDictation) }
+            CompositionLocalProvider(LocalDictation provides dictation) {
             WeeklyDealsTheme {
                 // Keyboard edits count as activity for the auto lock (#14).
                 ReportTyping(onTyping = autoLock::touch) {
@@ -241,6 +246,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 }
+            }
             }
         }
     }
@@ -854,6 +860,20 @@ fun WeeklyDealsApp(
             if (screen != Screen.Cover) exitToCover() else searchGeneration++
         }
         onDispose { registerBackgroundExit(null) }
+    }
+    // The microphone never keeps listening behind the cover (design doc 3.2.11). The lifecycle
+    // callback matters: once the app is in the background Compose is paused, so the screen
+    // effect alone would not run until the user came back.
+    val dictation = LocalDictation.current
+    DisposableEffect(dictation, screen) {
+        onDispose { dictation?.cancel() }
+    }
+    DisposableEffect(dictation, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) dictation?.cancel()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     // The survivor's real app returns to the cover after a minute with no touch or typing (#14).
     // Trusted, admin and support screens are not part of it.

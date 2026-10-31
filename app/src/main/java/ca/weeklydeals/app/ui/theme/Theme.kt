@@ -2,36 +2,111 @@ package ca.weeklydeals.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val DealsGreen = Color(0xFF23664C)
-val DealsText = Color(0xFF1D2521)
-val DealsMuted = Color(0xFF65716A)
-val DealsBorder = Color(0xFFD5DCD7)
-val DealsSoftGreen = Color(0xFFF0F6F2)
+private val LightGreen = Color(0xFF23664C)
+private val LightText = Color(0xFF1D2521)
+private val LightMuted = Color(0xFF65716A)
+private val LightBorder = Color(0xFFD5DCD7)
+private val LightSoftGreen = Color(0xFFF0F6F2)
 
-private val DealsColors = lightColorScheme(
-    primary = DealsGreen,
+/** The only palette the cover, log-in and PIN reset screens use (design doc 3.3.7). */
+internal val DealsLightColors = lightColorScheme(
+    primary = LightGreen,
     onPrimary = Color.White,
-    primaryContainer = DealsSoftGreen,
-    onPrimaryContainer = DealsGreen,
-    secondary = DealsGreen,
+    primaryContainer = LightSoftGreen,
+    onPrimaryContainer = LightGreen,
+    secondary = LightGreen,
     onSecondary = Color.White,
+    tertiary = Color(0xFF765A28),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFF7E6),
+    onTertiaryContainer = Color(0xFF755B1B),
     background = Color.White,
-    onBackground = DealsText,
+    onBackground = LightText,
     surface = Color.White,
-    onSurface = DealsText,
-    surfaceVariant = DealsSoftGreen,
-    onSurfaceVariant = DealsMuted,
-    outline = DealsBorder,
-    outlineVariant = DealsBorder,
+    onSurface = LightText,
+    surfaceVariant = LightSoftGreen,
+    onSurfaceVariant = LightMuted,
+    surfaceContainerLow = Color(0xFFF7F9F6),
+    surfaceContainer = Color(0xFFF3F4F2),
+    surfaceContainerHigh = Color(0xFFF1F2F0),
+    outline = LightBorder,
+    outlineVariant = LightBorder,
+    error = Color(0xFFB3261E),
+    errorContainer = Color(0xFFFFECE8),
+    onErrorContainer = Color(0xFF9D2B22),
 )
+
+private val DarkGreen = Color(0xFF7FD4AC)
+private val DarkOnGreen = Color(0xFF06382A)
+private val DarkText = Color(0xFFE4E9E5)
+private val DarkMuted = Color(0xFFA9B6AE)
+private val DarkBorder = Color(0xFF4A5750)
+private val DarkSoftGreen = Color(0xFF1F3A2F)
+private val DarkBackground = Color(0xFF111513)
+
+/** The real app in dark mode. Every role the screens read is set, so no default purple shows. */
+internal val DealsDarkColors = darkColorScheme(
+    primary = DarkGreen,
+    onPrimary = DarkOnGreen,
+    primaryContainer = DarkSoftGreen,
+    onPrimaryContainer = Color(0xFFA9EBCB),
+    inversePrimary = LightGreen,
+    secondary = DarkGreen,
+    onSecondary = DarkOnGreen,
+    secondaryContainer = DarkSoftGreen,
+    onSecondaryContainer = Color(0xFFA9EBCB),
+    tertiary = Color(0xFFE3C27E),
+    onTertiary = Color(0xFF3D2E05),
+    tertiaryContainer = Color(0xFF3B2F14),
+    onTertiaryContainer = Color(0xFFF0DBA6),
+    background = DarkBackground,
+    onBackground = DarkText,
+    surface = DarkBackground,
+    onSurface = DarkText,
+    surfaceVariant = DarkSoftGreen,
+    onSurfaceVariant = DarkMuted,
+    surfaceTint = DarkGreen,
+    surfaceContainerLowest = Color(0xFF0C0F0E),
+    surfaceContainerLow = Color(0xFF171C19),
+    surfaceContainer = Color(0xFF1C221F),
+    surfaceContainerHigh = Color(0xFF242B27),
+    surfaceContainerHighest = Color(0xFF2D3531),
+    outline = DarkBorder,
+    outlineVariant = DarkBorder,
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF5C1A14),
+    onErrorContainer = Color(0xFFFFDAD5),
+)
+
+// Screens read these names, so a colour never needs to be chosen outside this file.
+val DealsGreen: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
+val DealsText: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface
+val DealsMuted: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurfaceVariant
+val DealsBorder: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outline
+val DealsSoftGreen: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primaryContainer
+val DealsPanel: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerLow
+val DealsBubble: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainer
+val DealsChip: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+val DealsIncident: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiary
+val DealsWarning: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiaryContainer
+val DealsOnWarning: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onTertiaryContainer
+val DealsWarningBorder: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)
+val DealsDanger: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
+
+/** True when the current screen is dark, for things outside Compose colours such as the map style. */
+val DealsIsDark: Boolean @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
 private val DealsTypography = Typography(
     headlineLarge = TextStyle(
@@ -85,9 +160,9 @@ private val DealsTypography = Typography(
 )
 
 @Composable
-fun WeeklyDealsTheme(content: @Composable () -> Unit) {
+fun WeeklyDealsTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = DealsColors,
+        colorScheme = if (darkTheme) DealsDarkColors else DealsLightColors,
         typography = DealsTypography,
         content = content,
     )

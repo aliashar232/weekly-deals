@@ -63,6 +63,7 @@ import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.local.entity.UnlockAttemptEntity
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.settings.HiddenAppLanguage
+import ca.weeklydeals.app.data.settings.HiddenAppTheme
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
@@ -120,6 +121,7 @@ fun SprintSettingsScreen(
     onAlertCode: () -> Unit,
     onLoginHistory: () -> Unit,
     onLanguage: () -> Unit,
+    onTheme: () -> Unit,
     onTriggerPhrase: () -> Unit,
     onMicrophone: () -> Unit,
     onEraseData: () -> Unit,
@@ -131,6 +133,7 @@ fun SprintSettingsScreen(
         SprintSettingsEntry(R.string.settings_alert_code, R.string.settings_alert_code_detail, "settingsAlertCode", onAlertCode)
         SprintSettingsEntry(R.string.settings_history, R.string.settings_history_detail, "settingsLoginHistory", onLoginHistory)
         SprintSettingsEntry(R.string.settings_language, R.string.settings_language_detail, "settingsLanguage", onLanguage)
+        SprintSettingsEntry(R.string.settings_theme, R.string.settings_theme_detail, "settingsTheme", onTheme)
         SprintSettingsEntry(R.string.settings_trigger, R.string.settings_trigger_detail, "settingsTriggerPhrase", onTriggerPhrase)
         SprintSettingsEntry(R.string.settings_microphone, R.string.settings_microphone_detail, "settingsMicrophone", onMicrophone)
         SprintSettingsEntry(R.string.settings_erase, R.string.settings_erase_detail, "settingsEraseData", onEraseData)
@@ -247,6 +250,56 @@ fun LoginHistoryRoute(repository: UnlockHistoryRepository, modifier: Modifier = 
 @Composable
 fun HiddenLanguageRoute(settings: PrivateSettingsStore, modifier: Modifier = Modifier) {
     val state by settings.state.collectAsStateWithLifecycle()
+    SettingsChoiceRoute(
+        settings = settings,
+        intro = R.string.settings_language_intro,
+        choices = HiddenAppLanguage.entries,
+        selected = state.language,
+        tag = { "language${it.name}" },
+        label = {
+            when (it) {
+                HiddenAppLanguage.DEVICE -> R.string.settings_language_device
+                HiddenAppLanguage.ENGLISH -> R.string.settings_language_english
+                HiddenAppLanguage.SPANISH -> R.string.settings_language_spanish
+            }
+        },
+        save = settings::setLanguage,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun HiddenThemeRoute(settings: PrivateSettingsStore, modifier: Modifier = Modifier) {
+    val state by settings.state.collectAsStateWithLifecycle()
+    SettingsChoiceRoute(
+        settings = settings,
+        intro = R.string.settings_theme_intro,
+        choices = HiddenAppTheme.entries,
+        selected = state.theme,
+        tag = { "theme${it.name}" },
+        label = {
+            when (it) {
+                HiddenAppTheme.SYSTEM -> R.string.settings_theme_system
+                HiddenAppTheme.LIGHT -> R.string.settings_theme_light
+                HiddenAppTheme.DARK -> R.string.settings_theme_dark
+            }
+        },
+        save = settings::setTheme,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun <T> SettingsChoiceRoute(
+    settings: PrivateSettingsStore,
+    intro: Int,
+    choices: List<T>,
+    selected: T,
+    tag: (T) -> String,
+    label: (T) -> Int,
+    save: suspend (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scope = rememberCoroutineScope()
     var ready by remember(settings) { mutableStateOf(false) }
     var failed by remember(settings) { mutableStateOf(false) }
@@ -258,29 +311,24 @@ fun HiddenLanguageRoute(settings: PrivateSettingsStore, modifier: Modifier = Mod
         try { settings.load(); ready = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
     }
     SettingsColumn(modifier) {
-        Text(stringResource(R.string.settings_language_intro), color = DealsMuted)
+        Text(stringResource(intro), color = DealsMuted)
         if (failed && !ready) {
             ErrorText(R.string.settings_load_error)
             OutlinedButton(onClick = { retry++ }) { Text(stringResource(R.string.settings_retry)) }
         } else if (!ready) CircularProgressIndicator() else {
-            HiddenAppLanguage.entries.forEach { language ->
-                val label = when (language) {
-                    HiddenAppLanguage.DEVICE -> R.string.settings_language_device
-                    HiddenAppLanguage.ENGLISH -> R.string.settings_language_english
-                    HiddenAppLanguage.SPANISH -> R.string.settings_language_spanish
-                }
+            choices.forEach { choice ->
                 val select = {
                     scope.launch {
                         busy = true
                         failed = false
                         saved = false
-                        try { settings.setLanguage(language); saved = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true } finally { busy = false }
+                        try { save(choice); saved = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true } finally { busy = false }
                     }
                     Unit
                 }
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.RadioButton, onClick = select).testTag("language${language.name}"), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = state.language == language, onClick = select, enabled = !busy)
-                    Text(stringResource(label))
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.RadioButton, onClick = select).testTag(tag(choice)), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selected == choice, onClick = select, enabled = !busy)
+                    Text(stringResource(label(choice)))
                 }
             }
             if (saved) Text(stringResource(R.string.settings_saved), color = DealsGreen)

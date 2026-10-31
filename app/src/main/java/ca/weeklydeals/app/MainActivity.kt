@@ -20,13 +20,14 @@ import ca.weeklydeals.app.ui.archive.ArchiveViewModel
 import ca.weeklydeals.app.ui.archive.ArchiveUiState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -162,6 +163,13 @@ class MainActivity : ComponentActivity() {
                             if (privateScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                             else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         },
+                        onDarkScreenChanged = { dark ->
+                            // The cover stays white on a dark phone, so its bar icons must stay dark.
+                            WindowCompat.getInsetsController(window, window.decorView).apply {
+                                isAppearanceLightStatusBars = !dark
+                                isAppearanceLightNavigationBars = !dark
+                            }
+                        },
                         registerBackgroundExit = { backgroundExit = it },
                         registerAutoLock = { exit -> if (exit != null) autoLock.start(exit) else autoLock.stop() },
                         passcodeGate = container.passcodeGate,
@@ -270,6 +278,7 @@ private enum class Screen { Cover, Login, CreateAccount, ResetPin, Dashboard, Tr
 fun WeeklyDealsApp(
     authViewModel: AuthViewModel,
     onPrivacyChanged: (Boolean) -> Unit = {},
+    onDarkScreenChanged: (Boolean) -> Unit = {},
     registerBackgroundExit: ((() -> Unit)?) -> Unit = {},
     /** Arms the auto lock with an exit while the survivor's real app is open, and disarms it with null (#14). */
     registerAutoLock: ((() -> Unit)?) -> Unit = {},
@@ -834,6 +843,12 @@ fun WeeklyDealsApp(
         onPrivacyChanged(screen != Screen.Cover)
         onDispose { }
     }
+    val hiddenScreen = screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)
+    val darkScreen = hiddenScreen && privateSettingsState.theme.isDark(isSystemInDarkTheme())
+    DisposableEffect(darkScreen) {
+        onDarkScreenChanged(darkScreen)
+        onDispose { }
+    }
     DisposableEffect(Unit) {
         registerBackgroundExit {
             if (screen != Screen.Cover) exitToCover() else searchGeneration++
@@ -892,8 +907,9 @@ fun WeeklyDealsApp(
         )
     }
 
-    HiddenAppLocale(if (screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)) privateSettingsState.language else HiddenAppLanguage.DEVICE) {
-    Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
+    HiddenAppLocale(if (hiddenScreen) privateSettingsState.language else HiddenAppLanguage.DEVICE) {
+    WeeklyDealsTheme(darkTheme = darkScreen) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
                 Screen.Cover -> CoverScreen(
@@ -1473,13 +1489,14 @@ fun WeeklyDealsApp(
                 }
             }
             if (screen == Screen.Dashboard && alertState is SoundAlertState.Counting) {
-                Column(Modifier.fillMaxSize().background(Color.White)) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     ca.weeklydeals.app.ui.components.QuickExitButton(onClick = ::exitToCover,
                         modifier = Modifier.align(androidx.compose.ui.Alignment.End).padding(16.dp))
                     AlertCountdownScreen(alertState, onCancelSoundAlert, {}, Modifier.weight(1f))
                 }
             }
         }
+    }
     }
     }
 }

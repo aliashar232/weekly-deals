@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
@@ -56,7 +56,6 @@ import kotlin.math.roundToInt
 val LOCATION_RATIONALE_TITLE = UiText.Resource(R.string.hidden_find_deals_near_you_96ef)
 val LOCATION_RATIONALE_TEXT = UiText.Resource(R.string.hidden_weekly_deals_uses_your_location_to_find_2eee)
 
-private val EmergencyRed = Color(0xFFB3261E)
 private val MinTouchTarget = 48.dp
 
 /** Stateless stringResource(R.string.hidden_share_location_4c2b) screen; [ShareLocationRoute] supplies the state and callbacks. */
@@ -102,7 +101,7 @@ fun ShareLocationScreen(
         ) {
             if (state.busy) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp,
                     modifier = Modifier
                         .size(18.dp)
@@ -160,7 +159,7 @@ fun ShareLocationScreen(
             Button(
                 onClick = onSendAlertClick,
                 enabled = !state.alertSending,
-                colors = ButtonDefaults.buttonColors(containerColor = EmergencyRed, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = MinTouchTarget)
@@ -207,7 +206,7 @@ fun ShareLocationScreen(
                     modifier = Modifier
                         .heightIn(min = MinTouchTarget)
                         .testTag("confirmEmergencyAlert"),
-                ) { Text(stringResource(R.string.hidden_send_alert_fa13), color = EmergencyRed) }
+                ) { Text(stringResource(R.string.hidden_send_alert_fa13), color = DealsDanger) }
             },
             dismissButton = {
                 TextButton(

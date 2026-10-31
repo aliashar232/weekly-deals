@@ -24,9 +24,25 @@ enum class HiddenAppLanguage(val languageTag: String) {
     }
 }
 
+/** Only the real app follows this; the cover stays light (design doc 3.3.7). */
+enum class HiddenAppTheme(val tag: String) {
+    SYSTEM("system"), LIGHT("light"), DARK("dark");
+
+    fun isDark(phoneIsDark: Boolean): Boolean = when (this) {
+        SYSTEM -> phoneIsDark
+        LIGHT -> false
+        DARK -> true
+    }
+
+    companion object {
+        fun fromTag(tag: String): HiddenAppTheme = entries.firstOrNull { it.tag == tag } ?: SYSTEM
+    }
+}
+
 data class PrivateSettingsState(
     val language: HiddenAppLanguage = HiddenAppLanguage.DEVICE,
     val triggerPhrase: String = "",
+    val theme: HiddenAppTheme = HiddenAppTheme.SYSTEM,
 )
 
 /** Device-only preferences. The phrase is encrypted under a device-bound Android Keystore key. */
@@ -40,6 +56,8 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
     }
 
     suspend fun setLanguage(language: HiddenAppLanguage) = update { copy(language = language) }
+
+    suspend fun setTheme(theme: HiddenAppTheme) = update { copy(theme = theme) }
 
     suspend fun setTriggerPhrase(phrase: String) {
         val normal = normaliseTriggerPhrase(phrase)
@@ -68,7 +86,9 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         val bytes = file.readBytes()
         require(bytes.size in 30..4096) { "Invalid settings data" }
         return DataInputStream(bytes.inputStream()).use { input ->
-            check(input.readInt() == MAGIC && input.readUnsignedByte() == VERSION)
+            check(input.readInt() == MAGIC)
+            val version = input.readUnsignedByte()
+            check(version == LEGACY_VERSION || version == VERSION)
             val ivSize = input.readUnsignedByte()
             check(ivSize == 12)
             val iv = ByteArray(ivSize).also(input::readFully)
@@ -78,7 +98,10 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
             val plaintext = cipher.doFinal(ciphertext)
             try {
                 DataInputStream(plaintext.inputStream()).use { data ->
-                    PrivateSettingsState(HiddenAppLanguage.fromTag(data.readUTF()), data.readUTF()).also {
+                    val language = HiddenAppLanguage.fromTag(data.readUTF())
+                    val phrase = data.readUTF()
+                    val theme = if (version == VERSION) HiddenAppTheme.fromTag(data.readUTF()) else HiddenAppTheme.SYSTEM
+                    PrivateSettingsState(language, phrase, theme).also {
                         check(data.available() == 0)
                         check(it.triggerPhrase.isEmpty() || isValidTriggerPhrase(it.triggerPhrase))
                     }
@@ -94,6 +117,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
             DataOutputStream(bytes).use {
                 it.writeUTF(state.language.languageTag)
                 it.writeUTF(state.triggerPhrase)
+                it.writeUTF(state.theme.tag)
             }
         }.toByteArray()
         try {
@@ -119,7 +143,8 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         const val FILE_NAME = "private_settings.bin"
         const val KEY_ALIAS = "deals_private_settings"
         private const val MAGIC = 0x44505354
-        private const val VERSION = 1
+        private const val LEGACY_VERSION = 1
+        private const val VERSION = 2
 
         fun normaliseTriggerPhrase(phrase: String): String = phrase.trim().replace(Regex("\\s+"), " ")
 

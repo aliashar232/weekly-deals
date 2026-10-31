@@ -34,7 +34,8 @@ import ca.weeklydeals.app.ui.components.DictationViewModel
 import ca.weeklydeals.app.ui.components.LocalDictation
 import ca.weeklydeals.app.ui.dashboard.ChatScreen
 import ca.weeklydeals.app.ui.dashboard.ChatUiState
-import ca.weeklydeals.app.ui.preparation.PreparationRoute
+import ca.weeklydeals.app.ui.preparation.SafetyPlanLinks
+import ca.weeklydeals.app.ui.preparation.SafetyPlanRoute
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import java.io.File
 import java.nio.file.Files
@@ -139,17 +140,18 @@ class DictationTest {
             ui.setContent {
                 WeeklyDealsTheme {
                     CompositionLocalProvider(LocalDictation provides model) {
-                        PreparationRoute(PreparationRepository(db.preparationDao), false)
+                        SafetyPlanRoute(PreparationRepository(db.preparationDao), null, SafetyPlanLinks())
                     }
                 }
             }
+            ui.waitUntil(10_000) { ui.onAllNodesWithTag("planNext").fetchSemanticsNodes().isNotEmpty() }
+            repeat(2) { ui.onNodeWithTag("planNext").performScrollTo().performClick() }
             ui.waitUntil(10_000) { ui.onAllNodesWithTag("dictate_planSafePlace").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithTag("dictate_planSafePlace").performScrollTo().performClick()
             ui.waitForIdle()
             ui.runOnIdle { speech.listener!!.onFinal("Test destination") }
             ui.waitForIdle()
             ui.onNodeWithTag("planSafePlace").assertTextContains("Test destination")
-            ui.onNodeWithTag("saveSafetyPlan").performScrollTo().performClick()
             ui.waitUntil(10_000) { runBlocking { db.preparationDao.observePlan().first()?.safePlace == "Test destination" } }
         } finally {
             db.close()

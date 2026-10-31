@@ -56,8 +56,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         LastLocationEntity::class,
         ca.weeklydeals.app.data.local.entity.MedicalInfoEntity::class,
         ca.weeklydeals.app.data.local.entity.SafetyPlanEntity::class,
+        ca.weeklydeals.app.data.local.entity.SafetyPlanContactEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -132,8 +133,23 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** The guided Safety Plan (#52): existing answers stay in their columns, the rest start empty. */
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("warningSigns", "copingSteps", "services", "saferSteps", "reasons").forEach {
+                    db.execSQL("ALTER TABLE `safety_plan` ADD COLUMN `$it` TEXT NOT NULL DEFAULT ''")
+                }
+                db.execSQL("ALTER TABLE `safety_plan` ADD COLUMN `lastStep` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `safety_plan` ADD COLUMN `completed` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `safety_plan_contacts` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`phone` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 
         /**
          * Overwrites deleted rows instead of leaving them in free pages, where anyone with the

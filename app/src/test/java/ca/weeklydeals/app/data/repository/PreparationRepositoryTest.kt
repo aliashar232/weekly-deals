@@ -49,6 +49,29 @@ class PreparationRepositoryTest {
     @Test(expected = IllegalArgumentException::class) fun invalidChecklistCannotOverwriteSavedPlan() = runTest {
         repository.savePlan(SafetyPlanEntity(checkedItems = setOf("unknown")))
     }
+    @Test(expected = IllegalArgumentException::class) fun oversizedBuilderTextIsRejected() = runTest {
+        repository.savePlan(SafetyPlanEntity(reasons = "x".repeat(1001)))
+    }
+    @Test fun planContactsKeepTheirOrderAndNeverRepeatANumber() = runTest {
+        repository.addPlanContact("  Morgan Test ", "+1 555 555 0123")
+        repository.addPlanContact("Riley Test", "+15555550124")
+        repository.addPlanContact("Same Number", "+15555550123")
+        val saved = repository.observePlanContacts().first()
+        assertEquals(listOf("Morgan Test", "Riley Test"), saved.map { it.name })
+        repository.removePlanContact(saved.first().id)
+        assertEquals(listOf("Riley Test"), repository.observePlanContacts().first().map { it.name })
+    }
+    @Test(expected = IllegalArgumentException::class) fun aContactNeedsANumber() = runTest {
+        repository.addPlanContact("Morgan Test", "not a number")
+    }
+    @Test(expected = IllegalArgumentException::class) fun aContactNeedsAName() = runTest {
+        repository.addPlanContact("   ", "+15555550123")
+    }
+    @Test fun addingPlanContactsLeavesTrustedContactsAndTheProfileAlone() = runTest {
+        repository.addPlanContact("Morgan Test", "+15555550123")
+        assertEquals(emptyList<Any>(), db.contactDao.observeAll().first())
+        assertNull(db.profileDao.get())
+    }
     @Test(expected = IllegalArgumentException::class) fun oversizedMedicalTextIsRejected() = runTest {
         repository.saveMedical(MedicalInfoEntity(notes = "x".repeat(1001)))
     }

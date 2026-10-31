@@ -186,8 +186,11 @@ class MainActivity : ComponentActivity() {
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
-                        preparationContent = { medical, modifier ->
-                            ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, medical, modifier)
+                        preparationContent = { medical, links, modifier ->
+                            if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
+                            else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
+                                container.preparationRepository, container.contactRepository, links, modifier,
+                            )
                         },
                         medicalAlertsContent = { admin, onBack ->
                             ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
@@ -302,7 +305,7 @@ fun WeeklyDealsApp(
     onSecretAlert: () -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
     onLock: () -> Unit = {},
-    preparationContent: (@Composable (Boolean, Modifier) -> Unit)? = null,
+    preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
@@ -366,6 +369,15 @@ fun WeeklyDealsApp(
     var chatOperationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var pendingDocumentUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingDocumentUri = uri }
+    // Both pickers leave the app, so their results wait here for the next unlock (#52).
+    var pendingPlanContact by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingPlanExport by remember { mutableStateOf<android.net.Uri?>(null) }
+    val planContactPicker = rememberLauncherForActivityResult(ca.weeklydeals.app.ui.preparation.PickPhoneContact()) { uri ->
+        pendingPlanContact = uri
+    }
+    val planExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        pendingPlanExport = uri
+    }
     var chatConversationId by remember { mutableStateOf<String?>(null) }
     var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
     var chatState by remember { mutableStateOf(ChatUiState()) }
@@ -424,6 +436,8 @@ fun WeeklyDealsApp(
         if (screen == Screen.Admin || screen == Screen.SupportInbox) authViewModel.signOut()
         archiveLabels = emptyMap()
         pendingDocumentUri = null
+        pendingPlanContact = null
+        pendingPlanExport = null
         chatOperationJob?.cancel()
         chatOperationJob = null
         query = ""
@@ -1091,6 +1105,20 @@ fun WeeklyDealsApp(
                     val walletState by wallet.state.collectAsStateWithLifecycle()
                     DashboardScreen(
                     startInDocuments = pendingDocumentUri != null,
+                    startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,
+                    safetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(
+                        pendingContact = pendingPlanContact,
+                        pendingExport = pendingPlanExport,
+                        pickPhoneContact = {
+                            try { planContactPicker.launch(Unit) } catch (_: android.content.ActivityNotFoundException) { }
+                        },
+                        // A neutral name: the file shows in the phone's recent files.
+                        chooseExportFile = {
+                            try { planExportPicker.launch("notes.pdf") } catch (_: android.content.ActivityNotFoundException) { }
+                        },
+                        contactHandled = { pendingPlanContact = null },
+                        exportHandled = { pendingPlanExport = null },
+                    ),
                     preparationContent = preparationContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,

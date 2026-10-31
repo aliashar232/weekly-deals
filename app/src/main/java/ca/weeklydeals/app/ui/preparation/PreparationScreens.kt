@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.weeklydeals.app.data.repository.PreparationRepository
+import ca.weeklydeals.app.ui.components.DictationStatus
+import ca.weeklydeals.app.ui.components.dictationIcon
+import ca.weeklydeals.app.ui.components.isDictating
 
 @Composable
 fun PreparationRoute(repository: PreparationRepository?, medical: Boolean, modifier: Modifier = Modifier) {
@@ -103,7 +106,11 @@ fun PreparationScreen(
 
 @Composable
 private fun PreparationField(label: String, value: String, tag: String, enabled: Boolean, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onValueChange = onChange, label = { Text(label) }, enabled = enabled,
-        isError = value.length > 1000, supportingText = { Text("${value.length}/1000") },
-        modifier = Modifier.fillMaxWidth().testTag(tag), minLines = 2)
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(value, onValueChange = onChange, label = { Text(label) }, enabled = enabled,
+            readOnly = isDictating(tag), trailingIcon = dictationIcon(tag, value, onChange, enabled),
+            isError = value.length > 1000, supportingText = { Text("${value.length}/1000") },
+            modifier = Modifier.fillMaxWidth().testTag(tag), minLines = 2)
+        DictationStatus(tag)
+    }
 }

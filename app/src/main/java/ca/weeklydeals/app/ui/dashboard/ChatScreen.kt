@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.DeliveryStatus
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.components.DictationStatus
+import ca.weeklydeals.app.ui.components.dictationIcon
+import ca.weeklydeals.app.ui.components.isDictating
 import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
@@ -95,6 +98,9 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
+    // A new id per thread: changing thread ends the dictation, so speech can't land in another chat.
+    val dictationField = "chat_${state.selectedThreadId}"
+    val dictating = isDictating(dictationField)
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { onRefreshPairings() }
     LaunchedEffect(state.selectedThreadId) { draft = "" }
@@ -235,6 +241,7 @@ fun ChatScreen(
             }
         }
 
+        DictationStatus(dictationField, Modifier.padding(horizontal = 18.dp))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Bottom,
@@ -242,6 +249,8 @@ fun ChatScreen(
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
+                readOnly = dictating,
+                trailingIcon = dictationIcon(dictationField, draft, { draft = it }, enabled = !state.isSending),
                 modifier = Modifier.weight(1f).testTag("chatMessageInput"),
                 placeholder = { Text(stringResource(R.string.chat_write_message)) },
                 maxLines = 4,
@@ -257,7 +266,7 @@ fun ChatScreen(
                         draft = ""
                     }
                 },
-                enabled = draft.isNotBlank() && !state.isSending && !state.isRefreshingPairings && state.canSend,
+                enabled = draft.isNotBlank() && !dictating && !state.isSending && !state.isRefreshingPairings && state.canSend,
                 modifier = Modifier.height(52.dp).testTag("chatSendButton"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),

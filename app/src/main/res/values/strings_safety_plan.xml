@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Seven steps in the shape of a Stanley-Brown safety plan, reworded for personal safety
+        (design doc 5.5). Guidance adapted from the Public Health Agency of Canada and Alberta's
+        family-violence supports, the sources of #41. Draft wording: review before the demo.
+    -->
+    <string name="safety_plan_my_plan">My safety plan</string>
+    <string name="safety_plan_intro">Choose steps that fit your situation and are safe to take. A trusted person or local support service can help you plan.</string>
+    <string name="safety_plan_private">Saved only in your encrypted private store on this device.</string>
+    <string name="safety_plan_step_count">Step %1$d of %2$d</string>
+    <string name="safety_plan_back">Back</string>
+    <string name="safety_plan_next">Next</string>
+    <string name="safety_plan_skip">Skip</string>
+    <string name="safety_plan_finish">Finish</string>
+    <string name="safety_plan_edit">Edit my plan</string>
+    <string name="safety_plan_call">Call</string>
+    <string name="safety_plan_remove">Remove</string>
+    <string name="safety_plan_call_notice">Calling opens your phone app, and this app locks. Calls may show in your call history.</string>
+    <string name="safety_plan_sources">Sources (opening a browser leaves the private app):</string>
+
+    <string name="safety_plan_warning_title">Warning signs</string>
+    <string name="safety_plan_warning_prompt">What tells you things may be getting unsafe?</string>
+    <string name="safety_plan_warning_examples">For example: certain moods or words, drinking, being checked on more, threats.</string>
+    <string name="safety_plan_warning_field">My warning signs</string>
+
+    <string name="safety_plan_moment_title">In the moment</string>
+    <string name="safety_plan_moment_prompt">What can you do on your own to stay as safe as you can?</string>
+    <string name="safety_plan_moment_examples">For example: keep your phone with you, move to a room with a way out, stay away from things that could be used to hurt you, use your alert code.</string>
+    <string name="safety_plan_moment_field">What I can do</string>
+
+    <string name="safety_plan_places_title">Safe places</string>
+    <string name="safety_plan_places_prompt">Where could you go if you needed to leave, and how would you get there?</string>
+    <string name="safety_plan_places_examples">For example: a friend\'s home, a shelter or a place open all night. A bus route, a taxi, or a spare key left with a neighbour.</string>
+    <string name="safety_plan_places_field">Safe destination / meeting place</string>
+    <string name="safety_plan_transport_field">Transport / exit options</string>
+
+    <string name="safety_plan_people_title">People who can help</string>
+    <string name="safety_plan_people_prompt">Who could you ask for help? Choose people you trust and who are safe to contact.</string>
+    <string name="safety_plan_people_examples">You could agree on a code word with them, so they know when you need help.</string>
+    <string name="safety_plan_people_field">People and services I can contact</string>
+    <string name="safety_plan_add_trusted">Add a trusted contact</string>
+    <string name="safety_plan_add_phone">Add from phone contacts</string>
+    <string name="safety_plan_choose_trusted">Choose a trusted contact</string>
+    <string name="safety_plan_no_trusted">You have no other trusted contacts to add.</string>
+    <string name="safety_plan_close">Close</string>
+    <string name="safety_plan_phone_notice_title">Choose from your phone?</string>
+    <string name="safety_plan_phone_notice_body">Your contacts open outside this app, so it locks while you choose. Unlock again to add the person.</string>
+
+    <string name="safety_plan_services_title">Support and crisis lines</string>
+    <string name="safety_plan_services_prompt">These services can help at any time. Add any others you use.</string>
+    <string name="safety_plan_services_examples">For example: a shelter, a counsellor or a legal clinic.</string>
+    <string name="safety_plan_services_field">Other services</string>
+    <string name="safety_plan_line_emergency">Emergency services</string>
+    <string name="safety_plan_line_crisis">Suicide Crisis Helpline</string>
+    <string name="safety_plan_line_family">Family Violence Info Line (Alberta)</string>
+    <string name="safety_plan_open_resources">See more services</string>
+
+    <string name="safety_plan_safer_title">Making things safer</string>
+    <string name="safety_plan_safer_prompt">What would make you and anyone who depends on you safer?</string>
+    <string name="safety_plan_safer_examples">For example: keep copies of documents somewhere safe, set a little money aside, teach children how to call 911.</string>
+    <string name="safety_plan_safer_field">Steps I can take</string>
+    <string name="safety_plan_dependents_field">Children, dependents, and pets</string>
+    <string name="safety_plan_checklist_title">Go-bag checklist: gather only what is safe and practical</string>
+
+    <string name="safety_plan_reasons_title">My reasons to keep going</string>
+    <string name="safety_plan_reasons_prompt">What matters most to you? It can help to read this when things are hard.</string>
+    <string name="safety_plan_reasons_examples">For example: my children, my pets, a goal, someone who believes in me.</string>
+    <string name="safety_plan_reasons_field">My reasons</string>
+    <string name="safety_plan_notes_field">My notes / next steps</string>
+
+    <string name="safety_plan_export">Save a copy as a PDF</string>
+    <string name="safety_plan_export_title">Save an unprotected copy?</string>
+    <string name="safety_plan_export_body">The PDF is not encrypted. Anyone who can open your phone, or the place you save it, can read your plan. The app locks while you choose where to save, so unlock again to finish.</string>
+    <string name="safety_plan_continue">Continue</string>
+    <string name="safety_plan_not_now">Not now</string>
+    <string name="safety_plan_exported">Your copy was saved.</string>
+    <string name="safety_plan_export_failed">Your copy could not be saved.</string>
+    <string name="safety_plan_save_failed">Changes could not be saved. Your plan is still on this screen.</string>
+    <string name="safety_plan_too_long">Use at most 1,000 characters per field.</string>
+    <string name="safety_plan_contact_failed">That contact could not be added.</string>
+    <string name="safety_plan_load_failed">Your plan could not be loaded.</string>
+    <string name="safety_plan_unlock">Unlock your private store to continue.</string>
+</resources>

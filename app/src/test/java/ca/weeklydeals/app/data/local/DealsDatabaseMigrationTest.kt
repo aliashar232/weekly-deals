@@ -121,7 +121,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -148,6 +148,26 @@ class DealsDatabaseMigrationTest {
         }
     }
 
+    @Test fun version6KeepsSafetyPlanAnswersWhenAddingTheGuidedBuilder() = runTest {
+        createDatabase(6) { db ->
+            db.execSQL("INSERT INTO safety_plan (id, safePlace, supportPeople, transport, dependents, notes, checkedItems) " +
+                "VALUES ('me', 'Test destination', 'Test person', 'Test bus', 'Test pet', 'Test note', 'phone')")
+        }
+        assertMigratedToCurrent { db ->
+            val plan = db.preparationDao.plan()!!
+            assertEquals("Test destination", plan.safePlace)
+            assertEquals("Test person", plan.supportPeople)
+            assertEquals("Test bus", plan.transport)
+            assertEquals("Test pet", plan.dependents)
+            assertEquals("Test note", plan.notes)
+            assertEquals(setOf("phone"), plan.checkedItems)
+            assertEquals("", plan.warningSigns)
+            assertEquals(0, plan.lastStep)
+            assertEquals(false, plan.completed)
+            assertEquals(emptyList<Any>(), db.preparationDao.planContacts())
+        }
+    }
+
     private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
         val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
             .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
@@ -155,7 +175,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(6, db.openHelper.writableDatabase.version)
+            assertEquals(7, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 

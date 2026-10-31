@@ -127,7 +127,9 @@ private val dashboardFeatures = listOf(
 fun DashboardScreen(
     onQuickExit: () -> Unit,
     startInDocuments: Boolean = false,
-    preparationContent: (@Composable (Boolean, Modifier) -> Unit)? = null,
+    startInSafetyPlan: Boolean = false,
+    safetyPlanLinks: ca.weeklydeals.app.ui.preparation.SafetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(),
+    preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     documentsState: ca.weeklydeals.app.ui.documents.DocumentsUiState = ca.weeklydeals.app.ui.documents.DocumentsUiState(),
     pendingDocumentUri: android.net.Uri? = null,
     onPickDocument: (Boolean) -> Unit = {},
@@ -192,7 +194,15 @@ fun DashboardScreen(
     helpContent: (@Composable (Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
 ) {
-    var destination by remember { mutableStateOf(if (startInDocuments) DashboardDestination.Documents else DashboardDestination.Home) }
+    var destination by remember {
+        mutableStateOf(
+            when {
+                startInDocuments -> DashboardDestination.Documents
+                startInSafetyPlan -> DashboardDestination.SafetyPlan
+                else -> DashboardDestination.Home
+            },
+        )
+    }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
@@ -308,7 +318,8 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.preparation_back)) }
-                preparationContent?.invoke(destination == DashboardDestination.Medical, Modifier.weight(1f))
+                val planLinks = safetyPlanLinks.copy(openResources = { destination = DashboardDestination.Resources })
+                preparationContent?.invoke(destination == DashboardDestination.Medical, planLinks, Modifier.weight(1f))
                     ?: Text("Unlock your private store to continue.")
             }
         } else if (destination == DashboardDestination.Archive) {

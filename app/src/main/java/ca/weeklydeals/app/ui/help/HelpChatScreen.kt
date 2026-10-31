@@ -31,11 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.theme.DealsBubble
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
@@ -57,7 +57,7 @@ fun HelpChatScreen(
             listState.animateScrollToItem(state.messages.size + 1)
         }
     }
-    Column(modifier.fillMaxSize().background(Color.White)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("helpChatMessages"),
@@ -85,7 +85,7 @@ fun HelpChatScreen(
             }
             items(state.messages, key = HelpChatMessage::id) { message ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromGuide) Arrangement.Start else Arrangement.End) {
-                    Surface(modifier = Modifier.fillMaxWidth(.88f), color = if (message.fromGuide) Color(0xFFF3F4F2) else DealsSoftGreen, shape = RoundedCornerShape(14.dp)) {
+                    Surface(modifier = Modifier.fillMaxWidth(.88f), color = if (message.fromGuide) DealsBubble else DealsSoftGreen, shape = RoundedCornerShape(14.dp)) {
                         Text(message.textRes?.let { stringResource(it) } ?: message.text.orEmpty(), modifier = Modifier.padding(14.dp), color = DealsText)
                     }
                 }

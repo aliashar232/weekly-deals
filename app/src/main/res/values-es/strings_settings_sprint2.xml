@@ -52,4 +52,10 @@
     <string name="settings_mic_allow">Permitir micrófono</string>
     <string name="settings_mic_denied">No se concedió el permiso. Puedes intentarlo de nuevo o abrir los ajustes del teléfono.</string>
     <string name="settings_mic_system_settings">Abrir ajustes del teléfono</string>
+    <string name="settings_theme">Apariencia</string>
+    <string name="settings_theme_detail">Elige un aspecto claro u oscuro para este espacio privado</string>
+    <string name="settings_theme_intro">Esta elección solo se aplica a la aplicación privada. Weekly Deals mantiene su aspecto habitual.</string>
+    <string name="settings_theme_system">Usar ajuste del teléfono</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
 </resources>

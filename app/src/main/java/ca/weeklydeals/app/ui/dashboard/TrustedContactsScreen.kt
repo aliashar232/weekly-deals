@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -53,8 +53,11 @@ import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.SafeToStay
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsChip
+import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsPanel
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -168,7 +171,7 @@ fun TrustedContactsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        state.errorMessage?.let { Text(it.asString(), color = Color(0xFFB3261E)) }
+        state.errorMessage?.let { Text(it.asString(), color = DealsDanger) }
         when {
             state.isLoading -> TrustedContactsLoading()
             state.errorMessage != null && state.contacts.isEmpty() && !showAddForm -> TrustedContactsError(state.errorMessage, onRetry)
@@ -223,7 +226,7 @@ fun TrustedContactsScreen(
                 TextButton(
                     onClick = { onRemoveContact(contact.id); pendingRemoval = null },
                     modifier = Modifier.testTag("confirmRemoveTrustedContact"),
-                ) { Text(stringResource(R.string.hjc_remove), color = Color(0xFFB3261E)) }
+                ) { Text(stringResource(R.string.hjc_remove), color = DealsDanger) }
             },
             dismissButton = { TextButton(onClick = { pendingRemoval = null }) { Text(stringResource(R.string.hjc_cancel)) } },
         )
@@ -258,7 +261,7 @@ private fun InviteCodePanel(
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("trustedContactPairingPanel"),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -322,7 +325,7 @@ private fun InviteCodePanel(
             }
             state.pairingErrorMessage?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it.asString(), modifier = Modifier.testTag("pairingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
+                Text(it.asString(), modifier = Modifier.testTag("pairingError"), color = DealsDanger, fontSize = 12.sp)
             }
         }
     }
@@ -363,7 +366,7 @@ private fun TrustedContactsEmpty(onAdd: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("trustedContactsEmpty"),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF7F9F6),
+        color = DealsPanel,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(
@@ -398,7 +401,7 @@ private fun TrustedContactCard(
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("trustedContact_${contact.id}"),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -461,7 +464,7 @@ private fun TrustedContactCard(
                     ) { Text(if (pairingAvailable) stringResource(R.string.hjc_create_invite) else stringResource(R.string.hjc_invite_later)) }
                 }
                 TextButton(onClick = onRemove, modifier = Modifier.testTag("removeTrustedContact_${contact.id}")) {
-                    Text(stringResource(R.string.hjc_remove), color = Color(0xFFB3261E))
+                    Text(stringResource(R.string.hjc_remove), color = DealsDanger)
                 }
             }
         }
@@ -470,7 +473,7 @@ private fun TrustedContactCard(
 
 @Composable
 private fun ContactStatusChip(label: String, connected: Boolean) {
-    Surface(shape = CircleShape, color = if (connected) DealsSoftGreen else Color(0xFFF1F2F0)) {
+    Surface(shape = CircleShape, color = if (connected) DealsSoftGreen else DealsChip) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -510,7 +513,7 @@ private fun TrustedContactFormDialog(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                error?.let { Text(it.asString(), color = Color(0xFFB3261E)) }
+                error?.let { Text(it.asString(), color = DealsDanger) }
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.hjc_name)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("trustedContactName"))
                 OutlinedTextField(
@@ -553,7 +556,7 @@ private fun TrustedContactFormDialog(
                     Switch(checked = sosRecipient, onCheckedChange = { sosRecipient = it })
                 }
                 if (showErrors && (name.isBlank() || relationship.isBlank())) {
-                    Text(stringResource(R.string.hjc_contact_required), color = Color(0xFFB3261E), fontSize = 12.sp)
+                    Text(stringResource(R.string.hjc_contact_required), color = DealsDanger, fontSize = 12.sp)
                 }
             }
         },

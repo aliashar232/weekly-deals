@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -42,7 +43,7 @@ fun LastSeenSharingCard(
     Surface(
         modifier = modifier.fillMaxWidth().testTag("lastSeenSharingCard"),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -72,7 +73,7 @@ fun LastSeenSharingCard(
             )
             state.error?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it.asString(), modifier = Modifier.testTag("lastSeenSharingError"), color = Color(0xFFB3261E), fontSize = 12.sp)
+                Text(it.asString(), modifier = Modifier.testTag("lastSeenSharingError"), color = DealsDanger, fontSize = 12.sp)
             }
         }
     }

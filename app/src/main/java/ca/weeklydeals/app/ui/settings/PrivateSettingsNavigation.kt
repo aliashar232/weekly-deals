@@ -12,7 +12,7 @@ import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 
-private enum class SettingsPage { Home, History, Language, Trigger, Microphone, Erase }
+private enum class SettingsPage { Home, History, Language, Theme, Trigger, Microphone, Erase }
 
 @Composable
 fun PrivateSettingsNavigation(
@@ -33,11 +33,12 @@ fun PrivateSettingsNavigation(
         }
         when (page) {
             SettingsPage.Home -> SprintSettingsScreen(onChangePin, onAlertCode,
-                { page = SettingsPage.History }, { page = SettingsPage.Language },
+                { page = SettingsPage.History }, { page = SettingsPage.Language }, { page = SettingsPage.Theme },
                 { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f))
             SettingsPage.History -> if (history != null) LoginHistoryRoute(history, Modifier.weight(1f))
                 else Text(stringResource(R.string.private_history_unavailable))
             SettingsPage.Language -> HiddenLanguageRoute(settings, Modifier.weight(1f))
+            SettingsPage.Theme -> HiddenThemeRoute(settings, Modifier.weight(1f))
             SettingsPage.Trigger -> TriggerPhraseRoute(settings, Modifier.weight(1f))
             SettingsPage.Microphone -> MicrophoneSettingsScreen(modifier = Modifier.weight(1f))
             SettingsPage.Erase -> EraseDataRoute(verifyPin, eraseData, onErased, Modifier.weight(1f))

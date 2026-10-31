@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -58,7 +57,7 @@ fun AlertCountdownScreen(
         }
     }
     Column(
-        modifier = modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -68,10 +67,10 @@ fun AlertCountdownScreen(
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.alert_countdown_body), color = DealsMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(32.dp))
-                Surface(color = Color(0xFFFFECE8), shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         val seconds = remainingAlertSeconds(state.endsAtMillis, now)
-                        Text(seconds.toString(), fontSize = 72.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9D2B22), modifier = Modifier.testTag("alertCountdownNumber"))
+                        Text(seconds.toString(), fontSize = 72.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.testTag("alertCountdownNumber"))
                         Text(stringResource(R.string.alert_countdown_seconds, seconds), color = DealsText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }

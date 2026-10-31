@@ -79,6 +79,10 @@ android {
         buildConfig = true
     }
 
+    lint {
+        // Spanish covers settings only until backlog 19.2; other screens fall back to English on purpose.
+        warning += "MissingTranslation"
+    }
     testOptions {
         // android.util.Log returns defaults in JVM unit tests instead of throwing.
         unitTests.isReturnDefaultValues = true

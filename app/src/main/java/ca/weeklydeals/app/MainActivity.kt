@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
@@ -323,9 +324,10 @@ fun WeeklyDealsApp(
     val context = LocalContext.current
     val privateSettings = remember { getPrivateSettingsStore() }
     val privateSettingsState = privateSettings?.state?.collectAsStateWithLifecycle()?.value ?: PrivateSettingsState()
-    val privateContext = remember(context, privateSettingsState.language) {
+    val configuration = LocalConfiguration.current
+    val privateContext = remember(context, configuration, privateSettingsState.language) {
         if (privateSettingsState.language == HiddenAppLanguage.DEVICE) context else context.createConfigurationContext(
-            android.content.res.Configuration(context.resources.configuration).apply {
+            android.content.res.Configuration(configuration).apply {
                 setLocale(java.util.Locale.forLanguageTag(privateSettingsState.language.languageTag))
             })
     }

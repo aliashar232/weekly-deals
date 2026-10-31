@@ -59,6 +59,8 @@ class MockupFlowTest {
         search("#482913")
         ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Your space").assertIsDisplayed()
+        // More tiles than fit on one screen since Medical Info and Safety Plan (#38, #41).
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Support"))
         ui.onNodeWithText("Support").assertIsDisplayed()
         screenshot("04-dashboard")
         ui.onNodeWithText("Quick Exit").performClick()

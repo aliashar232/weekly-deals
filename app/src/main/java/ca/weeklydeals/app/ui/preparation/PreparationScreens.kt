@@ -12,15 +12,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.repository.PreparationRepository
 
 @Composable
 fun PreparationRoute(repository: PreparationRepository?, medical: Boolean, modifier: Modifier = Modifier) {
     if (repository == null) { Text("Unlock your private store to continue.", modifier); return }
-    val store = remember(repository) { ViewModelStore() }
-    val model = remember(repository) { PreparationViewModel(repository).also { store.put("preparation", it) } }
-    DisposableEffect(store) { onDispose { store.clear() } }
+    val owner = remember(repository) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    val model = viewModel<PreparationViewModel>(viewModelStoreOwner = owner) { PreparationViewModel(repository) }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     val state by model.state.collectAsStateWithLifecycle()
     PreparationScreen(state, medical, model::saveMedical, model::savePlan, modifier)
 }

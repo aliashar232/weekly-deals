@@ -1226,7 +1226,7 @@ fun WeeklyDealsApp(
                     onCreateDocumentInvite = { documentModel?.createInvite() },
                     onAcceptDocumentInvite = { documentModel?.acceptInvite(it) },
                     onRefreshDocuments = { documentModel?.refresh() },
-                    onShareDocument = { id, case -> documentModel?.share(id, case) },
+                    onShareDocument = { id, case, trusted -> documentModel?.share(id, case, trusted) },
                     onRevokeDocument = { documentModel?.revoke(it) },
                     onPreviewDocument = { documentModel?.preview(it) },
                     onPreviewSharedDocument = { documentModel?.previewShared(it) },
@@ -1538,6 +1538,19 @@ fun WeeklyDealsApp(
                             TrustedDashboardViewModel(gateway)
                         }
                     } else null
+                    var trustedDocumentsOpen by remember { mutableStateOf(false) }
+                    val trustedDocumentContext = LocalContext.current.applicationContext
+                    val trustedSharing = remember { getDocumentSharing() }
+                    val trustedDocuments = if (trustedSharing != null) {
+                        viewModel<DocumentsViewModel>(viewModelStoreOwner = trustedOwner) {
+                            DocumentsViewModel(trustedDocumentContext, null, trustedSharing, getCurrentRole)
+                        }
+                    } else null
+                    val trustedDocumentsState = trustedDocuments?.state?.collectAsStateWithLifecycle()?.value
+                        ?: DocumentsUiState(role = Role.TRUSTED, error = UiText.Resource(R.string.hidden_root_document_sharing_is_unavailable_50db96))
+                    BackHandler(enabled = trustedDocumentsOpen) {
+                        if (trustedDocumentsState.preview != null) trustedDocuments?.closePreview() else trustedDocumentsOpen = false
+                    }
                     val dashboardState = dashboard?.state?.collectAsStateWithLifecycle()?.value
                         ?: TrustedDashboardUiState(
                             loading = false,
@@ -1563,6 +1576,22 @@ fun WeeklyDealsApp(
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                    } else if (trustedDocumentsOpen) {
+                        DocumentsScreen(
+                            state = trustedDocumentsState,
+                            pendingUri = null,
+                            onPick = {},
+                            onImport = { _, _, _ -> },
+                            onCreateInvite = {},
+                            onAcceptInvite = {},
+                            onRefresh = { trustedDocuments?.refresh() },
+                            onShare = { _, _, _ -> },
+                            onRevoke = {},
+                            onPreview = {},
+                            onPreviewShared = { trustedDocuments?.previewShared(it) },
+                            onClosePreview = { trustedDocuments?.closePreview() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     } else {
                         TrustedDashboardScreen(
                             medicalAlertsContent = medicalAlertsContent?.let { content -> { back -> content(false, back) } },
@@ -1570,6 +1599,7 @@ fun WeeklyDealsApp(
                             onRefresh = { dashboard?.refresh() },
                             onSelectPerson = { dashboard?.selectPerson(it) },
                             onAcknowledgeAlert = { dashboard?.acknowledgeAlert(it) },
+                            onOpenDocuments = { trustedDocuments?.refresh(); trustedDocumentsOpen = true },
                             onBack = { dashboard?.clearSelection() },
                             onOpenMessages = { conversationId ->
                                 selectedChatThreadId = conversationId
@@ -1642,7 +1672,7 @@ fun WeeklyDealsApp(
                                 onCreateInvite = {},
                                 onAcceptInvite = { documents?.acceptInvite(it) },
                                 onRefresh = { documents?.refresh() },
-                                onShare = { _, _ -> },
+                                onShare = { _, _, _ -> },
                                 onRevoke = {},
                                 onPreview = {},
                                 onPreviewShared = { documents?.previewShared(it) },

@@ -75,15 +75,32 @@ export const listDocumentCases = onCall(async (request) => {
   })) };
 });
 
+/** Wrapped file keys for paired trusted contacts: uid to ciphertext only that contact can open. */
+function trustedKeysFrom(value: unknown): Record<string, string> {
+  if (value === undefined) return {};
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpsError("invalid-argument", "Invalid encrypted document metadata.");
+  const entries = Object.entries(value);
+  if (entries.length > 10 || entries.some(([uid, key]) => !/^[a-zA-Z0-9_-]{1,128}$/.test(uid) || !validWrappedKey(key))) {
+    throw new HttpsError("invalid-argument", "Invalid encrypted document metadata.");
+  }
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+function validWrappedKey(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(value) && value.length >= 60 && value.length <= 512;
+}
+
+/** One file key per upload, wrapped per recipient: an admin case, trusted contacts, or both (29.3). */
 export const publishSharedDocument = onCall(async (request) => {
   const uid = await role(request, "survivor");
   const docId = id(request.data?.docId);
-  const caseId = id(request.data?.caseId);
+  const caseId = request.data?.caseId === undefined ? null : id(request.data.caseId);
   const wrappedKey = request.data?.wrappedKey;
+  const trustedKeys = trustedKeysFrom(request.data?.trustedKeys);
   const fileName = request.data?.fileName;
   const mimeType = request.data?.mimeType;
   const category = request.data?.category;
-  if (typeof wrappedKey !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(wrappedKey) || wrappedKey.length < 60 || wrappedKey.length > 512 ||
+  if ((caseId === null && Object.keys(trustedKeys).length === 0) ||
+      (caseId !== null && !validWrappedKey(wrappedKey)) ||
       typeof fileName !== "string" || !fileName.trim() || fileName.length > 255 ||
       typeof mimeType !== "string" || mimeType.length > 128 ||
       !["ID", "PASSPORT", "MEDICAL", "LEGAL", "PHOTO", "OTHER"].includes(category)) throw new HttpsError("invalid-argument", "Invalid encrypted document metadata.");
@@ -92,12 +109,25 @@ export const publishSharedDocument = onCall(async (request) => {
   if (metadata.contentType !== "application/octet-stream" || Number(metadata.size) > 10 * 1024 * 1024 || Number(metadata.size) < 29) throw new HttpsError("invalid-argument", "Encrypted upload required.");
   const db = getFirestore();
   await db.runTransaction(async (tx) => {
-    const link = await tx.get(db.doc(`caseLinks/${caseId}`));
     const existing = await tx.get(db.doc(`sharedDocs/${docId}`));
-    if (link.get("survivorUid") !== uid || link.get("status") !== "accepted" ||
-        (existing.exists && existing.get("ownerUid") !== uid)) throw new HttpsError("permission-denied", "An accepted support-case pairing is required.");
-    tx.set(db.doc(`sharedDocs/${docId}`), { ownerUid: uid, allowedUids: [link.get("adminUid")],
-      caseId, storagePath: path, wrappedKey, fileName, mimeType, category, sharedAt: FieldValue.serverTimestamp() });
+    if (existing.exists && existing.get("ownerUid") !== uid) throw new HttpsError("permission-denied", "An accepted pairing is required.");
+    const allowedUids: string[] = [];
+    const row: Record<string, unknown> = { ownerUid: uid, storagePath: path, fileName, mimeType, category, sharedAt: FieldValue.serverTimestamp() };
+    if (caseId !== null) {
+      const link = await tx.get(db.doc(`caseLinks/${caseId}`));
+      if (link.get("survivorUid") !== uid || link.get("status") !== "accepted") throw new HttpsError("permission-denied", "An accepted support-case pairing is required.");
+      allowedUids.push(link.get("adminUid"));
+      row.caseId = caseId;
+      row.wrappedKey = wrappedKey;
+    }
+    for (const trustedUid of Object.keys(trustedKeys)) {
+      const pairing = await tx.get(db.doc(`pairings/${uid}:${trustedUid}`));
+      if (!pairing.exists || pairing.get("status") !== "accepted") throw new HttpsError("permission-denied", "An accepted pairing is required.");
+      allowedUids.push(trustedUid);
+    }
+    if (Object.keys(trustedKeys).length > 0) row.trustedKeys = trustedKeys;
+    // set replaces the row: recipients left out of a new share lose access to the new file key.
+    tx.set(db.doc(`sharedDocs/${docId}`), { ...row, allowedUids });
   });
   return { shared: true };
 });

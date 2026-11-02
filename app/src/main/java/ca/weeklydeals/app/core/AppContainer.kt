@@ -217,7 +217,7 @@ class AppContainer(private val context: Context) {
         get() = firebaseClients?.let { clients ->
             val storage = clients.storage ?: return@let null
             conversationCipher?.let { cipher ->
-                FirebaseDocumentSharing(clients.functions, clients.firestore, storage, clients.auth, cipher)
+                FirebaseDocumentSharing(clients.functions, clients.firestore, storage, clients.auth, cipher, firebasePairingDataSource)
             }
         }
 

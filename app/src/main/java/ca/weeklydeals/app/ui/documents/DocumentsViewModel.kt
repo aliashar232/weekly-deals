@@ -17,7 +17,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
 data class DocumentPreview(val name: String, val type: String, val bytes: ByteArray)
-data class DocumentsUiState(val documents: List<DocumentEntity> = emptyList(), val role: Role? = null,
+data class DocumentsUiState(val trustedContacts: List<DocumentTrustedContact> = emptyList(), val documents: List<DocumentEntity> = emptyList(), val role: Role? = null,
     val cases: List<DocumentCase> = emptyList(), val shared: List<SharedDocument> = emptyList(),
     val busy: Boolean = false, val status: UiText? = null, val error: UiText? = null,
     val invite: String? = null, val preview: DocumentPreview? = null, val confirmedShared: Set<String> = emptySet(),
@@ -65,8 +65,12 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
             if (role == Role.SURVIVOR) vault().observeAll().first().forEach { row ->
                 if (row.shared != (row.id in confirmed)) vault().setShared(row.id, row.id in confirmed)
             }
+            val trusted = if (role == Role.SURVIVOR) service.trustedContacts() else emptyList()
             val verified = if (role == Role.SURVIVOR) vault().observeAll().first().map { it.id }.toSet() else emptySet()
-            mutable.update { it.copy(cases = cases, shared = shared, confirmedShared = confirmed, verifiedIds = verified) }
+            mutable.update { it.copy(cases = cases, shared = shared, confirmedShared = confirmed, verifiedIds = verified, trustedContacts = trusted) }
+        } else if (role == Role.TRUSTED) {
+            val shared = documentService().sharedDocuments()
+            mutable.update { it.copy(shared = shared) }
         }
         mutable.update { it.copy(status = UiText.Resource(R.string.hidden_docs_682a4633)) }
     }
@@ -106,16 +110,16 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         done()
         mutable.update { it.copy(verifiedIds = it.verifiedIds + document.id, status = UiText.Resource(R.string.hidden_document_saved, listOf(document.fileName))) }
     }
-    fun share(id: String, case: DocumentCase) = operation(UiText.Resource(R.string.hidden_docs_65980708)) {
+    fun share(id: String, case: DocumentCase?, trusted: List<DocumentTrustedContact> = emptyList()) = operation(UiText.Resource(R.string.hidden_docs_65980708)) {
         val vault = vault()
         mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id) }
         val document = requireNotNull(vault.get(id))
         check(!document.shared) { "Stop the existing share before choosing another viewer" }
         require(document.sizeBytes <= DocumentTransferCipher.MAX_BYTES) { "Document exceeds the share size limit" }
         val bytes = requireNotNull(vault.read(id)) { "Document file is unavailable" }
-        try { documentService().share(document, bytes, case) } finally { bytes.fill(0) }
+        try { documentService().share(document, bytes, case, trusted) } finally { bytes.fill(0) }
         vault.setShared(id, true)
-        mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared + id, status = UiText.Resource(R.string.hidden_document_share_confirmed, listOf(case.partnerUid))) }
+        mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared + id, status = UiText.Resource(R.string.hidden_document_share_confirmed, listOf((listOfNotNull(case?.partnerUid) + trusted.map { it.uid.takeLast(4) }).joinToString()))) }
     }
     fun revoke(id: String) = operation(UiText.Resource(R.string.hidden_docs_13f7a625)) {
         val vault = vault()
@@ -135,7 +139,7 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
     }
     fun previewShared(document: SharedDocument) = operation(UiText.Resource(R.string.hidden_docs_ed6bbd8c)) {
         val service = documentService()
-        service.refreshCases()
+        if (document.trustedKey == null) service.refreshCases()
         val bytes = service.download(document)
         closePreview()
         mutable.update { it.copy(preview = DocumentPreview(document.fileName, document.mimeType, bytes), status = UiText.Resource(R.string.hidden_docs_a132aa76)) }

@@ -81,6 +81,7 @@ fun TrustedDashboardScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     onAcknowledgeAlert: (alertId: String) -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
     medicalAlertsContent: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
     var showMedical by remember { mutableStateOf(false) }
@@ -125,7 +126,7 @@ fun TrustedDashboardScreen(
         medicalAlertsContent?.let { TextButton(onClick = { showMedical = true }) { Text("Active alert medical information") } }
         if (selected != null) {
             PersonDetail(person = selected, state = state, onOpenMessages = onOpenMessages,
-                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh)
+                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh, onOpenDocuments = onOpenDocuments)
         } else {
             PeopleList(state = state, onRefresh = onRefresh, onSelectPerson = onSelectPerson)
         }
@@ -208,6 +209,7 @@ private fun PersonDetail(
     onOpenMessages: (String) -> Unit,
     onAcknowledgeAlert: (String) -> Unit,
     onRefresh: () -> Unit,
+    onOpenDocuments: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -241,6 +243,14 @@ private fun PersonDetail(
                     colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
                 ) {
                     Text(stringResource(R.string.trusted_message))
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenDocuments,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedDocuments"),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(stringResource(R.string.documents_shared_with_me))
                 }
             }
         }

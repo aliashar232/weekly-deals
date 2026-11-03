@@ -22,4 +22,7 @@ object CloudFunctions {
 
     /** `{ displayName, title, phone, email }`, admin only, for the caller's own profile (35.4). */
     const val UPSERT_STAFF_PROFILE = "upsertStaffProfile"
+
+    /** `{ amountCents, clientTxId }`, survivor only; sandbox test funds, idempotent per clientTxId (46.2). */
+    const val ADD_SANDBOX_FUNDS = "addSandboxFunds"
 }

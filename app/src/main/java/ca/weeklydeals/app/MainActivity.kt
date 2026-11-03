@@ -99,6 +99,7 @@ import ca.weeklydeals.app.ui.help.HelpChatViewModel
 import ca.weeklydeals.app.ui.wallet.WalletScreen
 import ca.weeklydeals.app.ui.wallet.WalletViewModel
 import ca.weeklydeals.app.ui.wallet.InMemorySandboxWalletGateway
+import ca.weeklydeals.app.ui.wallet.WalletGateway
 import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.ui.dashboard.ChatExpiryOption
 import kotlinx.coroutines.flow.StateFlow
@@ -220,6 +221,7 @@ class MainActivity : ComponentActivity() {
                         getSupportStaffGateway = { container.supportStaffGateway },
                         getTrustedDashboardGateway = { container.trustedDashboardGateway },
                         getLastSeenSharing = { container.lastSeenSharing },
+                        getWalletGateway = { container.walletGateway },
                         onUnlockTrustedVault = container::unlockTrustedVault,
                         offerNotifications = notificationOffer::shouldOffer,
                         onNotificationOfferAnswered = { allow ->
@@ -332,6 +334,8 @@ fun WeeklyDealsApp(
     getSupportStaffGateway: () -> SupportStaffGateway? = { null },
     getTrustedDashboardGateway: () -> TrustedDashboardGateway? = { null },
     getLastSeenSharing: () -> LastSeenSharingGateway? = { null },
+    /** The Firestore wallet ledger (46.2); null keeps the in-memory sandbox (previews, no Firebase). */
+    getWalletGateway: () -> WalletGateway? = { null },
     onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
@@ -1099,8 +1103,13 @@ fun WeeklyDealsApp(
                     val archiveState = archiveModel?.state?.collectAsStateWithLifecycle()?.value ?: ArchiveUiState()
                     val help = viewModel<HelpChatViewModel>(viewModelStoreOwner = journalOwner) { HelpChatViewModel() }
                     val helpState by help.state.collectAsStateWithLifecycle()
-                    val wallet = viewModel<WalletViewModel>(viewModelStoreOwner = journalOwner) {
-                        WalletViewModel(InMemorySandboxWalletGateway())
+                    // The ledger needs a signed-in survivor; otherwise test funds stay in this session only.
+                    val walletGateway = remember(signedIn) { if (signedIn) getWalletGateway() else null }
+                    val wallet = viewModel<WalletViewModel>(
+                        viewModelStoreOwner = journalOwner,
+                        key = if (walletGateway != null) "wallet-ledger" else "wallet-sandbox",
+                    ) {
+                        WalletViewModel(walletGateway ?: InMemorySandboxWalletGateway())
                     }
                     val walletState by wallet.state.collectAsStateWithLifecycle()
                     DashboardScreen(

@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -48,6 +47,7 @@ import ca.weeklydeals.app.ui.components.DealsSymbol
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsPanel
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -85,7 +85,7 @@ fun TrustedDashboardScreen(
     val selected = state.selectedPerson
     BackHandler(enabled = selected != null, onBack = onBack)
 
-    Column(modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -176,7 +176,7 @@ private fun PersonCard(person: SupportedPersonUiModel, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clip(shape).clickable(role = Role.Button, onClick = onClick)
             .testTag("trustedPerson-${person.pairingId}"),
         shape = shape,
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -210,7 +210,7 @@ private fun PersonDetail(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, DealsBorder),
         ) {
             Column(Modifier.padding(14.dp)) {
@@ -247,7 +247,7 @@ private fun PersonDetail(
             Surface(
                 modifier = Modifier.fillMaxWidth().testTag("trustedNothingShared"),
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFF7F9F6),
+                color = DealsPanel,
                 border = BorderStroke(1.dp, DealsBorder),
             ) {
                 Text(
@@ -262,7 +262,7 @@ private fun PersonDetail(
                 Surface(
                     modifier = Modifier.fillMaxWidth().testTag("trustedShared-${field.key}"),
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, DealsBorder),
                 ) {
                     Column(Modifier.padding(12.dp)) {
@@ -343,7 +343,7 @@ private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowle
     }
     val acknowledged = alert.acknowledgedByMe || action == AlertActionState.ACKNOWLEDGED
     Surface(modifier = Modifier.fillMaxWidth().testTag("trustedAlert-${alert.id}"),
-        shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, DealsBorder)) {
+        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, DealsBorder)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(status), color = DealsText, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.trusted_alert_received,
@@ -409,7 +409,7 @@ private fun PeopleEmpty() {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("trustedEmpty"),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF7F9F6),
+        color = DealsPanel,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(

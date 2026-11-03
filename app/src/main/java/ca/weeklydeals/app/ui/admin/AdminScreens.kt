@@ -45,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -239,7 +238,7 @@ fun AdminDashboardScreen(
             .navigationBarsPadding()
             .testTag("adminDashboard"),
     ) {
-        Surface(color = DealsGreen, contentColor = Color.White) {
+        Surface(color = DealsGreen, contentColor = MaterialTheme.colorScheme.onPrimary) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -251,11 +250,11 @@ fun AdminDashboardScreen(
                 )
                 actions.onOpenSupportInbox?.let { openInbox ->
                     TextButton(onClick = openInbox, modifier = Modifier.heightIn(min = MinTouch).testTag("adminSupportInbox")) {
-                        Text(stringResource(R.string.admin_support_inbox), color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.admin_support_inbox), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 TextButton(onClick = actions.onExit, modifier = Modifier.heightIn(min = MinTouch).testTag("adminExit")) {
-                    Text(stringResource(R.string.admin_exit), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.admin_exit), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -453,7 +452,7 @@ private fun AlertRow(model: AlertUiModel, now: Long, busy: Boolean, actions: Das
             onClick = { actions.onResolveAlert(alert.id) },
             enabled = !busy,
             modifier = Modifier.heightIn(min = MinTouch).testTag("adminResolve_${alert.id}"),
-            colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = MaterialTheme.colorScheme.onPrimary),
         ) { Text(if (busy) stringResource(R.string.admin_resolving) else stringResource(R.string.admin_resolve)) }
     }
 }
@@ -498,7 +497,7 @@ private fun UserDetail(state: DashboardUiState, now: Long, actions: DashboardAct
                     onClick = { actions.onResolveAlert(alertId) },
                     enabled = !busy,
                     modifier = Modifier.heightIn(min = MinTouch).testTag("adminResolve_$alertId"),
-                    colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = MaterialTheme.colorScheme.onPrimary),
                 ) { Text(if (busy) stringResource(R.string.admin_resolving) else stringResource(R.string.admin_resolve)) }
             }
         }
@@ -643,7 +642,7 @@ private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier 
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = MinTouch),
-        colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = DealsGreen, contentColor = MaterialTheme.colorScheme.onPrimary),
     ) { Text(text) }
 }
 

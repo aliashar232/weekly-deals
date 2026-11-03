@@ -534,6 +534,7 @@ private enum class AuthSymbolKind { Back, Email, Lock }
 /** Small local drawings keep the mockup independent of an icon library. */
 @Composable
 private fun AuthSymbol(kind: AuthSymbolKind, contentDescription: String? = null) {
+    val muted = DealsMuted
     Canvas(
         Modifier.size(20.dp).then(
             if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription }
@@ -546,13 +547,13 @@ private fun AuthSymbol(kind: AuthSymbolKind, contentDescription: String? = null)
         val height = size.height
         when (kind) {
             AuthSymbolKind.Back -> {
-                drawLine(DealsMuted, Offset(width * 0.15f, height * 0.5f), Offset(width * 0.9f, height * 0.5f), strokeWidth)
-                drawLine(DealsMuted, Offset(width * 0.15f, height * 0.5f), Offset(width * 0.48f, height * 0.17f), strokeWidth)
-                drawLine(DealsMuted, Offset(width * 0.15f, height * 0.5f), Offset(width * 0.48f, height * 0.83f), strokeWidth)
+                drawLine(muted, Offset(width * 0.15f, height * 0.5f), Offset(width * 0.9f, height * 0.5f), strokeWidth)
+                drawLine(muted, Offset(width * 0.15f, height * 0.5f), Offset(width * 0.48f, height * 0.17f), strokeWidth)
+                drawLine(muted, Offset(width * 0.15f, height * 0.5f), Offset(width * 0.48f, height * 0.83f), strokeWidth)
             }
             AuthSymbolKind.Email -> {
                 drawRoundRect(
-                    color = DealsMuted,
+                    color = muted,
                     topLeft = Offset(width * 0.08f, height * 0.2f),
                     size = Size(width * 0.84f, height * 0.6f),
                     cornerRadius = CornerRadius(2.dp.toPx()),
@@ -564,13 +565,13 @@ private fun AuthSymbol(kind: AuthSymbolKind, contentDescription: String? = null)
                         lineTo(width * 0.5f, height * 0.54f)
                         lineTo(width * 0.9f, height * 0.24f)
                     },
-                    color = DealsMuted,
+                    color = muted,
                     style = stroke,
                 )
             }
             AuthSymbolKind.Lock -> {
                 drawRoundRect(
-                    color = DealsMuted,
+                    color = muted,
                     topLeft = Offset(width * 0.2f, height * 0.43f),
                     size = Size(width * 0.6f, height * 0.48f),
                     cornerRadius = CornerRadius(2.dp.toPx()),
@@ -583,10 +584,10 @@ private fun AuthSymbol(kind: AuthSymbolKind, contentDescription: String? = null)
                         cubicTo(width * 0.32f, height * 0.02f, width * 0.68f, height * 0.02f, width * 0.68f, height * 0.28f)
                         lineTo(width * 0.68f, height * 0.43f)
                     },
-                    color = DealsMuted,
+                    color = muted,
                     style = stroke,
                 )
-                drawLine(DealsMuted, Offset(width * 0.5f, height * 0.62f), Offset(width * 0.5f, height * 0.76f), strokeWidth)
+                drawLine(muted, Offset(width * 0.5f, height * 0.62f), Offset(width * 0.5f, height * 0.76f), strokeWidth)
             }
         }
     }
@@ -596,6 +597,7 @@ private fun AuthSymbol(kind: AuthSymbolKind, contentDescription: String? = null)
 @Composable
 private fun PasswordVisibilityToggle(visible: Boolean, label: String, onClick: () -> Unit) {
     val description = stringResource(if (visible) R.string.auth_hide_field else R.string.auth_show_field, label)
+    val muted = DealsMuted
     IconButton(
         onClick = onClick,
         modifier = Modifier.semantics {
@@ -610,8 +612,8 @@ private fun PasswordVisibilityToggle(visible: Boolean, label: String, onClick: (
                 cubicTo(size.width * 0.72f, size.height * 0.88f, size.width * 0.28f, size.height * 0.88f, size.width * 0.08f, size.height * 0.5f)
                 close()
             }
-            drawPath(eye, DealsMuted, style = stroke)
-            drawCircle(DealsMuted, radius = size.width * 0.14f, style = stroke)
+            drawPath(eye, muted, style = stroke)
+            drawCircle(muted, radius = size.width * 0.14f, style = stroke)
             if (!visible) {
                 drawLine(
                     color = Color.White,
@@ -620,7 +622,7 @@ private fun PasswordVisibilityToggle(visible: Boolean, label: String, onClick: (
                     strokeWidth = 4.dp.toPx(),
                 )
                 drawLine(
-                    color = DealsMuted,
+                    color = muted,
                     start = Offset(size.width * 0.08f, size.height * 0.08f),
                     end = Offset(size.width * 0.92f, size.height * 0.92f),
                     strokeWidth = stroke.width,

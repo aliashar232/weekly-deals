@@ -57,4 +57,10 @@
     <string name="settings_mic_listen_on">Listening for emergency sounds</string>
     <string name="settings_mic_listen_off">Sound alerts are off</string>
     <string name="settings_mic_listen_unavailable">Sound alerts stopped: the microphone isn\'t available right now. Turn them on again to retry.</string>
+    <string name="settings_theme">Appearance</string>
+    <string name="settings_theme_detail">Choose a light or dark look for this private space</string>
+    <string name="settings_theme_intro">This choice applies only inside the private app. Weekly Deals keeps its usual look.</string>
+    <string name="settings_theme_system">Follow phone setting</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
 </resources>

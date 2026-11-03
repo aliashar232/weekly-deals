@@ -57,4 +57,10 @@
     <string name="settings_mic_listen_on">Escuchando sonidos de emergencia</string>
     <string name="settings_mic_listen_off">Las alertas de sonido están desactivadas</string>
     <string name="settings_mic_listen_unavailable">Las alertas de sonido se detuvieron: el micrófono no está disponible ahora. Actívalas de nuevo para reintentar.</string>
+    <string name="settings_theme">Apariencia</string>
+    <string name="settings_theme_detail">Elige un aspecto claro u oscuro para este espacio privado</string>
+    <string name="settings_theme_intro">Esta elección solo se aplica a la aplicación privada. Weekly Deals mantiene su aspecto habitual.</string>
+    <string name="settings_theme_system">Usar ajuste del teléfono</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
 </resources>

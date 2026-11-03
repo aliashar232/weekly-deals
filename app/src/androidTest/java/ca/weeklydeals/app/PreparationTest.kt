@@ -29,7 +29,7 @@ class PreparationTest {
 
     @Test fun medicalFormDefaultsPrivateAndSavesExplicitConsent() {
         val repository = PreparationRepository(db.preparationDao)
-        ui.setContent { WeeklyDealsTheme { PreparationRoute(repository, true) } }
+        ui.setContent { WeeklyDealsTheme { PreparationRoute(repository) } }
         ui.waitUntil(10_000) { ui.onAllNodesWithTag("medicalAllergies").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithTag("attachMedicalToAlerts").performScrollTo().assertIsOff()
         ui.onNodeWithTag("medicalAllergies").performScrollTo().performTextInput("Test allergy")
@@ -40,17 +40,6 @@ class PreparationTest {
         ui.onNodeWithTag("saveMedical").performScrollTo().performClick()
         ui.waitUntil(10_000) { runBlocking { db.preparationDao.medical()?.attachToAlerts == true } }
         assertEquals(mapOf("allergies" to "Test allergy"), runBlocking { repository.medicalForAlert() })
-    }
-
-    @Test fun safetyPlanFormSavesTextAndChecklist() {
-        val repository = PreparationRepository(db.preparationDao)
-        ui.setContent { WeeklyDealsTheme { PreparationRoute(repository, false) } }
-        ui.waitUntil(10_000) { ui.onAllNodesWithTag("planSafePlace").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithTag("planSafePlace").performScrollTo().performTextInput("Test destination")
-        ui.onNodeWithTag("planCheck-phone").performScrollTo().performClick()
-        ui.onNodeWithTag("saveSafetyPlan").performScrollTo().performClick()
-        ui.waitUntil(10_000) { runBlocking { db.preparationDao.observePlan().first()?.safePlace == "Test destination" } }
-        assertEquals(setOf("phone"), runBlocking { db.preparationDao.observePlan().first()!!.checkedItems })
     }
 
     @Test fun medicalAndPlanSurviveEncryptedStoreReopenWithoutPlaintext() = runBlocking {

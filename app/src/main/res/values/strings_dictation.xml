@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_start">Speak instead of typing</string>
+    <string name="dictation_stop">Stop listening</string>
+    <string name="dictation_listening">Listening. Your words appear as you speak.</string>
+    <string name="dictation_permission_title">Use your microphone?</string>
+    <string name="dictation_permission_body">Speak instead of typing. The microphone is on only while you see the stop button, and your speech is turned into text on this phone.</string>
+    <string name="dictation_permission_continue">Continue</string>
+    <string name="dictation_permission_not_now">Not now</string>
+    <string name="dictation_denied">Microphone access was not allowed. You can keep typing, or allow it in phone settings.</string>
+    <string name="dictation_nothing_heard">Nothing was heard. Try again, or keep typing.</string>
+    <string name="dictation_language_unavailable">Speech for this language is not on this phone yet. You can keep typing.</string>
+    <string name="dictation_failed">Speech could not start. You can keep typing.</string>
+</resources>

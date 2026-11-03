@@ -9,14 +9,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.theme.DealsIsDark
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
@@ -37,6 +41,11 @@ fun AdminMap(pins: List<MapPin>, modifier: Modifier = Modifier) {
     val camera = rememberCameraPositionState()
     var loaded by remember { mutableStateOf(false) }
     val positions = pins.map { LatLng(it.latitude, it.longitude) }
+    val context = LocalContext.current
+    val dark = DealsIsDark
+    val properties = remember(dark) {
+        MapProperties(mapStyleOptions = if (dark) MapStyleOptions.loadRawResourceStyle(context, R.raw.map_dark) else null)
+    }
     LaunchedEffect(loaded, positions) {
         if (!loaded || positions.isEmpty()) return@LaunchedEffect
         val update = if (positions.size == 1) {
@@ -52,7 +61,7 @@ fun AdminMap(pins: List<MapPin>, modifier: Modifier = Modifier) {
         }
     }
     Box(modifier.semantics { contentDescription = description }) {
-        GoogleMap(modifier = Modifier.matchParentSize(), cameraPositionState = camera, onMapLoaded = { loaded = true }) {
+        GoogleMap(modifier = Modifier.matchParentSize(), cameraPositionState = camera, properties = properties, onMapLoaded = { loaded = true }) {
             pins.forEach { pin ->
                 key(pin.id) {
                     val position = LatLng(pin.latitude, pin.longitude)

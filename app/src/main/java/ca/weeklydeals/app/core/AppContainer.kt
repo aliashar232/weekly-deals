@@ -65,6 +65,8 @@ import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.sound.ListeningStatus
 import ca.weeklydeals.app.data.sound.SoundAlertCountdown
 import ca.weeklydeals.app.data.sound.SoundAlertState
+import ca.weeklydeals.app.data.speech.AndroidSpeechDictation
+import ca.weeklydeals.app.data.speech.SpeechDictation
 import ca.weeklydeals.app.data.support.SupportGateway
 import ca.weeklydeals.app.data.support.SupportStaffGateway
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
@@ -245,6 +247,9 @@ class AppContainer(private val context: Context) {
     val privateSettingsStore by lazy {
         PrivateSettingsStore(File(context.noBackupFilesDir, PrivateSettingsStore.FILE_NAME), KeystoreWrapKeyProvider(context))
     }
+
+    /** On-device speech to text for the real app (#49). */
+    val speechDictation: SpeechDictation by lazy { AndroidSpeechDictation(context) }
 
     suspend fun verifyPrivacyPin(pin: String): Boolean = passcodeGate.verifyPin(pin)
 

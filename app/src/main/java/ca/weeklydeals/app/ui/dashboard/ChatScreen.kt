@@ -36,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,12 +45,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.DeliveryStatus
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.components.DictationStatus
+import ca.weeklydeals.app.ui.components.dictationIcon
+import ca.weeklydeals.app.ui.components.isDictating
 import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsBubble
+import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsOnWarning
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.theme.DealsWarning
+import ca.weeklydeals.app.ui.theme.DealsWarningBorder
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 
 data class ChatMessageUiModel(
@@ -95,6 +102,9 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
+    // A new id per thread: changing thread ends the dictation, so speech can't land in another chat.
+    val dictationField = "chat_${state.selectedThreadId}"
+    val dictating = isDictating(dictationField)
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { onRefreshPairings() }
     LaunchedEffect(state.selectedThreadId) { draft = "" }
@@ -103,7 +113,7 @@ fun ChatScreen(
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
     }
 
-    Column(modifier.fillMaxSize().background(Color.White)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Button(onClick = onOpenArchive, modifier = Modifier.testTag("openArchives")) { Text(stringResource(R.string.chat_archives)) }
             TextButton(onClick = onArchiveConversation, enabled = state.selectedThreadId != null && !state.isSending && !state.isRefreshingPairings,
@@ -149,14 +159,14 @@ fun ChatScreen(
         state.connectionMessage?.let { message ->
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                color = Color(0xFFFFF7E6),
+                color = DealsWarning,
                 shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEAD9AE)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DealsWarningBorder),
             ) {
                 Text(
                     message.asString(),
                     modifier = Modifier.padding(12.dp),
-                    color = Color(0xFF755B1B),
+                    color = DealsOnWarning,
                     fontSize = 12.sp,
                 )
             }
@@ -185,7 +195,7 @@ fun ChatScreen(
                 message.asString(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("chatError"),
-                color = Color(0xFFB3261E),
+                color = DealsDanger,
                 fontSize = 13.sp,
             )
         }
@@ -235,6 +245,7 @@ fun ChatScreen(
             }
         }
 
+        DictationStatus(dictationField, Modifier.padding(horizontal = 18.dp))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Bottom,
@@ -242,6 +253,8 @@ fun ChatScreen(
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
+                readOnly = dictating,
+                trailingIcon = dictationIcon(dictationField, draft, { draft = it }, enabled = !state.isSending),
                 modifier = Modifier.weight(1f).testTag("chatMessageInput"),
                 placeholder = { Text(stringResource(R.string.chat_write_message)) },
                 maxLines = 4,
@@ -257,7 +270,7 @@ fun ChatScreen(
                         draft = ""
                     }
                 },
-                enabled = draft.isNotBlank() && !state.isSending && !state.isRefreshingPairings && state.canSend,
+                enabled = draft.isNotBlank() && !dictating && !state.isSending && !state.isRefreshingPairings && state.canSend,
                 modifier = Modifier.height(52.dp).testTag("chatSendButton"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
@@ -276,7 +289,7 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(.82f),
-            color = if (message.outgoing) DealsSoftGreen else Color(0xFFF3F4F2),
+            color = if (message.outgoing) DealsSoftGreen else DealsBubble,
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
@@ -314,7 +327,7 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
                                 DeliveryStatus.SENT -> R.string.chat_sent
                                 DeliveryStatus.FAILED -> R.string.chat_not_sent
                             }),
-                            color = if (message.status == DeliveryStatus.FAILED) Color(0xFFB3261E) else DealsMuted,
+                            color = if (message.status == DeliveryStatus.FAILED) DealsDanger else DealsMuted,
                             fontSize = 10.sp,
                         )
                     }

@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -39,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -54,10 +54,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.NoteType
 import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsChip
+import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsGreen
+import ca.weeklydeals.app.ui.theme.DealsIncident
 import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsOnWarning
+import ca.weeklydeals.app.ui.theme.DealsPanel
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.theme.DealsWarning
+import ca.weeklydeals.app.ui.theme.DealsWarningBorder
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import java.text.DateFormat
 import java.util.Date
@@ -153,7 +160,7 @@ fun NotesIncidentsScreen(
                 enabled = !state.isLoading && state.errorMessage == null && !state.isSaving,
                 modifier = Modifier.weight(1f).testTag("newIncidentReport"),
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF765A28)),
+                colors = ButtonDefaults.buttonColors(containerColor = DealsIncident),
             ) { Text(stringResource(R.string.hjc_add_incident)) }
         }
         Spacer(Modifier.height(18.dp))
@@ -169,7 +176,7 @@ fun NotesIncidentsScreen(
         }
         Spacer(Modifier.height(10.dp))
         if (state.actionError != null && !showNewForm && editEntry == null) {
-            Text(state.actionError.asString(), color = Color(0xFFB3261E))
+            Text(state.actionError.asString(), color = DealsDanger)
         }
 
         when {
@@ -228,7 +235,7 @@ fun NotesIncidentsScreen(
                 TextButton(
                     onClick = { onDeleteEntry(entry.id); pendingDelete = null },
                     modifier = Modifier.testTag("confirmDeleteJournalEntry"),
-                ) { Text(stringResource(R.string.hjc_delete), color = Color(0xFFB3261E)) }
+                ) { Text(stringResource(R.string.hjc_delete), color = DealsDanger) }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.hjc_cancel)) } },
         )
@@ -263,13 +270,13 @@ private fun PrivateNotesNotice() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFFF7E6),
-        border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
+        color = DealsWarning,
+        border = BorderStroke(1.dp, DealsWarningBorder),
     ) {
         Text(
             stringResource(R.string.hjc_notes_privacy),
             modifier = Modifier.padding(12.dp),
-            color = Color(0xFF755B1B),
+            color = DealsOnWarning,
             fontSize = 12.sp,
         )
     }
@@ -316,7 +323,7 @@ private fun NotesEmpty(filter: EntryFilter, onAdd: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("notesEmpty"),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF7F9F6),
+        color = DealsPanel,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(
@@ -345,25 +352,25 @@ private fun JournalEntryCard(
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("journalEntry_${entry.id}"),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, DealsBorder),
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = CircleShape,
-                    color = if (incident) Color(0xFFFFF0DE) else DealsSoftGreen,
+                    color = if (incident) DealsWarning else DealsSoftGreen,
                 ) {
                     Text(
                         if (incident) stringResource(R.string.hjc_incident_badge) else stringResource(R.string.hjc_note_badge),
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        color = if (incident) Color(0xFF765A28) else DealsGreen,
+                        color = if (incident) DealsIncident else DealsGreen,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Surface(shape = CircleShape, color = Color(0xFFF1F2F0)) {
+                Surface(shape = CircleShape, color = DealsChip) {
                     Text(
                         if (entry.shared) stringResource(R.string.hjc_shared) else stringResource(R.string.hjc_private),
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -406,7 +413,7 @@ private fun JournalEntryCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.hjc_edit)) }
                 TextButton(onClick = onDelete, modifier = Modifier.testTag("deleteJournalEntry_${entry.id}")) {
-                    Text(stringResource(R.string.hjc_delete), color = Color(0xFFB3261E))
+                    Text(stringResource(R.string.hjc_delete), color = DealsDanger)
                 }
             }
         }
@@ -519,9 +526,9 @@ private fun JournalEntryFormDialog(
                     Text(stringResource(R.string.hjc_photos_privacy), color = DealsMuted, fontSize = 11.sp)
                 }
                 if (showError && body.isBlank()) {
-                    Text(stringResource(R.string.hjc_add_details), color = Color(0xFFB3261E), fontSize = 12.sp)
+                    Text(stringResource(R.string.hjc_add_details), color = DealsDanger, fontSize = 12.sp)
                 }
-                if (errorMessage != null) Text(errorMessage.asString(), color = Color(0xFFB3261E))
+                if (errorMessage != null) Text(errorMessage.asString(), color = DealsDanger)
                 Text(
                     stringResource(R.string.hjc_original_date),
                     color = DealsMuted,

@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,10 +49,15 @@ import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.data.local.entity.DeliveryStatus
 import ca.weeklydeals.app.ui.dashboard.ChatMessageUiModel
 import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsBubble
+import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsOnWarning
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
+import ca.weeklydeals.app.ui.theme.DealsWarning
+import ca.weeklydeals.app.ui.theme.DealsWarningBorder
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 
 /**
@@ -76,17 +80,17 @@ fun SupportScreen(
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
     }
 
-    Column(modifier.fillMaxSize().background(Color.White)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            color = Color(0xFFFFF7E6),
+            color = DealsWarning,
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, Color(0xFFEAD9AE)),
+            border = BorderStroke(1.dp, DealsWarningBorder),
         ) {
             Text(
                 stringResource(R.string.hidden_support_staff_see_only_a_case_number_94e3),
                 modifier = Modifier.padding(12.dp).testTag("supportExplanation"),
-                color = Color(0xFF755B1B),
+                color = DealsOnWarning,
                 fontSize = 12.sp,
             )
         }
@@ -132,7 +136,7 @@ fun SupportScreen(
                 message.asString(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("supportError"),
-                color = Color(0xFFB3261E),
+                color = DealsDanger,
                 fontSize = 13.sp,
             )
         }
@@ -241,7 +245,7 @@ private fun SupportMessageBubble(message: ChatMessageUiModel) {
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(.82f),
-            color = if (message.outgoing) DealsSoftGreen else Color(0xFFF3F4F2),
+            color = if (message.outgoing) DealsSoftGreen else DealsBubble,
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
@@ -271,7 +275,7 @@ private fun SupportMessageBubble(message: ChatMessageUiModel) {
                                 DeliveryStatus.SENT -> stringResource(R.string.hidden_sent_35f4)
                                 DeliveryStatus.FAILED -> stringResource(R.string.hidden_not_sent_587c)
                             },
-                            color = if (message.status == DeliveryStatus.FAILED) Color(0xFFB3261E) else DealsMuted,
+                            color = if (message.status == DeliveryStatus.FAILED) DealsDanger else DealsMuted,
                             fontSize = 10.sp,
                         )
                     }

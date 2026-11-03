@@ -32,7 +32,6 @@ import ca.weeklydeals.app.ui.text.UiText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -174,7 +173,7 @@ fun AlertCodeScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("alertCodeSave"),
         ) {
             if (state.busy) {
-                CircularProgressIndicator(Modifier.height(20.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.height(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
             } else {
                 Text(if (state.isSet == true) stringResource(R.string.pin_alert_change) else stringResource(R.string.pin_alert_save), fontWeight = FontWeight.SemiBold)
             }
@@ -321,7 +320,7 @@ private fun PinForm(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pinSubmit"),
         ) {
             if (state.busy) {
-                CircularProgressIndicator(Modifier.height(20.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.height(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
             } else {
                 Text(submitLabel, fontWeight = FontWeight.SemiBold)
             }
@@ -380,7 +379,7 @@ private fun SecretField(
 @Composable
 private fun ChangePinPreview() {
     WeeklyDealsTheme {
-        Surface(color = Color.White) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
             ChangePinScreen(PinFormState(error = PinMessages.MISMATCH), onSubmit = { _, _, _ -> }, Modifier.fillMaxSize())
         }
     }
@@ -390,7 +389,7 @@ private fun ChangePinPreview() {
 @Composable
 private fun ResetPinPreview() {
     WeeklyDealsTheme {
-        Surface(color = Color.White) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
             ResetPinScreen(PinFormState(), onSubmit = { _, _, _ -> }, Modifier.fillMaxSize())
         }
     }

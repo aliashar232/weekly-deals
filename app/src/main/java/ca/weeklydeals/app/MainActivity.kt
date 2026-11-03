@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
@@ -19,14 +20,16 @@ import ca.weeklydeals.app.ui.archive.ArchiveViewModel
 import ca.weeklydeals.app.ui.archive.ArchiveUiState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -71,6 +74,8 @@ import ca.weeklydeals.app.data.remote.FirebasePairingDataSource
 import ca.weeklydeals.app.ui.auth.AuthCompletion
 import ca.weeklydeals.app.ui.auth.AuthMode
 import ca.weeklydeals.app.ui.auth.AuthScreen
+import ca.weeklydeals.app.ui.components.DictationViewModel
+import ca.weeklydeals.app.ui.components.LocalDictation
 import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.admin.AdminRoute
 import ca.weeklydeals.app.ui.location.ShareLocationRoute
@@ -154,6 +159,8 @@ class MainActivity : ComponentActivity() {
             val authViewModel: AuthViewModel = viewModel {
                 AuthViewModel(container.authManager, container.adminMfaRepository)
             }
+            val dictation: DictationViewModel = viewModel { DictationViewModel(container.speechDictation) }
+            CompositionLocalProvider(LocalDictation provides dictation) {
             WeeklyDealsTheme {
                 // Keyboard edits count as activity for the auto lock (#14).
                 ReportTyping(onTyping = autoLock::touch) {
@@ -162,6 +169,13 @@ class MainActivity : ComponentActivity() {
                         onPrivacyChanged = { privateScreen ->
                             if (privateScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                             else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        },
+                        onDarkScreenChanged = { dark ->
+                            // The cover stays white on a dark phone, so its bar icons must stay dark.
+                            WindowCompat.getInsetsController(window, window.decorView).apply {
+                                isAppearanceLightStatusBars = !dark
+                                isAppearanceLightNavigationBars = !dark
+                            }
                         },
                         registerBackgroundExit = { backgroundExit = it },
                         registerAutoLock = { exit -> if (exit != null) autoLock.start(exit) else autoLock.stop() },
@@ -174,8 +188,11 @@ class MainActivity : ComponentActivity() {
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
-                        preparationContent = { medical, modifier ->
-                            ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, medical, modifier)
+                        preparationContent = { medical, links, modifier ->
+                            if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
+                            else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
+                                container.preparationRepository, container.contactRepository, links, modifier,
+                            )
                         },
                         medicalAlertsContent = { admin, onBack ->
                             ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
@@ -239,6 +256,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+            }
         }
     }
 
@@ -275,6 +293,7 @@ private enum class Screen { Cover, Login, CreateAccount, ResetPin, Dashboard, Tr
 fun WeeklyDealsApp(
     authViewModel: AuthViewModel,
     onPrivacyChanged: (Boolean) -> Unit = {},
+    onDarkScreenChanged: (Boolean) -> Unit = {},
     registerBackgroundExit: ((() -> Unit)?) -> Unit = {},
     /** Arms the auto lock with an exit while the survivor's real app is open, and disarms it with null (#14). */
     registerAutoLock: ((() -> Unit)?) -> Unit = {},
@@ -292,7 +311,7 @@ fun WeeklyDealsApp(
     onSecretAlert: () -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
     onLock: () -> Unit = {},
-    preparationContent: (@Composable (Boolean, Modifier) -> Unit)? = null,
+    preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
@@ -332,9 +351,10 @@ fun WeeklyDealsApp(
     val context = LocalContext.current
     val privateSettings = remember { getPrivateSettingsStore() }
     val privateSettingsState = privateSettings?.state?.collectAsStateWithLifecycle()?.value ?: PrivateSettingsState()
-    val privateContext = remember(context, privateSettingsState.language) {
+    val configuration = LocalConfiguration.current
+    val privateContext = remember(context, configuration, privateSettingsState.language) {
         if (privateSettingsState.language == HiddenAppLanguage.DEVICE) context else context.createConfigurationContext(
-            android.content.res.Configuration(context.resources.configuration).apply {
+            android.content.res.Configuration(configuration).apply {
                 setLocale(java.util.Locale.forLanguageTag(privateSettingsState.language.languageTag))
             })
     }
@@ -359,6 +379,15 @@ fun WeeklyDealsApp(
     var chatOperationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var pendingDocumentUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingDocumentUri = uri }
+    // Both pickers leave the app, so their results wait here for the next unlock (#52).
+    var pendingPlanContact by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingPlanExport by remember { mutableStateOf<android.net.Uri?>(null) }
+    val planContactPicker = rememberLauncherForActivityResult(ca.weeklydeals.app.ui.preparation.PickPhoneContact()) { uri ->
+        pendingPlanContact = uri
+    }
+    val planExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        pendingPlanExport = uri
+    }
     var chatConversationId by remember { mutableStateOf<String?>(null) }
     var chatRemoteConversationId by remember { mutableStateOf<String?>(null) }
     var chatState by remember { mutableStateOf(ChatUiState()) }
@@ -417,6 +446,8 @@ fun WeeklyDealsApp(
         if (screen == Screen.Admin || screen == Screen.SupportInbox) authViewModel.signOut()
         archiveLabels = emptyMap()
         pendingDocumentUri = null
+        pendingPlanContact = null
+        pendingPlanExport = null
         chatOperationJob?.cancel()
         chatOperationJob = null
         query = ""
@@ -842,11 +873,31 @@ fun WeeklyDealsApp(
         onPrivacyChanged(screen != Screen.Cover)
         onDispose { }
     }
+    val hiddenScreen = screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)
+    val darkScreen = hiddenScreen && privateSettingsState.theme.isDark(isSystemInDarkTheme())
+    DisposableEffect(darkScreen) {
+        onDarkScreenChanged(darkScreen)
+        onDispose { }
+    }
     DisposableEffect(Unit) {
         registerBackgroundExit {
             if (screen != Screen.Cover) exitToCover() else searchGeneration++
         }
         onDispose { registerBackgroundExit(null) }
+    }
+    // The microphone never keeps listening behind the cover (design doc 3.2.11). The lifecycle
+    // callback matters: once the app is in the background Compose is paused, so the screen
+    // effect alone would not run until the user came back.
+    val dictation = LocalDictation.current
+    DisposableEffect(dictation, screen) {
+        onDispose { dictation?.cancel() }
+    }
+    DisposableEffect(dictation, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) dictation?.cancel()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     // The survivor's real app returns to the cover after a minute with no touch or typing (#14).
     // Trusted, admin and support screens are not part of it.
@@ -900,8 +951,9 @@ fun WeeklyDealsApp(
         )
     }
 
-    HiddenAppLocale(if (screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)) privateSettingsState.language else HiddenAppLanguage.DEVICE) {
-    Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
+    HiddenAppLocale(if (hiddenScreen) privateSettingsState.language else HiddenAppLanguage.DEVICE) {
+    WeeklyDealsTheme(darkTheme = darkScreen) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
                 Screen.Cover -> CoverScreen(
@@ -1063,6 +1115,20 @@ fun WeeklyDealsApp(
                     val walletState by wallet.state.collectAsStateWithLifecycle()
                     DashboardScreen(
                     startInDocuments = pendingDocumentUri != null,
+                    startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,
+                    safetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(
+                        pendingContact = pendingPlanContact,
+                        pendingExport = pendingPlanExport,
+                        pickPhoneContact = {
+                            try { planContactPicker.launch(Unit) } catch (_: android.content.ActivityNotFoundException) { }
+                        },
+                        // A neutral name: the file shows in the phone's recent files.
+                        chooseExportFile = {
+                            try { planExportPicker.launch("notes.pdf") } catch (_: android.content.ActivityNotFoundException) { }
+                        },
+                        contactHandled = { pendingPlanContact = null },
+                        exportHandled = { pendingPlanExport = null },
+                    ),
                     preparationContent = preparationContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
@@ -1483,13 +1549,14 @@ fun WeeklyDealsApp(
                 }
             }
             if (screen == Screen.Dashboard && alertState is SoundAlertState.Counting) {
-                Column(Modifier.fillMaxSize().background(Color.White)) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     ca.weeklydeals.app.ui.components.QuickExitButton(onClick = ::exitToCover,
                         modifier = Modifier.align(androidx.compose.ui.Alignment.End).padding(16.dp))
                     AlertCountdownScreen(alertState, onCancelSoundAlert, {}, Modifier.weight(1f))
                 }
             }
         }
+    }
     }
     }
 }

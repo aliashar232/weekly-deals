@@ -35,7 +35,11 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
     val selectedCase = state.cases.firstOrNull { it.id == caseId } ?: state.cases.singleOrNull()
     val context = LocalContext.current
     val resolver = context.applicationContext.contentResolver
+    // Read here, not in the coroutine below, so they keep the private app's chosen language.
     val selectedFileLabel = stringResource(R.string.hidden_selected_file_0aae)
+    val fileDetails = stringResource(R.string.hidden_selected_file_details)
+    val unknownType = stringResource(R.string.hidden_unknown_type)
+    val detailsUnavailable = stringResource(R.string.hidden_selected_file_details_unavailable_bad0)
     val selectedInfo by produceState(selectedFileLabel, pendingUri, selectedFileLabel) {
         value = selectedFileLabel
         if (pendingUri != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -43,8 +47,8 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
                 val name = resolver.query(pendingUri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
                 } ?: selectedFileLabel
-                context.getString(R.string.hidden_selected_file_details, name, resolver.getType(pendingUri) ?: context.getString(R.string.hidden_unknown_type))
-            }.getOrDefault(context.getString(R.string.hidden_selected_file_details_unavailable_bad0))
+                fileDetails.format(name, resolver.getType(pendingUri) ?: unknownType)
+            }.getOrDefault(detailsUnavailable)
         }
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

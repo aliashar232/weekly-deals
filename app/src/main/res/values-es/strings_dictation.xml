@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_start">Hablar en lugar de escribir</string>
+    <string name="dictation_stop">Dejar de escuchar</string>
+    <string name="dictation_listening">Escuchando. Tus palabras aparecen mientras hablas.</string>
+    <string name="dictation_permission_title">¿Usar el micrófono?</string>
+    <string name="dictation_permission_body">Habla en lugar de escribir. El micrófono solo está activo mientras ves el botón de detener, y tu voz se convierte en texto en este teléfono.</string>
+    <string name="dictation_permission_continue">Continuar</string>
+    <string name="dictation_permission_not_now">Ahora no</string>
+    <string name="dictation_denied">No se permitió el acceso al micrófono. Puedes seguir escribiendo o permitirlo en los ajustes del teléfono.</string>
+    <string name="dictation_nothing_heard">No se escuchó nada. Inténtalo de nuevo o sigue escribiendo.</string>
+    <string name="dictation_language_unavailable">La voz para este idioma aún no está en este teléfono. Puedes seguir escribiendo.</string>
+    <string name="dictation_failed">No se pudo iniciar la voz. Puedes seguir escribiendo.</string>
+</resources>

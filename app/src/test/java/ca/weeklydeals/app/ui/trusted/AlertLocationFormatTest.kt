@@ -28,4 +28,12 @@ class AlertLocationFormatTest {
             CoverNotifier.notificationId(CoverNotificationWording.ALERT_RAISED),
         )
     }
+
+    @Test
+    fun `a cancellation replaces the raised-alert notification`() {
+        assertEquals(
+            CoverNotifier.notificationId(CoverNotificationWording.ALERT_RAISED),
+            CoverNotifier.notificationId(CoverNotificationWording.ALERT_CANCELLED),
+        )
+    }
 }

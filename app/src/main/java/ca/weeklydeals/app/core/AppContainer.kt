@@ -20,6 +20,7 @@ import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.LocalDataEraser
+import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AndroidLocationPermissions
 import ca.weeklydeals.app.data.location.FusedLocationSource
@@ -38,6 +39,7 @@ import ca.weeklydeals.app.data.outbox.OutboxScheduler
 import ca.weeklydeals.app.data.outbox.OutboxSender
 import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.FirebaseAlertCanceller
 import ca.weeklydeals.app.data.remote.FirebaseCallableInvoker
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
@@ -231,6 +233,12 @@ class AppContainer(private val context: Context) {
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
     val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
+
+    /** The survivor's open alerts and false-alarm cancellation (15.2); null without Firebase. */
+    val alertCanceller: AlertCanceller?
+        get() = firebaseClients?.let { clients ->
+            callableInvoker?.let { FirebaseAlertCanceller(clients.firestore, clients.auth, it) }
+        }
 
     /** Delivers outbox items from `OutboxWorker`, also while the app is locked or closed (22.3). */
     val outboxSender: OutboxSender by lazy {

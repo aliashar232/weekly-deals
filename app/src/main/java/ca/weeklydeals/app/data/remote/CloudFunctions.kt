@@ -11,6 +11,9 @@ object CloudFunctions {
     /** `{ clientAlertId, latitude?, longitude?, accuracyMeters? }`, survivor only (35.6 demo). */
     const val SEND_DISTRESS_ALERT = "sendDistressAlert"
 
+    /** `{ alertId }`, the alert's own survivor only: cancels it as a false alarm (15.2). */
+    const val CANCEL_ALERT = "cancelAlert"
+
     /** `{ alertId }`, admin only (35.3). */
     const val RESOLVE_ALERT = "resolveAlert"
 

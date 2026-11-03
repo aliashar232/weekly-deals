@@ -5,6 +5,8 @@ import ca.weeklydeals.app.ui.text.UiText
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ca.weeklydeals.app.data.location.AlertCanceller
+import ca.weeklydeals.app.data.location.OpenAlert
 import ca.weeklydeals.app.data.location.SosOutcome
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
@@ -51,6 +53,11 @@ data class ShareLocationUiState(
     val canSendAlert: Boolean = false,
     val showAlertConfirm: Boolean = false,
     val alertSending: Boolean = false,
+    /** The survivor's alerts that are still open, which they can cancel as a false alarm (15.2). */
+    val openAlerts: List<OpenAlert> = emptyList(),
+    /** The alert whose cancellation is waiting for confirmation, if any. */
+    val cancelConfirmId: String? = null,
+    val cancelling: Boolean = false,
 ) {
     val permissionGranted: Boolean
         get() = permission == LocationPermissionStatus.PRECISE || permission == LocationPermissionStatus.APPROXIMATE
@@ -67,6 +74,7 @@ class ShareLocationViewModel(
     private val publisher: LiveLocationPublisher?,
     private val alerts: SosQueue?,
     private val newAlertId: () -> String = { UUID.randomUUID().toString() },
+    private val canceller: AlertCanceller? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -81,6 +89,7 @@ class ShareLocationViewModel(
     private var pendingAlertId: String? = null
 
     init {
+        loadOpenAlerts()
         // An alert the server refused while the app was locked is reported here (design doc 3.3.4).
         alerts?.let { queue ->
             viewModelScope.launch {
@@ -255,7 +264,10 @@ class ShareLocationViewModel(
             val message = try {
                 if (queue.queue(alertId, reading)) {
                     when (queue.awaitOutcome(alertId, ALERT_WAIT_MS)) {
-                        SosOutcome.Delivered -> MSG_ALERT_SENT.also { pendingAlertId = null }
+                        SosOutcome.Delivered -> MSG_ALERT_SENT.also {
+                            pendingAlertId = null
+                            loadOpenAlerts()
+                        }
                         // The outbox keeps sending it once the phone reconnects, even after Exit.
                         SosOutcome.Queued -> MSG_ALERT_QUEUED
                         SosOutcome.Refused -> MSG_ALERT_REFUSED.also {
@@ -272,6 +284,55 @@ class ShareLocationViewModel(
                 MSG_ALERT_FAILED
             }
             _state.update { it.copy(alertSending = false, message = message) }
+        }
+    }
+
+    /** Re-reads the open alerts; on failure keeps the last list rather than showing none. */
+    fun loadOpenAlerts() {
+        val source = canceller ?: return
+        viewModelScope.launch {
+            val open = try {
+                source.openAlerts()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            _state.update { it.copy(openAlerts = open) }
+        }
+    }
+
+    fun onCancelAlertClicked(alertId: String) {
+        if (canceller == null || _state.value.cancelling) return
+        _state.update { it.copy(cancelConfirmId = alertId) }
+    }
+
+    fun onCancelAlertDismissed() {
+        _state.update { it.copy(cancelConfirmId = null) }
+    }
+
+    /** Cancels the confirmed alert as a false alarm (15.2). */
+    fun onCancelAlertConfirmed() {
+        val source = canceller ?: return
+        val alertId = _state.value.cancelConfirmId ?: return
+        if (_state.value.cancelling) return
+        _state.update { it.copy(cancelConfirmId = null, cancelling = true, message = null) }
+        viewModelScope.launch {
+            val cancelled = try {
+                source.cancel(alertId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            _state.update {
+                it.copy(
+                    cancelling = false,
+                    openAlerts = if (cancelled) it.openAlerts.filterNot { alert -> alert.id == alertId } else it.openAlerts,
+                    message = if (cancelled) MSG_ALERT_CANCELLED else MSG_CANCEL_FAILED,
+                )
+            }
+            loadOpenAlerts()
         }
     }
 
@@ -295,6 +356,8 @@ class ShareLocationViewModel(
         val MSG_ALERT_QUEUED =
             UiText.Resource(R.string.hidden_no_connection_right_now_your_emergency_alert_c5c0)
         val MSG_ALERT_REFUSED = UiText.Resource(R.string.hidden_your_emergency_alert_couldn_t_be_sent_3d7a)
+        val MSG_ALERT_CANCELLED = UiText.Resource(R.string.hidden_alert_cancelled_false_alarm)
+        val MSG_CANCEL_FAILED = UiText.Resource(R.string.hidden_alert_cancel_failed)
 
         /** How long the screen waits for delivery before saying the alert is queued. */
         const val ALERT_WAIT_MS = 10_000L

@@ -26,6 +26,8 @@ data class AlertDto(
     var locationSource: String? = null,
     /** When that last shared position was taken; only set with [LOCATION_LAST_SHARED]. */
     var locationRecordedAt: Timestamp? = null,
+    /** True when the survivor cancelled the alert as a false alarm (15.2). */
+    var falseAlarm: Boolean = false,
 ) {
     companion object {
         const val STATUS_ACTIVE = "active"

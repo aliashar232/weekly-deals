@@ -32,6 +32,8 @@ data class TrustedAlert(
     val acknowledgedByMe: Boolean,
     /** Where the survivor was, or null when the alert came without a location (12.3). */
     val location: TrustedAlertLocation? = null,
+    /** The survivor cancelled it as a false alarm (15.2). */
+    val falseAlarm: Boolean = false,
 )
 
 data class TrustedAlertLocation(

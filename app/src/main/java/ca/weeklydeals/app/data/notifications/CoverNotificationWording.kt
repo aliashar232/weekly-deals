@@ -15,11 +15,15 @@ object CoverNotificationWording {
     /** Sent to trusted contacts when a survivor they support raises an SOS (12.3). */
     const val ALERT_RAISED = "alert_raised"
 
+    /** Sent to trusted contacts when the survivor cancels that SOS as a false alarm (15.2). */
+    const val ALERT_CANCELLED = "alert_cancelled"
+
     /** The cover text for [type], or null to show nothing for a type this version does not know. */
     fun textFor(type: String?): String? = when (type) {
         NEW_MESSAGE -> "New deal found!"
         ALERT_ACKNOWLEDGED -> "Your list was updated"
         ALERT_RAISED -> "Price drop on your list"
+        ALERT_CANCELLED -> "That deal has ended"
         else -> null
     }
 

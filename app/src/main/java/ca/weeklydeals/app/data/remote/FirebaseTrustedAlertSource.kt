@@ -33,7 +33,7 @@ class FirebaseTrustedAlertSource(
                 }
                 if (dto.survivorUid.isBlank()) return@mapNotNull null
                 TrustedAlert(document.id, dto.survivorUid, dto.createdAt.toDate().time,
-                    status, uid in dto.acknowledgements, dto.location())
+                    status, uid in dto.acknowledgements, dto.location(), dto.falseAlarm)
             }.sortedByDescending { it.createdAt }
     }
 

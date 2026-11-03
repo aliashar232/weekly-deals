@@ -217,4 +217,13 @@
     <string name="hidden_your_emergency_alert_couldn_t_be_sent_3d7a">Your emergency alert couldn\'t be sent. Check that you\'re signed in, then send it again.</string>
     <string name="hidden_your_information_dda1">Your information</string>
     <string name="hidden_your_trusted_contacts_will_be_alerted_right_42a2">Your trusted contacts will be alerted right away with your last saved location.</string>
+    <string name="hidden_open_alert_sent_at">You have an open alert, sent %s.</string>
+    <string name="hidden_cancel_alert_false_alarm">It was a false alarm, cancel it</string>
+    <string name="hidden_cancelling_alert">Cancelling…</string>
+    <string name="hidden_cancel_alert_title">Cancel this alert?</string>
+    <string name="hidden_cancel_alert_body">Your trusted contacts and support team will be told it was a false alarm.</string>
+    <string name="hidden_cancel_alert_confirm">Cancel alert</string>
+    <string name="hidden_cancel_alert_keep">Keep it</string>
+    <string name="hidden_alert_cancelled_false_alarm">Alert cancelled. Your contacts were told it was a false alarm.</string>
+    <string name="hidden_alert_cancel_failed">Couldn\'t cancel the alert. Check your connection and try again.</string>
 </resources>

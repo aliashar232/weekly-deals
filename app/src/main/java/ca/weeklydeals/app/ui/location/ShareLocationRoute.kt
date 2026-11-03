@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.location.SosQueue
+import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationRepository
 
@@ -46,17 +47,19 @@ fun ShareLocationRoute(
     getLiveLocationPublisher: () -> LiveLocationPublisher?,
     getSosQueue: () -> SosQueue?,
     modifier: Modifier = Modifier,
+    getAlertCanceller: () -> AlertCanceller? = { null },
 ) {
     val repository = getLocationRepository()
     val publisher = getLiveLocationPublisher()
     val sender = getSosQueue()
+    val canceller = getAlertCanceller()
     // A new unlock builds a new repository on a new database, so key the ViewModel on the
     // dependencies' identities rather than reusing one bound to a closed database.
-    val key = "shareLocation:" + listOf(repository, publisher, sender).joinToString(":") {
+    val key = "shareLocation:" + listOf(repository, publisher, sender, canceller).joinToString(":") {
         System.identityHashCode(it).toString()
     }
     val viewModel: ShareLocationViewModel = viewModel(key = key) {
-        ShareLocationViewModel(repository, publisher, sender)
+        ShareLocationViewModel(repository, publisher, sender, canceller = canceller)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -102,6 +105,9 @@ fun ShareLocationRoute(
         onAlertConfirm = viewModel::onAlertConfirmed,
         onAlertDismiss = viewModel::onAlertDismissed,
         modifier = modifier,
+        onCancelAlertClick = viewModel::onCancelAlertClicked,
+        onCancelAlertConfirm = viewModel::onCancelAlertConfirmed,
+        onCancelAlertDismiss = viewModel::onCancelAlertDismissed,
     )
 }
 

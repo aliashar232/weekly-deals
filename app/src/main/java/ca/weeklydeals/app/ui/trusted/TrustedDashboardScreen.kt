@@ -395,6 +395,10 @@ private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowle
         shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, DealsBorder)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(status), color = DealsText, fontWeight = FontWeight.SemiBold)
+            if (alert.status == TrustedAlertStatus.CANCELLED && alert.falseAlarm) {
+                Text(stringResource(R.string.trusted_alert_false_alarm), color = DealsMuted, fontSize = 13.sp,
+                    modifier = Modifier.testTag("trustedAlertFalseAlarm-${alert.id}"))
+            }
             Text(stringResource(R.string.trusted_alert_received,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(alert.createdAt))),
                 color = DealsMuted, fontSize = 12.sp)

@@ -45,10 +45,12 @@ import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
+import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -72,6 +74,9 @@ fun ShareLocationScreen(
     onAlertDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     now: Long = System.currentTimeMillis(),
+    onCancelAlertClick: (String) -> Unit = {},
+    onCancelAlertConfirm: () -> Unit = {},
+    onCancelAlertDismiss: () -> Unit = {},
 ) {
     val updatingLabel = stringResource(R.string.hidden_updating_location_61d5)
     Column(
@@ -167,7 +172,33 @@ fun ShareLocationScreen(
             ) {
                 Text(if (state.alertSending) stringResource(R.string.hidden_sending_alert_a187) else stringResource(R.string.hidden_send_emergency_alert_5ddb))
             }
+            OpenAlerts(state, onCancelAlertClick)
         }
+    }
+
+    if (state.cancelConfirmId != null) {
+        AlertDialog(
+            onDismissRequest = onCancelAlertDismiss,
+            title = { Text(stringResource(R.string.hidden_cancel_alert_title)) },
+            text = { Text(stringResource(R.string.hidden_cancel_alert_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = onCancelAlertConfirm,
+                    modifier = Modifier
+                        .heightIn(min = MinTouchTarget)
+                        .testTag("confirmCancelAlert"),
+                ) { Text(stringResource(R.string.hidden_cancel_alert_confirm), color = DealsDanger) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onCancelAlertDismiss,
+                    modifier = Modifier
+                        .heightIn(min = MinTouchTarget)
+                        .testTag("keepAlert"),
+                ) { Text(stringResource(R.string.hidden_cancel_alert_keep), color = DealsMuted) }
+            },
+            modifier = Modifier.testTag("cancelAlertDialog"),
+        )
     }
 
     if (state.showRationale) {
@@ -218,6 +249,36 @@ fun ShareLocationScreen(
             },
             modifier = Modifier.testTag("emergencyAlertDialog"),
         )
+    }
+}
+
+/** The survivor's open alerts, each with a way to cancel it as a false alarm (15.2). */
+@Composable
+private fun OpenAlerts(state: ShareLocationUiState, onCancelAlertClick: (String) -> Unit) {
+    state.openAlerts.forEach { alert ->
+        Text(
+            stringResource(
+                R.string.hidden_open_alert_sent_at,
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(alert.createdAt)),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = DealsText,
+            modifier = Modifier.testTag("openAlert-${alert.id}"),
+        )
+        OutlinedButton(
+            onClick = { onCancelAlertClick(alert.id) },
+            enabled = !state.cancelling,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = MinTouchTarget)
+                .testTag("cancelOpenAlert-${alert.id}"),
+        ) {
+            Text(
+                if (state.cancelling) stringResource(R.string.hidden_cancelling_alert)
+                else stringResource(R.string.hidden_cancel_alert_false_alarm),
+                color = DealsText,
+            )
+        }
     }
 }
 

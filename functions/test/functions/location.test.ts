@@ -319,6 +319,93 @@ describe("sendDistressAlert notifies trusted contacts and falls back to the last
   });
 });
 
+describe("cancelAlert (15.2)", () => {
+  const cancelAlert = (data: unknown) => call("cancelAlert", data);
+  const inbox = async (uid: string) => (await adminDb().collection(`users/${uid}/inbox`).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const raise = async (clientAlertId: string) =>
+    ((await sendDistressAlert({ clientAlertId, ...HERE })).data as { alertId: string }).alertId;
+
+  it("marks the alert a cancelled false alarm, makes the survivor safe, audits it and tells the contacts", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const alertId = await raise("client-alert-c1");
+
+    const result = await cancelAlert({ alertId });
+
+    expect(result.data).toEqual({ alertId, status: "cancelled" });
+    expect(await doc(`alerts/${alertId}`)).toMatchObject({
+      status: "cancelled", falseAlarm: true, cancelledAt: expect.any(Timestamp), survivorUid: uid,
+    });
+    expect(await doc(`userStatus/${uid}`)).toMatchObject({ status: "safe", activeAlertId: null });
+    const audit = (await adminDb().collection("auditLog").get()).docs.map((d) => d.data());
+    expect(audit).toEqual([{ action: "cancelAlert", actorUid: uid, targetUid: uid, alertId, at: expect.any(Timestamp) }]);
+    for (const trusted of ["trusted-a", "trusted-b"]) {
+      expect(await inbox(trusted)).toEqual(expect.arrayContaining([{
+        id: `alert_${alertId}_alert_cancelled`,
+        type: "alert_cancelled",
+        alertId,
+        createdAt: expect.any(Timestamp),
+        read: false,
+      }]));
+    }
+  });
+
+  it("is idempotent: a second cancel succeeds without a second audit entry or notification", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const alertId = await raise("client-alert-c2");
+
+    await cancelAlert({ alertId });
+    await cancelAlert({ alertId });
+
+    expect((await adminDb().collection("auditLog").get()).size).toBe(1);
+    expect(await inbox("trusted-a")).toHaveLength(2); // the raised entry and one cancellation
+  });
+
+  it("keeps the survivor in danger while another of their alerts is still open", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const first = await raise("client-alert-c3");
+    const second = await raise("client-alert-c4");
+
+    await cancelAlert({ alertId: second });
+
+    expect(await doc(`userStatus/${uid}`)).toMatchObject({ status: "in_danger", activeAlertId: first });
+  });
+
+  it("removes alert-scoped medical info", async () => {
+    await signInAs(c, "survivor", "survivor");
+    const alertId = await raise("client-alert-c5");
+    await adminDb().doc(`alerts/${alertId}/medical/info`).set({ allergies: "none" });
+
+    await cancelAlert({ alertId });
+
+    expect(await doc(`alerts/${alertId}/medical/info`)).toBeUndefined();
+  });
+
+  it("will not cancel another survivor's alert or a resolved one", async () => {
+    await signInAs(c, "owner", "survivor");
+    const alertId = await raise("client-alert-c6");
+    await signOut(c.auth);
+    await signInAs(c, "other", "survivor");
+
+    await expectCallableError(cancelAlert({ alertId }), "not-found");
+    expect(await doc(`alerts/${alertId}`)).toMatchObject({ status: "active" });
+
+    await adminDb().doc(`alerts/${alertId}`).update({ survivorUid: (c.auth.currentUser as { uid: string }).uid, status: "resolved" });
+    await expectCallableError(cancelAlert({ alertId }), "failed-precondition");
+  });
+
+  it("rejects bad input and non-survivors", async () => {
+    await expectCallableError(cancelAlert({ alertId: "a".repeat(64) }), "unauthenticated");
+    await signInAs(c, "trusted", "trusted");
+    await expectCallableError(cancelAlert({ alertId: "a".repeat(64) }), "permission-denied");
+    await signOut(c.auth);
+    await signInAs(c, "survivor", "survivor");
+    await expectCallableError(cancelAlert({}), "invalid-argument");
+    await expectCallableError(cancelAlert({ alertId: "bad/id" }), "invalid-argument");
+  });
+});
+
 describe("Story 38 alert-scoped medical data", () => {
   it("stores only explicitly submitted medical fields separately and removes them on resolution", async () => {
     await signInAs(c, "medical-owner", "survivor");

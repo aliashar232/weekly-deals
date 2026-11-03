@@ -34,11 +34,17 @@ export async function addInboxEntry(uid: string, conversationId: string, message
  * Gives a trusted contact an inbox entry for a new alert (12.3). Like [addInboxEntry], the ID comes
  * from the alert, so a retried alert never adds a second entry or sends a second push.
  */
-export async function addAlertInboxEntry(uid: string, alertId: string): Promise<boolean> {
-  const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`alert_${alertId}`);
+export async function addAlertInboxEntry(
+  uid: string,
+  alertId: string,
+  type: string = NotificationType.ALERT_RAISED,
+): Promise<boolean> {
+  // A cancellation gets its own entry next to the raised one.
+  const suffix = type === NotificationType.ALERT_RAISED ? "" : `_${type}`;
+  const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`alert_${alertId}${suffix}`);
   try {
     await ref.create({
-      type: NotificationType.ALERT_RAISED,
+      type,
       alertId,
       createdAt: FieldValue.serverTimestamp(),
       read: false,

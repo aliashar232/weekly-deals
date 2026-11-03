@@ -208,6 +208,75 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
 });
 
 /**
+ * The survivor cancels one of their own alerts as a false alarm (15.2). The alert stays as a
+ * record but is marked `cancelled` with `falseAlarm: true`; the survivor goes back to safe on the
+ * admin dashboard unless another of their alerts is still active (which then becomes the active
+ * one); alert-scoped medical info is removed as on resolution; the admin audit log records it;
+ * and every recipient gets an inbox entry and a cover-worded push.
+ *
+ * Idempotent: cancelling an already-cancelled alert succeeds without notifying again. A
+ * resolved alert can no longer be cancelled. Another survivor's alert reads as not found.
+ */
+export const cancelAlert = onCall(async (request): Promise<{ alertId: string; status: "cancelled" }> => {
+  const uid = await requireAlertSurvivor(request);
+  const alertId = field(request.data, "alertId");
+  if (typeof alertId !== "string" || !ALERT_ID.test(alertId)) {
+    throw new HttpsError("invalid-argument", "A valid alert id is required.");
+  }
+
+  const db = getFirestore();
+  const alertRef = db.collection(ALERTS).doc(alertId);
+  const statusRef = db.collection(USER_STATUS).doc(uid);
+  const notify = await db.runTransaction(async (tx) => {
+    const alert = await tx.get(alertRef);
+    if (!alert.exists || alert.get("survivorUid") !== uid) {
+      throw new HttpsError("not-found", "No such alert.");
+    }
+    const current = alert.get("status");
+    if (current === "cancelled") return [] as string[];
+    if (current !== "active" && current !== "acknowledged") {
+      throw new HttpsError("failed-precondition", "This alert can no longer be cancelled.");
+    }
+    const status = await tx.get(statusRef);
+    const othersActive = (await tx.get(
+      db.collection(ALERTS).where("survivorUid", "==", uid).where("status", "in", ["active", "acknowledged"]),
+    )).docs.filter((doc) => doc.id !== alertId);
+
+    const now = FieldValue.serverTimestamp();
+    tx.delete(alertRef.collection("medical").doc("info"));
+    tx.update(alertRef, { status: "cancelled", falseAlarm: true, cancelledAt: now });
+    if (status.exists && status.get("activeAlertId") === alertId) {
+      if (othersActive.length > 0) {
+        tx.update(statusRef, { status: "in_danger", activeAlertId: othersActive[0].id, updatedAt: now });
+      } else {
+        tx.update(statusRef, { status: "safe", activeAlertId: null, updatedAt: now });
+      }
+    }
+    tx.create(db.collection(AUDIT_LOG).doc(), {
+      action: "cancelAlert",
+      actorUid: uid,
+      targetUid: uid,
+      alertId,
+      at: now,
+    });
+    const recipients: unknown = alert.get("recipientUids");
+    return Array.isArray(recipients) ? recipients.filter((r): r is string => typeof r === "string" && r.length > 0) : [];
+  });
+  // After the commit, like sendDistressAlert: best effort, never failing the cancellation.
+  if (notify.length > 0) {
+    try {
+      const added = await Promise.all(
+        notify.map((recipient) => addAlertInboxEntry(recipient, alertId, NotificationType.ALERT_CANCELLED)),
+      );
+      await pushTo(notify.filter((_, index) => added[index]), NotificationType.ALERT_CANCELLED);
+    } catch {
+      // The alert is already marked cancelled; recipients see it on their dashboard.
+    }
+  }
+  return { alertId, status: "cancelled" };
+});
+
+/**
  * Marks an alert resolved (backlog 35.3). Admins with a second factor only. If it was
  * the survivor's active alert, the survivor's status goes back to safe. Audited.
  * Resolving an already-resolved alert is a no-op success.

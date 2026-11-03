@@ -1,17 +1,16 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
+import { requireRole } from "./auth";
 
 const FIELDS = ["situationSummary", "documentsToGather", "medicalInfo"];
 
-function requireRole(request: CallableRequest, role: string): string {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in required.");
-  if (request.auth.token.role !== role) throw new HttpsError("permission-denied", "Account role cannot access this profile.");
-  return request.auth.uid;
+function requireProfileRole(request: CallableRequest, role: "survivor" | "trusted"): Promise<string> {
+  return requireRole(request, role, "Account role cannot access this profile.");
 }
 
 /** An empty replacement revokes sharing. Private values and recipient lists are never accepted. */
 export const publishSharedProfile = onCall(async (request) => {
-  const uid = requireRole(request, "survivor");
+  const uid = await requireProfileRole(request, "survivor");
   const data = request.data as Record<string, unknown> | null;
   const fields = data?.fields;
   if (!data || Object.keys(data).some((key) => key !== "fields") ||
@@ -28,7 +27,7 @@ export const publishSharedProfile = onCall(async (request) => {
 
 /** Pairings are checked on every request; no arbitrary owner id or admin access is accepted. */
 export const listSharedProfiles = onCall(async (request) => {
-  const uid = requireRole(request, "trusted");
+  const uid = await requireProfileRole(request, "trusted");
   const db = getFirestore();
   const pairings = await db.collection("pairings").where("trustedUid", "==", uid).where("status", "==", "accepted").get();
   const owners = [...new Set(pairings.docs.map((doc) => doc.get("survivorUid") as string))];

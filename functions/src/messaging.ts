@@ -1,6 +1,7 @@
 import { createHash, createPublicKey, randomBytes } from "node:crypto";
 import { DocumentReference, FieldValue, getFirestore, Timestamp, Transaction, WriteBatch } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
+import { accountRole, requireRole, requireSignedIn } from "./auth";
 import { sharedLastSeenAt } from "./presence";
 
 const INVITES = "invites";
@@ -20,13 +21,8 @@ function field(data: unknown, key: string): unknown {
   return typeof data === "object" && data !== null ? (data as Record<string, unknown>)[key] : undefined;
 }
 
-function requireRole(request: CallableRequest, role: PairingRole): string {
-  const uid = request.auth?.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Sign-in required.");
-  if (request.auth?.token.role !== role) {
-    throw new HttpsError("permission-denied", `A ${role} account is required.`);
-  }
-  return uid;
+function requirePairingRole(request: CallableRequest, role: PairingRole): Promise<string> {
+  return requireRole(request, role, `A ${role} account is required.`);
 }
 
 export function requirePublicKey(value: unknown): string {
@@ -84,7 +80,7 @@ export async function consumePairingAttempt(uid: string): Promise<void> {
 
 /** Creates a 24-hour, one-use invite. Only the opaque local contact id and public key leave the phone. */
 export const createTrustedContactInvite = onCall(async (request) => {
-  const survivorUid = requireRole(request, "survivor");
+  const survivorUid = await requirePairingRole(request, "survivor");
   const contactId = field(request.data, "contactId");
   if (typeof contactId !== "string" || !CONTACT_ID.test(contactId)) {
     throw new HttpsError("invalid-argument", "A valid local contact id is required.");
@@ -291,7 +287,7 @@ export function undoInviteRedemption(batch: WriteBatch, redemption: InviteRedemp
 
 /** Redeems an invite for the signed-in trusted account and creates its pairing and chat atomically. */
 export const acceptTrustedContactInvite = onCall(async (request): Promise<TrustedPairing> => {
-  const trustedUid = requireRole(request, "trusted");
+  const trustedUid = await requirePairingRole(request, "trusted");
   const code = normalizeCode(field(request.data, "code"));
   const trustedPublicKey = requirePublicKey(field(request.data, "publicKey"));
   await consumePairingAttempt(trustedUid);
@@ -306,10 +302,9 @@ export const acceptTrustedContactInvite = onCall(async (request): Promise<Truste
  * A trusted caller also gets the survivor's last-seen time, but only while the survivor shares it (#10).
  */
 export const listTrustedContactPairings = onCall(async (request) => {
-  const uid = request.auth?.uid;
-  const role = request.auth?.token.role;
-  if (!uid || (role !== "survivor" && role !== "trusted")) {
-    if (!uid) throw new HttpsError("unauthenticated", "Sign-in required.");
+  const uid = requireSignedIn(request);
+  const role = await accountRole(request);
+  if (role !== "survivor" && role !== "trusted") {
     throw new HttpsError("permission-denied", "A survivor or trusted account is required.");
   }
   const db = getFirestore();

@@ -257,6 +257,68 @@ describe("sendDistressAlert", () => {
 });
 
 
+describe("sendDistressAlert notifies trusted contacts and falls back to the last shared location (12.3)", () => {
+  const inbox = async (uid: string) => (await adminDb().collection(`users/${uid}/inbox`).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  it("gives every accepted trusted contact one inbox entry, and none to anyone else", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await sendDistressAlert({ clientAlertId: "client-alert-n1", ...HERE });
+    const { alertId } = result.data as { alertId: string };
+
+    for (const trusted of ["trusted-a", "trusted-b"]) {
+      expect(await inbox(trusted)).toEqual([{
+        id: `alert_${alertId}`,
+        type: "alert_raised",
+        alertId,
+        createdAt: expect.any(Timestamp),
+        read: false,
+      }]);
+    }
+    expect(await inbox("trusted-pending")).toEqual([]);
+    expect(await inbox("trusted-other")).toEqual([]);
+    expect(await inbox(uid)).toEqual([]);
+  });
+
+  it("does not notify again when the same alert is retried", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    await sendDistressAlert({ clientAlertId: "client-alert-n2" });
+    await sendDistressAlert({ clientAlertId: "client-alert-n2" });
+
+    expect(await inbox("trusted-a")).toHaveLength(1);
+  });
+
+  it("uses the last shared location, marked as such, when the phone sent none", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const sharedAt = Timestamp.fromMillis(Date.now() - 10 * 60_000);
+    const lastShared = { ...HERE, viewers: ["trusted-a", "trusted-b"], updatedAt: sharedAt };
+    await adminDb().doc(`liveLocations/${uid}`).set(lastShared);
+
+    const result = await sendDistressAlert({ clientAlertId: "client-alert-n3" });
+
+    const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+    expect(alert).toMatchObject({ ...HERE, locationSource: "last_shared", locationRecordedAt: sharedAt });
+    // The shared location itself is left exactly as it was.
+    expect(await doc(`liveLocations/${uid}`)).toEqual(lastShared);
+  });
+
+  it("prefers the phone's own fix and then does not mark the source", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await adminDb().doc(`liveLocations/${uid}`).set({ latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [], updatedAt: Timestamp.now() });
+
+    const result = await sendDistressAlert({ clientAlertId: "client-alert-n4", ...HERE });
+
+    const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+    expect(alert).toMatchObject(HERE);
+    expect(alert).not.toHaveProperty("locationSource");
+    expect(alert).not.toHaveProperty("locationRecordedAt");
+  });
+});
+
 describe("Story 38 alert-scoped medical data", () => {
   it("stores only explicitly submitted medical fields separately and removes them on resolution", async () => {
     await signInAs(c, "medical-owner", "survivor");

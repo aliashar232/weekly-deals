@@ -4,6 +4,7 @@ import ca.weeklydeals.app.data.remote.dto.AlertDto
 import ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult
 import ca.weeklydeals.app.data.trusted.TrustedAlert
 import ca.weeklydeals.app.data.trusted.TrustedAlertGateway
+import ca.weeklydeals.app.data.trusted.TrustedAlertLocation
 import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -32,7 +33,7 @@ class FirebaseTrustedAlertSource(
                 }
                 if (dto.survivorUid.isBlank()) return@mapNotNull null
                 TrustedAlert(document.id, dto.survivorUid, dto.createdAt.toDate().time,
-                    status, uid in dto.acknowledgements)
+                    status, uid in dto.acknowledgements, dto.location())
             }.sortedByDescending { it.createdAt }
     }
 
@@ -41,4 +42,20 @@ class FirebaseTrustedAlertSource(
         require(alertId.isNotBlank() && '/' !in alertId)
         return acknowledger(alertId)
     }
+}
+
+/**
+ * The alert's position, or null when it has none. Firestore leaves latitude and longitude out of an
+ * alert sent without a location, which reads as 0.0 here; the admin dashboard uses the same rule.
+ */
+private fun AlertDto.location(): TrustedAlertLocation? {
+    if (latitude == 0.0 && longitude == 0.0) return null
+    val lastShared = locationSource == AlertDto.LOCATION_LAST_SHARED
+    return TrustedAlertLocation(
+        latitude = latitude,
+        longitude = longitude,
+        accuracyMeters = accuracyMeters,
+        lastShared = lastShared,
+        recordedAt = if (lastShared) locationRecordedAt?.toDate()?.time else null,
+    )
 }

@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { DocumentReference, FieldValue, Firestore, getFirestore, Timestamp, Transaction } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/https";
 import { AUDIT_LOG, field, requireAdmin, requireNumberInRange, requireRole } from "./auth";
+import { NotificationType } from "./notificationPayloads";
+import { addAlertInboxEntry, pushTo } from "./notifications";
 
 /**
  * Live location (backlog 3.4) and the admin side of alerts (35.3). All of these
@@ -119,13 +121,17 @@ export function alertIdFor(uid: string, clientAlertId: string): string {
 /**
  * Starts a distress alert for the signed-in survivor.
  *
- * FLAG: this is only the minimal piece the 35.6 admin-dashboard demo needs (an
- * active alert and an in_danger status). The full SOS flow (notifying recipients,
- * map links, cancel/acknowledge) belongs to its own story and should replace or
- * extend this callable.
+ * The alert goes to the survivor's accepted trusted contacts (`recipientUids`), and each of them
+ * gets an inbox entry and a cover-worded push (12.3). Map links and cancel/acknowledge are
+ * separate stories.
  *
- * Idempotent per clientAlertId: a retry returns the same alertId and changes nothing.
- * Latitude and longitude are omitted from the alert when the caller sent no location.
+ * Location: the fix the phone sent, if any. Without one (no permission, no fix in time, or the
+ * secret code typed while locked), the survivor's last shared position from liveLocations is
+ * used, marked `locationSource: "last_shared"` with `locationRecordedAt`; with neither,
+ * latitude and longitude are left out.
+ *
+ * Idempotent per clientAlertId: a retry returns the same alertId, changes nothing and notifies
+ * nobody again.
  */
 export const sendDistressAlert = onCall(async (request): Promise<{ alertId: string; medicalAttached?: boolean }> => {
   const uid = await requireAlertSurvivor(request);
@@ -141,13 +147,14 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
   const alertRef = db.collection(ALERTS).doc(alertId);
   const statusRef = db.collection(USER_STATUS).doc(uid);
   const locationRef = db.collection(LIVE_LOCATIONS).doc(uid);
-  const medicalAttached = await db.runTransaction(async (tx) => {
+  const { medicalAttached, notify } = await db.runTransaction(async (tx) => {
     const existing = await tx.get(alertRef);
     if (existing.exists) {
-      if (!medical || existing.get("status") !== "active") return false;
-      return (await tx.get(alertRef.collection("medical").doc("info"))).exists;
+      if (!medical || existing.get("status") !== "active") return { medicalAttached: false, notify: [] as string[] };
+      return { medicalAttached: (await tx.get(alertRef.collection("medical").doc("info"))).exists, notify: [] as string[] };
     }
     const recipients = await acceptedTrustedUids(db, tx, uid);
+    const lastShared = location ? null : await tx.get(locationRef);
 
     const now = FieldValue.serverTimestamp();
     const alert: Record<string, unknown> = {
@@ -163,6 +170,12 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
     if (location) {
       alert.latitude = location.latitude;
       alert.longitude = location.longitude;
+    } else if (lastShared?.exists && typeof lastShared.get("latitude") === "number" && typeof lastShared.get("longitude") === "number") {
+      alert.latitude = lastShared.get("latitude");
+      alert.longitude = lastShared.get("longitude");
+      alert.accuracyMeters = typeof lastShared.get("accuracyMeters") === "number" ? lastShared.get("accuracyMeters") : 0;
+      alert.locationSource = "last_shared";
+      alert.locationRecordedAt = lastShared.get("updatedAt") ?? null;
     }
     tx.create(alertRef, alert);
     if (medical) tx.create(alertRef.collection("medical").doc("info"), medical);
@@ -179,8 +192,18 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
     if (location) {
       tx.set(locationRef, liveLocationDoc(location, recipients));
     }
-    return medical !== null;
+    return { medicalAttached: medical !== null, notify: recipients };
   });
+  // After the commit, so a retried transaction never notifies twice. Best effort: the alert itself
+  // is already saved, and recipients still see it on their dashboard if a push fails.
+  if (notify.length > 0) {
+    try {
+      const added = await Promise.all(notify.map((recipient) => addAlertInboxEntry(recipient, alertId)));
+      await pushTo(notify.filter((_, index) => added[index]), NotificationType.ALERT_RAISED);
+    } catch {
+      // Never fail the alert because a notification could not be sent.
+    }
+  }
   return { alertId, ...(medical ? { medicalAttached } : {}) };
 });
 

@@ -9,6 +9,8 @@ import type { BatchResponse } from "firebase-admin/messaging";
 export const NotificationType = {
   NEW_MESSAGE: "new_message",
   ALERT_ACKNOWLEDGED: "alert_acknowledged",
+  /** A survivor the recipient supports raised an alert (12.3). */
+  ALERT_RAISED: "alert_raised",
 } as const;
 
 /** Everyone in the conversation except the sender, without duplicates. */

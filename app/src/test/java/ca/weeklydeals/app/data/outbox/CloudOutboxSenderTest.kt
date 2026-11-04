@@ -56,6 +56,16 @@ class CloudOutboxSenderTest {
         assertEquals(SendResult.Rejected, sender.send(item))
     }
 
+    @Test fun `an SOS with medical details for an already closed alert is done, not retried forever`() = runTest {
+        val item = OutboxItem(ALERT_ID, OutboxKind.SOS, SosPayload(UID, null, mapOf("allergies" to "Test")).toJson(), nextAttemptAt = 0L)
+        callResult = mapOf("alertId" to ALERT_ID, "medicalAttached" to false, "alertStatus" to "cancelled")
+        assertEquals(SendResult.Ok, sender.send(item))
+        callResult = mapOf("alertId" to ALERT_ID, "medicalAttached" to false, "alertStatus" to "resolved")
+        assertEquals(SendResult.Ok, sender.send(item))
+        callResult = mapOf("alertId" to ALERT_ID, "medicalAttached" to false)
+        assertEquals(SendResult.Retry, sender.send(item))
+    }
+
     // SOS
 
     @Test

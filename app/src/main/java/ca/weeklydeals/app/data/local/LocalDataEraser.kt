@@ -13,6 +13,7 @@ import ca.weeklydeals.app.data.outbox.OutboxKeyStore
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
 import ca.weeklydeals.app.data.trusted.TrustedVaultKeyStore
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.data.sound.VoskModelInstaller
 import java.io.File
 import java.security.KeyStore
 
@@ -61,6 +62,7 @@ class LocalDataEraser(
     fun erase(): Boolean = listOf(
         ::deleteKeystoreKeys,
         ::deleteKeyFiles,
+        ::deleteVoiceModel,
         closeOutbox,
         ::deleteDatabases,
         { check(!docsDir.exists() || docsDir.deleteRecursively()) },
@@ -78,6 +80,13 @@ class LocalDataEraser(
 
     private fun deleteKeyFiles() {
         check(KEY_FILES.map { File(keyDir, it) }.all { !it.exists() || it.delete() })
+    }
+
+    // The generic speech model copied out for the voice trigger (39.3): not personal data, but a
+    // large speech-model folder left behind would hint that the feature was used.
+    private fun deleteVoiceModel() {
+        val model = File(keyDir, VoskModelInstaller.ASSET_DIR)
+        check(!model.exists() || model.deleteRecursively())
     }
 
     private fun deleteDatabases() {

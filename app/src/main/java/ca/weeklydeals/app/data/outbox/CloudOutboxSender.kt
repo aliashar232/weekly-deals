@@ -65,8 +65,11 @@ class CloudOutboxSender(
         }
         payload.medicalInfo?.let { data["medicalInfo"] = it }
         return attempt {
-            val result = callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data)
-            if (payload.medicalInfo != null && (result as? Map<*, *>)?.get("medicalAttached") != true) {
+            val result = callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data) as? Map<*, *>
+            // The alert was already cancelled or resolved: it exists and is closed, so there is
+            // nothing to attach the medical details to. Done, not something to retry forever.
+            val closed = result?.get("alertStatus").let { it == "cancelled" || it == "resolved" }
+            if (payload.medicalInfo != null && !closed && result?.get("medicalAttached") != true) {
                 // An older backend may send the SOS while ignoring medical details. Keep the
                 // original item for retry rather than falsely confirming the full payload.
                 throw IllegalStateException("Medical attachment was not acknowledged")

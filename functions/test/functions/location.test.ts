@@ -383,6 +383,18 @@ describe("cancelAlert (15.2)", () => {
     expect(await doc(`alerts/${alertId}/medical/info`)).toBeUndefined();
   });
 
+  it("tells a queued SOS retry with medical details that the alert is closed, and attaches nothing", async () => {
+    await signInAs(c, "survivor", "survivor");
+    const alertId = await raise("client-alert-c7");
+    await cancelAlert({ alertId });
+
+    const retry = await sendDistressAlert({ clientAlertId: "client-alert-c7", ...HERE, medicalInfo: { notes: "Test note" } });
+
+    expect(retry.data).toEqual({ alertId, medicalAttached: false, alertStatus: "cancelled" });
+    expect(await doc(`alerts/${alertId}/medical/info`)).toBeUndefined();
+    expect(await doc(`alerts/${alertId}`)).toMatchObject({ status: "cancelled" });
+  });
+
   it("will not cancel another survivor's alert or a resolved one", async () => {
     await signInAs(c, "owner", "survivor");
     const alertId = await raise("client-alert-c6");
@@ -591,6 +603,7 @@ describe("relaySatelliteSos, the simulated satellite channel (47.2)", () => {
     const retry = await sendDistressAlert({ clientAlertId: "client-alert-s3", medicalInfo: { notes: "Test note" } });
 
     expect(retry.data).toMatchObject({ medicalAttached: false });
+    expect(retry.data).not.toHaveProperty("alertStatus");
     expect(await doc(`alerts/${alertIdFor(uid, "client-alert-s3")}/medical/info`)).toBeUndefined();
   });
 });

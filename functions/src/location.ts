@@ -246,19 +246,28 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
  * nobody again. One exception: when the simulated satellite channel (47.2) got there first, its
  * compact SOS carried no medical details, so they are attached now if the alert is still active.
  */
-export const sendDistressAlert = onCall(async (request): Promise<{ alertId: string; medicalAttached?: boolean }> => {
+export const sendDistressAlert = onCall(async (request): Promise<{ alertId: string; medicalAttached?: boolean; alertStatus?: string }> => {
   const uid = await requireAlertSurvivor(request);
   const clientAlertId = requireClientAlertId(request.data);
   const location = optionalLocation(request.data);
   const medical = medicalPayload(field(request.data, "medicalInfo"));
 
+  // Set when the alert already exists but is closed (cancelled or resolved): medical details are
+  // alert-scoped and removed on close, so they can never be attached and the phone must not retry.
+  let closedStatus: string | undefined;
   const { alertId, medicalAttached } = await raiseAlert({
     uid,
     clientAlertId,
     location,
     medical,
     onExisting: async (tx, existing, alertRef) => {
-      if (!medical || existing.get("status") !== "active") return false;
+      closedStatus = undefined; // the transaction may run this more than once
+      const status = existing.get("status");
+      if (!medical) return false;
+      if (status !== "active" && status !== "acknowledged") {
+        closedStatus = typeof status === "string" ? status : "closed";
+        return false;
+      }
       const medicalRef = alertRef.collection("medical").doc("info");
       if ((await tx.get(medicalRef)).exists) return true;
       if (existing.get("via") !== VIA_SATELLITE_SIMULATED) return false;
@@ -266,7 +275,7 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
       return true;
     },
   });
-  return { alertId, ...(medical ? { medicalAttached } : {}) };
+  return { alertId, ...(medical ? { medicalAttached } : {}), ...(closedStatus ? { alertStatus: closedStatus } : {}) };
 });
 
 /** Rounds a coordinate to 5 decimals (about 1 m), the precision the compact SOS carries. */

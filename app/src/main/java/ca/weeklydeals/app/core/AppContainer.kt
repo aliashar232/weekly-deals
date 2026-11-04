@@ -71,6 +71,8 @@ import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.sound.ListeningStatus
+import ca.weeklydeals.app.data.sound.SoundAlertService
+import ca.weeklydeals.app.data.sound.ListeningFeature
 import ca.weeklydeals.app.data.sound.SoundAlertCountdown
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.data.speech.AndroidSpeechDictation
@@ -267,10 +269,12 @@ class AppContainer(private val context: Context) {
     val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
 
     /** The survivor's open alerts and false-alarm cancellation (15.2); null without Firebase. */
-    val alertCanceller: AlertCanceller?
-        get() = firebaseClients?.let { clients ->
+    // One instance: the Share location screen keys its view model on this object's identity.
+    val alertCanceller: AlertCanceller? by lazy {
+        firebaseClients?.let { clients ->
             callableInvoker?.let { FirebaseAlertCanceller(clients.firestore, clients.auth, it) }
         }
+    }
 
     /** Delivers outbox items from `OutboxWorker`, also while the app is locked or closed (22.3). */
     val outboxSender: OutboxSender by lazy {
@@ -524,6 +528,10 @@ class AppContainer(private val context: Context) {
      * deleted first, while still signed in. Returns true when every step succeeded.
      */
     suspend fun eraseLocalData(): Boolean = withContext(Dispatchers.IO) {
+        // Stop listening first, so no sound or phrase can start a new countdown during the wipe.
+        ListeningFeature.entries.forEach { feature ->
+            runCatching { SoundAlertService.stop(context, feature) }
+        }
         cancelSoundAlert()
         lock()
         LocalDataEraser(

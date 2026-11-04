@@ -34,6 +34,13 @@ data class TrustedAlert(
     val location: TrustedAlertLocation? = null,
     /** The survivor cancelled it as a false alarm (15.2). */
     val falseAlarm: Boolean = false,
+    /**
+     * The SIMULATED satellite channel carried it (47.2): there is no real satellite link, and the
+     * card says so.
+     */
+    val viaSimulatedSatellite: Boolean = false,
+    /** The short message from the compact satellite SOS, such as "SOS", or null. */
+    val shortMessage: String? = null,
 )
 
 data class TrustedAlertLocation(

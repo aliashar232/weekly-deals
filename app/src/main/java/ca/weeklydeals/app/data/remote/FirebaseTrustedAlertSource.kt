@@ -33,7 +33,9 @@ class FirebaseTrustedAlertSource(
                 }
                 if (dto.survivorUid.isBlank()) return@mapNotNull null
                 TrustedAlert(document.id, dto.survivorUid, dto.createdAt.toDate().time,
-                    status, uid in dto.acknowledgements, dto.location(), dto.falseAlarm)
+                    status, uid in dto.acknowledgements, dto.location(), dto.falseAlarm,
+                    viaSimulatedSatellite = dto.via == AlertDto.VIA_SATELLITE_SIMULATED,
+                    shortMessage = dto.shortMessage?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SHORT_MESSAGE))
             }.sortedByDescending { it.createdAt }
     }
 
@@ -43,6 +45,9 @@ class FirebaseTrustedAlertSource(
         return acknowledger(alertId)
     }
 }
+
+/** The server allows 100 characters; anything longer is cut rather than trusted. */
+private const val MAX_SHORT_MESSAGE = 100
 
 /**
  * The alert's position, or null when it has none. Firestore leaves latitude and longitude out of an

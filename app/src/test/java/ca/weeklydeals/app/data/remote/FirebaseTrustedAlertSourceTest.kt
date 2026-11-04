@@ -89,6 +89,36 @@ class FirebaseTrustedAlertSourceTest {
         assertNull(alerts["none"]?.location)
     }
 
+    @Test fun `alerts carry the simulated satellite marker and the short message`() = runTest {
+        signedIn()
+        val collection = mockk<CollectionReference>()
+        val query = mockk<Query>()
+        val snapshot = mockk<QuerySnapshot>()
+        every { firestore.collection("alerts") } returns collection
+        every { collection.whereArrayContains("recipientUids", "trusted-me") } returns query
+        every { query.get(Source.SERVER) } returns Tasks.forResult(snapshot)
+        fun document(id: String, dto: AlertDto) = mockk<DocumentSnapshot>().also {
+            every { it.id } returns id
+            every { it.toObject(AlertDto::class.java) } returns dto
+        }
+        every { snapshot.documents } returns listOf(
+            document("satellite", AlertDto(survivorUid = "s", createdAt = Timestamp(3, 0),
+                via = AlertDto.VIA_SATELLITE_SIMULATED, shortMessage = "SOS")),
+            document("normal", AlertDto(survivorUid = "s", createdAt = Timestamp(2, 0))),
+            document("odd", AlertDto(survivorUid = "s", createdAt = Timestamp(1, 0),
+                via = "carrier_pigeon", shortMessage = "  " + "x".repeat(150))),
+        )
+
+        val alerts = FirebaseTrustedAlertSource(firestore, auth).loadAlerts().associateBy { it.id }
+
+        assertTrue(alerts["satellite"]!!.viaSimulatedSatellite)
+        assertEquals("SOS", alerts["satellite"]!!.shortMessage)
+        assertFalse(alerts["normal"]!!.viaSimulatedSatellite)
+        assertNull(alerts["normal"]!!.shortMessage)
+        assertFalse(alerts["odd"]!!.viaSimulatedSatellite)
+        assertEquals(100, alerts["odd"]!!.shortMessage!!.length)
+    }
+
     @Test fun `missing server acknowledgement endpoint is explicitly unavailable`() = runTest {
         signedIn()
         assertEquals(AlertAcknowledgementResult.Unavailable,

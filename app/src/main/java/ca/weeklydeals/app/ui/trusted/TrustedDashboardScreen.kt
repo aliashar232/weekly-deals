@@ -340,6 +340,22 @@ private fun AlertsSection(
     }
 }
 
+/**
+ * How the alert arrived when the simulated satellite channel carried it (47.4), and its short
+ * message. Always says "simulated": there is no real satellite link behind it (47.1).
+ */
+@Composable
+private fun AlertSatelliteRow(alert: TrustedAlert) {
+    if (alert.viaSimulatedSatellite) {
+        Text(stringResource(R.string.trusted_alert_via_simulated_satellite), color = DealsText, fontSize = 13.sp,
+            fontWeight = FontWeight.Medium, modifier = Modifier.testTag("trustedAlertSatellite-${alert.id}"))
+    }
+    alert.shortMessage?.let { message ->
+        Text(stringResource(R.string.trusted_alert_short_message, message), color = DealsText, fontSize = 13.sp,
+            modifier = Modifier.testTag("trustedAlertShortMessage-${alert.id}"))
+    }
+}
+
 /** Where the survivor was when the alert went out (12.3), with a button to open it in a maps app. */
 @Composable
 private fun AlertLocationRow(alert: TrustedAlert) {
@@ -402,6 +418,7 @@ private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowle
             Text(stringResource(R.string.trusted_alert_received,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(alert.createdAt))),
                 color = DealsMuted, fontSize = 12.sp)
+            AlertSatelliteRow(alert)
             AlertLocationRow(alert)
             if (alert.status == TrustedAlertStatus.ACTIVE || alert.status == TrustedAlertStatus.ACKNOWLEDGED) {
                 Button(onClick = { onAcknowledge(alert.id) }, enabled = !acknowledged && action != AlertActionState.SENDING,

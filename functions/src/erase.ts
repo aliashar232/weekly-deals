@@ -12,6 +12,7 @@ import { requireAlertSurvivor } from "./medical";
  * DELETED (everything keyed by, or owned by, the caller):
  * - users/{uid} with its devices (push tokens) and inbox subcollections
  * - liveLocations/{uid}, userStatus/{uid}, presence/{uid}, sharedProfiles/{uid}, pairingRateLimits/{uid}
+ * - wallets/{uid} with its transactions (the 46.2 sandbox ledger: test money, not evidence)
  * - sharedDocs where ownerUid == uid, and every Storage object under shared/{uid}/
  * - conversations the caller is a member of, with their messages (trusted-contact chats)
  * - pairings where survivorUid == uid, and invites where survivorUid == uid
@@ -37,6 +38,7 @@ const CONVERSATIONS = "conversations";
 const PAIRINGS = "pairings";
 const INVITES = "invites";
 /** Single documents whose id is the caller's uid. */
+const WALLETS = "wallets";
 const PER_USER_DOCS = ["liveLocations", "userStatus", "presence", "sharedProfiles", "pairingRateLimits"];
 const BATCH_LIMIT = 500;
 
@@ -106,6 +108,7 @@ export const eraseMyCloudData = onCall(async (request): Promise<{ erased: true; 
   await deleteDocs([...pairings.docs, ...invites.docs].map((doc) => doc.ref));
 
   await deleteDocs(PER_USER_DOCS.map((collection) => db.collection(collection).doc(uid)));
+  await db.recursiveDelete(db.collection(WALLETS).doc(uid));
 
   // One entry per attempt, with no personal data: no target, counts or content.
   await db.collection(AUDIT_LOG).add({ action: "eraseCloudData", actorUid: uid, at: FieldValue.serverTimestamp() });

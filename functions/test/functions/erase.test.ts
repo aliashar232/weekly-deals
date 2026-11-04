@@ -46,7 +46,7 @@ function personalPaths(uid: string, trustedUid: string): string[] {
     `users/${uid}`, `users/${uid}/devices/device-1`, `users/${uid}/inbox/entry-1`,
     `liveLocations/${uid}`, `userStatus/${uid}`, `presence/${uid}`, `sharedProfiles/${uid}`, `pairingRateLimits/${uid}`,
     `sharedDocs/doc-${uid}`, `pairings/${chat}`, `conversations/${chat}`, `conversations/${chat}/messages/m1`,
-    `invites/invite-${uid}`,
+    `invites/invite-${uid}`, `wallets/${uid}`, `wallets/${uid}/transactions/t1`,
   ];
 }
 
@@ -76,6 +76,8 @@ async function seed(uid: string, trustedUid: string): Promise<void> {
     db.doc(`conversations/${chat}`).set({ members: [uid, trustedUid], kind: "TRUSTED", pairingId: chat, archived: false }),
     db.doc(`conversations/${chat}/messages/m1`).set({ senderUid: uid, body: "RklDVElPTkFM", sentAt: now }),
     db.doc(`invites/invite-${uid}`).set({ survivorUid: uid, trustedUid: "", status: "pending" }),
+    db.doc(`wallets/${uid}`).set({ balanceCents: 500, currency: "CAD", updatedAt: now }),
+    db.doc(`wallets/${uid}/transactions/t1`).set({ amountCents: 500, type: "sandbox_topup", createdAt: now, clientTxId: "client-tx-1" }),
     // The trusted contact's own inbox entry for that chat is their data, not the survivor's.
     db.doc(`users/${trustedUid}/inbox/${chat}_m1`).set({ type: "NEW_MESSAGE", conversationId: chat, read: false }),
     db.doc(`alerts/alert-${uid}`).set({ survivorUid: uid, status: "active", recipientUids: [trustedUid] }),

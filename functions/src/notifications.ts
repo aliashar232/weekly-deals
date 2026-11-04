@@ -1,5 +1,5 @@
 import { logger } from "firebase-functions";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onDocumentCreated } from "firebase-functions/firestore";
 import { deadTokens, NotificationType, pushPayload, recipientsOf } from "./notificationPayloads";
@@ -13,8 +13,14 @@ const CONVERSATIONS = "conversations";
  * Stores an inbox entry for [uid] and reports whether it is new. The entry ID comes from the
  * message, so a retried trigger or callable cannot create a second entry or a second push.
  * Also used by support replies, with the case id as [conversationId] (#34).
+ * A disappearing message's [expiresAt] is copied, so the TTL policy also removes the entry (18.2).
  */
-export async function addInboxEntry(uid: string, conversationId: string, messageId: string): Promise<boolean> {
+export async function addInboxEntry(
+  uid: string,
+  conversationId: string,
+  messageId: string,
+  expiresAt?: Timestamp,
+): Promise<boolean> {
   const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`${conversationId}_${messageId}`);
   try {
     await ref.create({
@@ -22,6 +28,7 @@ export async function addInboxEntry(uid: string, conversationId: string, message
       conversationId,
       createdAt: FieldValue.serverTimestamp(),
       read: false,
+      ...(expiresAt ? { expiresAt } : {}),
     });
     return true;
   } catch (error) {
@@ -58,6 +65,7 @@ export const onMessageCreated = onDocumentCreated(
     const { conversationId, messageId } = event.params;
     const senderUid = event.data?.get("senderUid");
     if (typeof senderUid !== "string") return;
+    const expiresAt: unknown = event.data?.get("expiresAt");
 
     const conversation = await getFirestore().collection(CONVERSATIONS).doc(conversationId).get();
     const members: unknown = conversation.get("members");
@@ -65,7 +73,8 @@ export const onMessageCreated = onDocumentCreated(
     if (!Array.isArray(members) || !members.includes(senderUid)) return;
     const recipients = recipientsOf(members, senderUid);
 
-    const added = await Promise.all(recipients.map((uid) => addInboxEntry(uid, conversationId, messageId)));
+    const added = await Promise.all(recipients.map((uid) =>
+      addInboxEntry(uid, conversationId, messageId, expiresAt instanceof Timestamp ? expiresAt : undefined)));
     await pushTo(recipients.filter((_, index) => added[index]), NotificationType.NEW_MESSAGE);
   },
 );

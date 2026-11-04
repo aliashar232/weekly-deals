@@ -12,6 +12,7 @@ export { resolveAlert, sendDistressAlert, stopLiveLocation, updateLiveLocation }
 export { assignSupportStaff, upsertStaffProfile } from "./staff";
 export { acceptTrustedContactInvite, createTrustedContactInvite, listTrustedContactPairings } from "./messaging";
 export { onMessageCreated } from "./notifications";
+export { expireMessages } from "./expireMessages";
 export { publishSharedProfile, listSharedProfiles } from "./profiles";
 export { replySupportMessage, sendSupportMessage } from "./support";
 export { lastSeenSharing, recordLastSeen } from "./presence";

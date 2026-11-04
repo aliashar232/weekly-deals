@@ -659,7 +659,7 @@ fun WeeklyDealsApp(
                     // (backlog 22.3). It stays "awaiting server" until the chat listener sees it.
                     val queued = try {
                         withContext(Dispatchers.IO) {
-                            outbox.queueMessage(saved.id, remoteId, syncSource.encrypt(remoteId, saved))
+                            outbox.queueMessage(saved.id, remoteId, syncSource.encrypt(remoteId, saved), saved.expiresAt)
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled

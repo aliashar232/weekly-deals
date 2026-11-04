@@ -3,12 +3,14 @@ package ca.weeklydeals.app.data.remote
 import ca.weeklydeals.app.data.remote.dto.MessageDto
 import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.local.entity.MessageEntity
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
+import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,8 +33,11 @@ interface ConversationMessageCipher {
  * The message ID is the document ID, so writing the same message twice can never add a copy.
  */
 interface EncryptedMessageWriter {
-    /** Writes [ciphertext] as [messageId] in [remoteConversationId], as the signed-in account. */
-    suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String)
+    /**
+     * Writes [ciphertext] as [messageId] in [remoteConversationId], as the signed-in account.
+     * A disappearing message (#18) passes [expiresAt] (epoch millis) so the server can delete it.
+     */
+    suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String, expiresAt: Long? = null)
 
     /** True when [messageId] is already on the server, written by [senderUid]. */
     suspend fun exists(remoteConversationId: String, messageId: String, senderUid: String): Boolean
@@ -114,14 +119,21 @@ class FirebaseMessageDataSource(
         }
     }
 
-    /** Writes an encrypted outgoing message using its local ID as the immutable Firestore ID. */
-    override suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String) {
+    /**
+     * Writes an encrypted outgoing message using its local ID as the immutable Firestore ID.
+     *
+     * The expiry inside the ciphertext is for the paired phones. A disappearing message also
+     * carries a plain `expiresAt` timestamp, the one thing the server can read, so the cloud copy
+     * is deleted too (backlog 18.2). Messages without a timer never get one and stay as evidence.
+     */
+    override suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String, expiresAt: Long?) {
         val uid = auth.currentUser?.uid ?: throw IllegalStateException("Sign in to send messages.")
-        val payload = mapOf(
-            "senderUid" to uid,
-            "body" to ciphertext,
-            "sentAt" to FieldValue.serverTimestamp(),
-        )
+        val payload = buildMap<String, Any> {
+            put("senderUid", uid)
+            put("body", ciphertext)
+            put("sentAt", FieldValue.serverTimestamp())
+            expiresAt?.let { put("expiresAt", Timestamp(Date(it))) }
+        }
         messageRef(remoteConversationId, messageId).set(payload).await()
     }
 

@@ -362,6 +362,56 @@ describe("conversations", () => {
     );
   });
 
+  describe("disappearing messages (backlog 18.2)", () => {
+    const HOUR_MS = 60 * 60 * 1000;
+    const DAY_MS = 24 * HOUR_MS;
+    const send = (expiresAt: unknown, messageId = "msg-2") =>
+      asTrusted(BOB).doc(`conversations/conv-1/messages/${messageId}`).set({
+        senderUid: BOB,
+        body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        sentAt: serverTimestamp(),
+        expiresAt,
+      });
+
+    it("lets a member send a message that expires within the longest timer", async () => {
+      await assertSucceeds(send(new Date(Date.now() + HOUR_MS)));
+      await assertSucceeds(send(new Date(Date.now() + 7 * DAY_MS), "msg-3"));
+    });
+
+    it("refuses an expiry that has passed, is too far ahead or is not a timestamp", async () => {
+      await assertFails(send(new Date(Date.now() - 60_000)));
+      await assertFails(send(new Date(Date.now() + 9 * DAY_MS)));
+      await assertFails(send(Date.now() + HOUR_MS));
+      await assertFails(send("tomorrow"));
+      await assertFails(send(null));
+    });
+
+    it("still refuses any other extra field", async () => {
+      await assertFails(
+        asTrusted(BOB).doc("conversations/conv-1/messages/msg-2").set({
+          senderUid: BOB,
+          body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          sentAt: serverTimestamp(),
+          expiresAt: new Date(Date.now() + HOUR_MS),
+          deleteAt: new Date(Date.now() + HOUR_MS),
+        }),
+      );
+    });
+
+    it("never lets a member update or delete a disappearing message early", async () => {
+      await testEnv.withSecurityRulesDisabled((context) =>
+        context.firestore().doc("conversations/conv-1/messages/msg-4").set({
+          senderUid: BOB,
+          body: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          sentAt: new Date(0),
+          expiresAt: new Date(Date.now() + HOUR_MS),
+        }));
+      await assertFails(asTrusted(BOB).doc("conversations/conv-1/messages/msg-4").update({ expiresAt: new Date(Date.now() + 60_000) }));
+      await assertFails(asTrusted(BOB).doc("conversations/conv-1/messages/msg-4").delete());
+      await assertFails(asSurvivor(ALICE).doc("conversations/conv-1/messages/msg-4").delete());
+    });
+  });
+
   it("stops a member updating or deleting a message", async () => {
     await assertFails(asSurvivor(ALICE).doc("conversations/conv-1/messages/msg-1").update({ body: "ZWRpdA==" }));
     await assertFails(asSurvivor(ALICE).doc("conversations/conv-1/messages/msg-1").delete());

@@ -43,11 +43,17 @@ class OutboxQueue(
 
     /**
      * Queues a message whose [ciphertext] is already encrypted for [remoteConversationId].
+     * A disappearing message passes its [expiresAt] so the server copy is deleted too (18.2).
      * Returns false, queuing nothing, while signed out.
      */
-    suspend fun queueMessage(messageId: String, remoteConversationId: String, ciphertext: String): Boolean {
+    suspend fun queueMessage(
+        messageId: String,
+        remoteConversationId: String,
+        ciphertext: String,
+        expiresAt: Long? = null,
+    ): Boolean {
         val uid = currentUid() ?: return false
-        put(messageId, OutboxKind.MESSAGE, MessagePayload(uid, remoteConversationId, ciphertext).toJson())
+        put(messageId, OutboxKind.MESSAGE, MessagePayload(uid, remoteConversationId, ciphertext, expiresAt).toJson())
         return true
     }
 

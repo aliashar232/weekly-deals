@@ -28,7 +28,7 @@ import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationRepository
 
-private val LOCATION_PERMISSIONS = arrayOf(
+internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
@@ -105,15 +105,15 @@ fun ShareLocationRoute(
     )
 }
 
-private fun Context.hasPermission(permission: String): Boolean =
+internal fun Context.hasPermission(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.shouldShowLocationRationale(): Boolean {
+internal fun Context.shouldShowLocationRationale(): Boolean {
     val activity = findActivity() ?: return false
     return LOCATION_PERMISSIONS.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
 }
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var current: Context? = this
     while (current is ContextWrapper) {
         if (current is Activity) return current
@@ -122,7 +122,7 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-private fun Context.openAppSettings() {
+internal fun Context.openAppSettings() {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
     if (findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {

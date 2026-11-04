@@ -27,6 +27,8 @@ fun PrivateSettingsNavigation(
     modifier: Modifier = Modifier,
     soundListening: ListeningStatus = ListeningStatus.Off,
     onSoundListeningChange: (Boolean) -> Unit = {},
+    phraseListening: ListeningStatus = ListeningStatus.Off,
+    onPhraseListeningChange: (Boolean) -> Unit = {},
 ) {
     var page by remember { mutableStateOf(SettingsPage.Home) }
     BackHandler(page != SettingsPage.Home) { page = SettingsPage.Home }
@@ -42,7 +44,7 @@ fun PrivateSettingsNavigation(
                 else Text(stringResource(R.string.private_history_unavailable))
             SettingsPage.Language -> HiddenLanguageRoute(settings, Modifier.weight(1f))
             SettingsPage.Theme -> HiddenThemeRoute(settings, Modifier.weight(1f))
-            SettingsPage.Trigger -> TriggerPhraseRoute(settings, Modifier.weight(1f))
+            SettingsPage.Trigger -> TriggerPhraseRoute(settings, Modifier.weight(1f), phraseListening, onPhraseListeningChange)
             SettingsPage.Microphone -> MicrophoneSettingsScreen(
                 modifier = Modifier.weight(1f),
                 listening = soundListening,

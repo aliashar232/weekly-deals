@@ -1,4 +1,10 @@
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -84,6 +90,12 @@ android {
         noCompress += "tflite"
     }
 
+    packaging {
+        // JNA (pulled in by Vosk, 39.3) also ships ABIs that no other library here supports and
+        // that Android 12+ phones never use; dropping them keeps the APK's ABI list consistent.
+        jniLibs.excludes += listOf("lib/armeabi/**", "lib/mips/**", "lib/mips64/**")
+    }
+
     lint {
         // Spanish covers settings only until backlog 19.2; other screens fall back to English on purpose.
         warning += "MissingTranslation"
@@ -123,6 +135,93 @@ android {
     }
 }
 
+/**
+ * Downloads Vosk's small English speech model for the voice trigger (backlog 39.3) and unpacks it
+ * into generated assets, so the 41 MB zip never goes into git. The zip is kept in the Gradle user
+ * home, so it is downloaded once per machine and survives `clean`, and it must match [sha256]
+ * (pinned below) before it is used. Offline with no cached zip: download [url] by hand and put it
+ * at the path in the error message.
+ *
+ * The unpacked folder gets a `version` file (the zip's checksum); `VoskModelInstaller` copies the
+ * model out of the APK again only when that changes.
+ */
+abstract class FetchVoskModel : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:Input abstract val assetDir: Property<String>
+
+    /** Where the downloaded zip is kept between builds; not an output, so `clean` keeps it. */
+    @get:Internal abstract val cacheDir: DirectoryProperty
+
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @get:Inject abstract val archives: ArchiveOperations
+    @get:Inject abstract val fileSystem: FileSystemOperations
+
+    @TaskAction
+    fun fetch() {
+        val expected = sha256.get()
+        val zip = cacheDir.get().file(url.get().substringAfterLast('/')).asFile
+        if (!zip.isFile || sha256Of(zip) != expected) download(zip, expected)
+        val output = outputDir.get().asFile
+        fileSystem.delete { delete(output) }
+        fileSystem.copy {
+            from(archives.zipTree(zip))
+            // Drop the zip's top folder ("vosk-model-small-en-us-0.15/") so the asset path stays fixed.
+            eachFile { path = assetDir.get() + "/" + path.substringAfter('/') }
+            includeEmptyDirs = false
+            into(output)
+        }
+        File(output, assetDir.get() + "/version").writeText(expected)
+    }
+
+    private fun download(zip: File, expected: String) {
+        zip.parentFile.mkdirs()
+        val partial = File(zip.path + ".part")
+        try {
+            URI(url.get()).toURL().openStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+        } catch (e: java.io.IOException) {
+            partial.delete()
+            throw GradleException("Could not download ${url.get()} (${e.message}). Download it by hand to $zip.", e)
+        }
+        val actual = sha256Of(partial)
+        if (actual != expected) {
+            partial.delete()
+            throw GradleException("${url.get()} has checksum $actual, expected $expected. Not using it.")
+        }
+        Files.move(partial.toPath(), zip.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+val fetchVoskModel = tasks.register<FetchVoskModel>("fetchVoskModel") {
+    url.set("https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip")
+    sha256.set("30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498")
+    // Must match VoskModelInstaller.ASSET_DIR.
+    assetDir.set("vosk-model-en")
+    cacheDir.set(File(gradle.gradleUserHomeDir, "caches/weeklydeals-vosk"))
+    outputDir.set(layout.buildDirectory.dir("generated/voskModel/assets"))
+}
+
+// Every variant (debug, release and the unit tests' merged assets) gets the model.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchVoskModel, FetchVoskModel::outputDir)
+    }
+}
+
 // Exported Room schemas are committed so every database change is reviewable (design doc 3.3.3.c).
 room {
     schemaDirectory("$projectDir/schemas")
@@ -155,6 +254,7 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.maps.compose)
     implementation(libs.mediapipe.tasks.audio)
+    implementation(libs.vosk.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)

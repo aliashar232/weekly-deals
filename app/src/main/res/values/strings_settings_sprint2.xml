@@ -41,8 +41,15 @@
     <string name="settings_trigger_label">Your trigger phrase</string>
     <string name="settings_trigger_hint">For example: purple umbrella</string>
     <string name="settings_trigger_invalid">Use 2–40 letters and spaces.</string>
-    <string name="settings_trigger_not_listening">Saving a phrase does not turn on the microphone. Voice detection must be available and enabled separately.</string>
+    <string name="settings_trigger_not_listening">Saving a phrase does not turn on the microphone. Turn on \"Listen for my phrase\" below to start listening for it.</string>
     <string name="settings_trigger_clear">Remove phrase</string>
+    <string name="settings_trigger_listen">Listen for my phrase</string>
+    <string name="settings_trigger_listen_detail">Saying your saved phrase near the phone starts the same 10-second countdown as sound alerts, shown as a \"Flash deal ending soon\" notification you can cancel with \"Not interested\". Speech is recognised on this phone in English; audio is never recorded or uploaded.</string>
+    <string name="settings_trigger_listen_warning">Before you turn this on: while it listens, the \"Deal finder is on\" notification stays visible and Android shows its green microphone indicator, which someone checking your phone could notice. Listening all the time also uses more battery. It stays off after a restart until you turn it on again.</string>
+    <string name="settings_trigger_listen_needs_setup">To turn this on, save a phrase above and allow the microphone in Settings &gt; Microphone access.</string>
+    <string name="settings_trigger_listen_on">Listening for your phrase</string>
+    <string name="settings_trigger_listen_off">Phrase listening is off</string>
+    <string name="settings_trigger_listen_unavailable">Phrase listening stopped: the microphone or speech recognition isn\'t available right now. Turn it on again to retry.</string>
     <string name="settings_mic_cover_title">Weekly Deals microphone</string>
     <string name="settings_mic_cover_body">Allow microphone access for optional voice features. You can change this permission at any time in your phone settings.</string>
     <string name="settings_mic_private_notice">When sound or voice detection is enabled, audio is processed on this phone. Android displays its microphone indicator while the microphone is in use. Background listening requires an ongoing Weekly Deals notification; dismissing this screen does not hide Android’s indicator.</string>

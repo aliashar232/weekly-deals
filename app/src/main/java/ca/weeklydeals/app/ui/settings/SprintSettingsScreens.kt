@@ -9,6 +9,7 @@ import android.os.LocaleList
 import android.provider.Settings
 import android.view.ContextThemeWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -340,9 +341,20 @@ private fun <T> SettingsChoiceRoute(
     }
 }
 
+/**
+ * Saves the trigger phrase (39.2) and holds the opt-in switch that listens for it (39.3). Saving
+ * alone never starts the microphone; the switch does, and only from here in the unlocked hidden app.
+ */
 @Composable
-fun TriggerPhraseRoute(settings: PrivateSettingsStore, modifier: Modifier = Modifier) {
+fun TriggerPhraseRoute(
+    settings: PrivateSettingsStore,
+    modifier: Modifier = Modifier,
+    listening: ListeningStatus = ListeningStatus.Off,
+    onListeningChange: (Boolean) -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
+    val savedPhrase = settings.state.collectAsStateWithLifecycle().value.triggerPhrase
+    val micGranted = rememberMicrophoneGranted()
     var phrase by remember { mutableStateOf("") }
     var ready by remember(settings) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -382,8 +394,86 @@ fun TriggerPhraseRoute(settings: PrivateSettingsStore, modifier: Modifier = Modi
             if (saved) Text(stringResource(R.string.settings_saved), color = DealsGreen, modifier = Modifier.testTag("triggerPhraseSaved"))
             Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("triggerPhraseSave")) { Text(stringResource(R.string.settings_save)) }
             TextButton(onClick = { save(true) }, enabled = !busy && phrase.isNotEmpty(), modifier = Modifier.testTag("triggerPhraseClear")) { Text(stringResource(R.string.settings_trigger_clear)) }
+            HorizontalDivider(color = DealsBorder)
+            PhraseListeningToggle(phraseListeningUi(savedPhrase, micGranted, listening), onListeningChange)
         }
     }
+}
+
+/** What the "Listen for my phrase" switch shows (39.3); pure, so its states are unit tested. */
+internal data class PhraseListeningUi(
+    val checked: Boolean,
+    val enabled: Boolean,
+    /** Shown under the switch when it cannot be turned on yet. */
+    val needsSetup: Boolean,
+    @param:StringRes val status: Int,
+    val statusIsError: Boolean,
+)
+
+/**
+ * The switch can be turned on only with a valid saved phrase and the microphone permission. It
+ * can always be turned off while listening, even if the phrase or the permission went away.
+ */
+internal fun phraseListeningUi(savedPhrase: String, micGranted: Boolean, listening: ListeningStatus): PhraseListeningUi {
+    val checked = listening == ListeningStatus.Listening
+    val ready = PrivateSettingsStore.isValidTriggerPhrase(savedPhrase) && micGranted
+    return PhraseListeningUi(
+        checked = checked,
+        enabled = checked || ready,
+        needsSetup = !ready && !checked,
+        status = when (listening) {
+            ListeningStatus.Listening -> R.string.settings_trigger_listen_on
+            ListeningStatus.Off -> R.string.settings_trigger_listen_off
+            ListeningStatus.Unavailable -> R.string.settings_trigger_listen_unavailable
+        },
+        statusIsError = listening == ListeningStatus.Unavailable,
+    )
+}
+
+@Composable
+private fun PhraseListeningToggle(ui: PhraseListeningUi, onListeningChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = ui.checked, enabled = ui.enabled, role = Role.Switch, onValueChange = onListeningChange)
+            .testTag("phraseListeningToggle"),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_trigger_listen), style = MaterialTheme.typography.titleSmall, color = DealsText)
+            Text(stringResource(R.string.settings_trigger_listen_detail), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        }
+        // The row handles the toggle, so the switch itself is not separately focusable.
+        Switch(checked = ui.checked, onCheckedChange = null, enabled = ui.enabled, modifier = Modifier.padding(start = 12.dp))
+    }
+    // The safety cost (39.1) is shown before the switch is used, not after.
+    Text(stringResource(R.string.settings_trigger_listen_warning), style = MaterialTheme.typography.bodySmall, color = DealsText)
+    if (ui.needsSetup) {
+        Text(stringResource(R.string.settings_trigger_listen_needs_setup), style = MaterialTheme.typography.bodySmall, color = DealsMuted, modifier = Modifier.testTag("phraseListeningSetup"))
+    }
+    Text(
+        stringResource(ui.status),
+        color = if (ui.statusIsError) MaterialTheme.colorScheme.error else DealsGreen,
+        modifier = Modifier.testTag("phraseListeningStatus"),
+    )
+}
+
+/** RECORD_AUDIO, checked again whenever the screen resumes (it may be revoked in phone settings). */
+@Composable
+private fun rememberMicrophoneGranted(): Boolean {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    fun permissionGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(permissionGranted()) }
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) granted = permissionGranted()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return granted
 }
 
 /**

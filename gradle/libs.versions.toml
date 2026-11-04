@@ -25,6 +25,8 @@ playServicesLocation = "21.3.0"
 mapsCompose = "6.4.1"
 # On-device sound classification (YAMNet) for backlog 11.2.
 mediapipeTasks = "1.0.0"
+# On-device trigger-phrase recognition (Vosk) for backlog 39.3; pulls in JNA.
+vosk = "0.3.75"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -66,6 +68,7 @@ androidx-fragment = { group = "androidx.fragment", name = "fragment", version.re
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
 mediapipe-tasks-audio = { group = "com.google.mediapipe", name = "tasks-audio", version.ref = "mediapipeTasks" }
+vosk-android = { group = "com.alphacephei", name = "vosk-android", version.ref = "vosk" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

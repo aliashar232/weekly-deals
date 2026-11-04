@@ -17,6 +17,16 @@ class CoverNotificationWordingTest {
     }
 
     @Test
+    fun `a raised alert reads as a price drop`() {
+        assertEquals("Price drop on your list", CoverNotificationWording.textFor("alert_raised"))
+    }
+
+    @Test
+    fun `a cancelled alert reads as an ended deal`() {
+        assertEquals("That deal has ended", CoverNotificationWording.textFor("alert_cancelled"))
+    }
+
+    @Test
     fun `unknown or missing types show nothing`() {
         assertNull(CoverNotificationWording.textFor(null))
         assertNull(CoverNotificationWording.textFor(""))
@@ -30,7 +40,12 @@ class CoverNotificationWordingTest {
             "safe", "sos", "alert", "message", "help", "contact", "trusted", "location",
             "sound", "emergency", "cancel",
         )
-        val pushTexts = listOf(CoverNotificationWording.NEW_MESSAGE, CoverNotificationWording.ALERT_ACKNOWLEDGED)
+        val pushTexts = listOf(
+            CoverNotificationWording.NEW_MESSAGE,
+            CoverNotificationWording.ALERT_ACKNOWLEDGED,
+            CoverNotificationWording.ALERT_RAISED,
+            CoverNotificationWording.ALERT_CANCELLED,
+        )
             .mapNotNull(CoverNotificationWording::textFor)
         val countdownTexts = listOf(
             CoverNotificationWording.SOUND_ALERT_COUNTDOWN,

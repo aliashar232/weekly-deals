@@ -105,6 +105,21 @@ describe("resolveAlert", () => {
     expect(await doc(`userStatus/${SURVIVOR}`)).toMatchObject({ status: "in_danger", activeAlertId: "other-alert" });
   });
 
+  it("keeps the survivor in danger while another of their alerts is still active", async () => {
+    const OLDER = "b".repeat(64);
+    await adminDb().doc(`alerts/${OLDER}`).set({
+      survivorUid: SURVIVOR, status: "active", recipientUids: [], createdAt: Timestamp.now(),
+    });
+    await seedAlert();
+    await signInAs(c, "admin", "admin");
+
+    await call("resolveAlert", { alertId: ALERT });
+    expect(await doc(`userStatus/${SURVIVOR}`)).toMatchObject({ status: "in_danger", activeAlertId: OLDER });
+
+    await call("resolveAlert", { alertId: OLDER });
+    expect(await doc(`userStatus/${SURVIVOR}`)).toMatchObject({ status: "safe", activeAlertId: null });
+  });
+
   it("is a no-op for an already resolved alert", async () => {
     await seedAlert();
     await signInAs(c, "admin", "admin");

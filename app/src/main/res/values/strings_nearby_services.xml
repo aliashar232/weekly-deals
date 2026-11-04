@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Nearby services map (backlog #48). Shown only inside the PIN-unlocked private app; the
+        location permission explanation reuses the cover wording ("Find deals near you").
+    -->
+    <string name="nearby_title">Nearby services</string>
+    <string name="nearby_back_to_plan">← Safety Plan</string>
+    <string name="nearby_subtitle">Hospitals and police near you</string>
+    <string name="nearby_emergency_note">In an emergency, call 911.</string>
+    <string name="nearby_filter_hospitals">Hospitals</string>
+    <string name="nearby_filter_police">Police</string>
+    <string name="nearby_filters_description">Show on map and list</string>
+    <string name="nearby_search_again">Search again</string>
+    <string name="nearby_loading">Looking for services near you…</string>
+    <string name="nearby_map_description">Map of %1$d nearby services. The same places are listed below.</string>
+    <string name="nearby_you_are_here">You are here</string>
+    <string name="nearby_last_location_here">Your last saved location</string>
+    <string name="nearby_hospital">Hospital</string>
+    <string name="nearby_police">Police</string>
+    <string name="nearby_unnamed_hospital">Hospital (no name listed)</string>
+    <string name="nearby_unnamed_police">Police station (no name listed)</string>
+    <string name="nearby_distance_meters">%1$d m away</string>
+    <string name="nearby_distance_km">%1$s km away</string>
+    <string name="nearby_no_address">No address listed</string>
+    <string name="nearby_no_phone">No phone number listed</string>
+    <string name="nearby_call">Call</string>
+    <string name="nearby_call_description">Call %1$s</string>
+    <string name="nearby_directions">Get directions</string>
+    <string name="nearby_directions_description">Get directions to %1$s</string>
+    <string name="nearby_leaves_app">Call and Get directions open another app, and this space locks.</string>
+    <string name="nearby_list_heading">Places near you</string>
+    <string name="nearby_filtered_empty">Turn on Hospitals or Police to see places.</string>
+    <string name="nearby_nothing_yet">No places to show yet.</string>
+    <string name="nearby_saved_from">Saved results from %1$s</string>
+    <string name="nearby_source_osm">Map data © OpenStreetMap contributors</string>
+    <string name="nearby_source_other">Places data from %1$s</string>
+    <string name="nearby_location_off_title">Location is off for this space</string>
+    <string name="nearby_location_off_text">Allow location to find the services closest to you. Saved results still work without it.</string>
+    <string name="nearby_allow_location">Allow location</string>
+    <string name="nearby_msg_not_available">Nearby services aren\'t available right now. Unlock again and try once more.</string>
+    <string name="nearby_msg_denied">Location is off for this app, so the map can\'t find you. Saved results are shown if there are any.</string>
+    <string name="nearby_msg_denied_last_known">Location is off for this app, so these are services near your last saved location.</string>
+    <string name="nearby_msg_open_settings">Location is turned off for this app. Turn it on in Settings to find services near you.</string>
+    <string name="nearby_msg_unavailable">Couldn\'t get your location. Check that location is on, then tap Search again.</string>
+    <string name="nearby_msg_unavailable_last_known">Couldn\'t get your location right now, so these are services near your last saved location.</string>
+    <string name="nearby_msg_offline">Couldn\'t reach the map service, so these are your saved results.</string>
+    <string name="nearby_msg_failed">Couldn\'t load nearby services. Check your connection and tap Search again.</string>
+    <string name="nearby_msg_none_found">No hospitals or police found nearby.</string>
+</resources>

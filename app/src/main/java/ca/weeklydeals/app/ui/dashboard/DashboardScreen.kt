@@ -68,7 +68,7 @@ import ca.weeklydeals.app.R
 import androidx.compose.ui.res.stringResource
 
 private enum class DashboardIcon {
-    Contacts, Location, Messages, Assistant, Documents, Notes, Resources, Support,
+    Contacts, Location, Map, Messages, Assistant, Documents, Notes, Resources, Support,
     Home, Updates, Settings,
 }
 
@@ -86,6 +86,7 @@ private enum class DashboardDestination(
     TrustedContacts(R.string.hidden_root_trusted_contacts_515bbf),
     Profile(R.string.hidden_root_your_information_dda1e0),
     ShareLocation(R.string.hidden_root_share_location_4c2bf5),
+    NearbyServices(R.string.nearby_title),
     Messages(R.string.hidden_root_messages_f1702b),
     Archive(R.string.hidden_root_archived_conversations_8e8026),
     Assistant(R.string.hidden_root_app_help_6029e8),
@@ -114,6 +115,7 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
     DashboardFeature(R.string.hidden_root_share_location_4c2bf5, DashboardIcon.Location, DashboardDestination.ShareLocation),
+    DashboardFeature(R.string.nearby_title, DashboardIcon.Map, DashboardDestination.NearbyServices),
     DashboardFeature(R.string.hidden_root_messages_f1702b, DashboardIcon.Messages, DashboardDestination.Messages),
     DashboardFeature(R.string.hidden_root_app_help_6029e8, DashboardIcon.Assistant, DashboardDestination.Assistant),
     DashboardFeature(R.string.hidden_root_emergency_wallet_912584, DashboardIcon.Documents, DashboardDestination.Wallet),
@@ -186,6 +188,8 @@ fun DashboardScreen(
     /** Last-seen sharing switch (#31.3) shown on Trusted contacts. */
     lastSeenSharingCard: (@Composable () -> Unit)? = null,
     shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Nearby hospitals and police (#48); null keeps the prototype placeholder on its tile. */
+    nearbyServicesContent: (@Composable (Modifier) -> Unit)? = null,
     /** Change Passcode (#42.1); null keeps the prototype placeholder on the Settings tab. */
     changePinContent: (@Composable (Modifier) -> Unit)? = null,
     /** Emergency alert code (12.1); null hides its Settings entry. */
@@ -203,11 +207,14 @@ fun DashboardScreen(
             },
         )
     }
+    // Nearby services is also opened from the Safety Plan, and Back returns there.
+    var nearbyServicesBack by remember { mutableStateOf(DashboardDestination.Home) }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
         destination = when (destination) {
             DashboardDestination.ChangePin, DashboardDestination.AlertCode -> DashboardDestination.Settings
+            DashboardDestination.NearbyServices -> nearbyServicesBack
             else -> DashboardDestination.Home
         }
     }
@@ -245,6 +252,8 @@ fun DashboardScreen(
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
                         DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
                         DashboardDestination.Resources -> stringResource(R.string.hidden_root_find_local_support_f4f468)
+                        DashboardDestination.NearbyServices ->
+                            if (nearbyServicesContent != null) stringResource(R.string.nearby_subtitle) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.ShareLocation ->
                             if (shareLocationContent != null) stringResource(R.string.hidden_root_share_where_you_are_with_people_you_trust_ed4868) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.Updates -> stringResource(R.string.hidden_root_what_s_new_from_the_people_you_trust_0684f3)
@@ -287,6 +296,9 @@ fun DashboardScreen(
                                         .weight(1f)
                                         .heightIn(min = tileHeight)
                                         .clickable(role = Role.Button) {
+                                            if (feature.destination == DashboardDestination.NearbyServices) {
+                                                nearbyServicesBack = DashboardDestination.Home
+                                            }
                                             destination = feature.destination
                                         }
                                         .padding(horizontal = 8.dp, vertical = 18.dp),
@@ -318,7 +330,15 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.preparation_back)) }
-                val planLinks = safetyPlanLinks.copy(openResources = { destination = DashboardDestination.Resources })
+                // "See more services" opens the map (#48), or Resources when the map isn't available.
+                val planLinks = safetyPlanLinks.copy(openServices = {
+                    if (nearbyServicesContent != null) {
+                        nearbyServicesBack = destination
+                        destination = DashboardDestination.NearbyServices
+                    } else {
+                        destination = DashboardDestination.Resources
+                    }
+                })
                 preparationContent?.invoke(destination == DashboardDestination.Medical, planLinks, Modifier.weight(1f))
                     ?: Text("Unlock your private store to continue.")
             }
@@ -394,6 +414,19 @@ fun DashboardScreen(
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 shareLocationContent(Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.NearbyServices && nearbyServicesContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = nearbyServicesBack },
+                    modifier = Modifier.testTag("nearbyServicesBack"),
+                ) {
+                    Text(
+                        if (nearbyServicesBack == DashboardDestination.Home) stringResource(R.string.hidden_root_your_space_63050c)
+                        else stringResource(R.string.nearby_back_to_plan),
+                    )
+                }
+                nearbyServicesContent(Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Messages) {
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -630,6 +663,17 @@ private fun DrawScope.drawDashboardIcon(icon: DashboardIcon, color: Color) {
                 close()
             }
             circle(24f, 18f, 5f)
+        }
+        DashboardIcon.Map -> {
+            // A folded map with a cross for a hospital.
+            path {
+                moveTo(4f, 10f); lineTo(17f, 5f); lineTo(31f, 10f); lineTo(44f, 5f)
+                lineTo(44f, 38f); lineTo(31f, 43f); lineTo(17f, 38f); lineTo(4f, 43f); close()
+            }
+            line(17f, 5f, 17f, 38f)
+            line(31f, 10f, 31f, 43f)
+            line(24f, 19f, 24f, 31f)
+            line(18f, 25f, 30f, 25f)
         }
         DashboardIcon.Messages -> {
             path {

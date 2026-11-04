@@ -4,7 +4,7 @@ import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
 import { randomCode } from "./messaging";
 import { addInboxEntry, pushTo } from "./notifications";
 import { NotificationType } from "./notificationPayloads";
-import { AUDIT_LOG, requireAdmin } from "./auth";
+import { AUDIT_LOG, requireAdmin, requireRole } from "./auth";
 
 /**
  * Anonymous support (#34, design doc 3.2.5.c and 3.3.6). Staff see a case only by its case
@@ -27,13 +27,8 @@ function field(data: unknown, key: string): unknown {
   return typeof data === "object" && data !== null ? (data as Record<string, unknown>)[key] : undefined;
 }
 
-function requireSurvivor(request: CallableRequest): string {
-  const uid = request.auth?.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Sign-in required.");
-  if (request.auth?.token.role !== "survivor") {
-    throw new HttpsError("permission-denied", "A survivor account is required.");
-  }
-  return uid;
+function requireSurvivor(request: CallableRequest): Promise<string> {
+  return requireRole(request, "survivor", "A survivor account is required.");
 }
 
 function requireText(value: unknown): string {
@@ -63,7 +58,7 @@ function requireCaseId(value: unknown): string {
  * derived from the account and clientMessageId, so retrying a lost first send reuses the same case.
  */
 export const sendSupportMessage = onCall(async (request): Promise<{ caseId: string; caseNumber: string }> => {
-  const survivorUid = requireSurvivor(request);
+  const survivorUid = await requireSurvivor(request);
   const data: unknown = request.data;
   const rawCaseId = field(data, "caseId");
   const clientMessageId = requireClientMessageId(field(data, "clientMessageId"));

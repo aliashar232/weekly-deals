@@ -7,7 +7,7 @@ Source: `F26_B2_tracker.xlsx`, `Sprint 2 Taskboard`, Owner = Ashar. These are th
 | 11.4 | Settings → Microphone access: permission on tap, denied/revoked states, Android Settings link, clear local/background-use explanation | Sound classifier and foreground monitoring service: 11.1–11.2 |
 | 36.3 | Cover window clears `FLAG_SECURE`; native screenshots and recordings show the cover, including after Quick Exit | Verified on API 36 |
 | 36.4 | Private windows keep `FLAG_SECURE`; native screenshots and recording frames redact the private surface | Native capture verified on API 36; casting still requires a physical Android device and receiver |
-| 13.1 | Settings → Erase my data: current PIN + explicit confirmation; invokes existing local eraser, signs out and returns to cover; failed cleanup can be retried | Cloud deletion: 13.3. The confirmation explicitly says phone only |
+| 13.1 | Settings → Erase my data: current PIN + explicit confirmation; invokes existing local eraser, signs out and returns to cover; failed cleanup can be retried | Cloud deletion: 13.3 (since added: the erase now calls `eraseMyCloudData` first and the confirmation describes what is deleted online and kept) |
 | 15.1 | Active sound-alert countdown shows a large Cancel button in the private space, wired to the existing countdown service | Sound/voice detectors and server false-alarm acknowledgement are separate tasks |
 | 16.4 | Home → App help: chat UI with suggested questions, loading/error/retry; offline feature guide and injectable provider | Hosted help endpoint/content selection: 16.1–16.3 |
 | 17.2 | Settings → Login history reads recent successful/failed PIN attempts from the encrypted store | None; recording was implemented by 17.1 |

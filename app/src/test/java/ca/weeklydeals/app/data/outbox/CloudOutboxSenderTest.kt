@@ -8,6 +8,8 @@ import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.CallableInvoker
 import ca.weeklydeals.app.data.remote.CloudFunctions
 import ca.weeklydeals.app.data.remote.EncryptedMessageWriter
+import ca.weeklydeals.app.data.satellite.CompactSos
+import ca.weeklydeals.app.data.satellite.SosChannel
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import java.io.IOException
@@ -39,8 +41,8 @@ class CloudOutboxSenderTest {
     private fun sos(reading: LocationReading? = this.reading, sender: String = UID) =
         OutboxItem(ALERT_ID, OutboxKind.SOS, SosPayload(sender, reading).toJson(), nextAttemptAt = 0L)
 
-    private fun message(sender: String = UID) =
-        OutboxItem(MESSAGE_ID, OutboxKind.MESSAGE, MessagePayload(sender, CONVERSATION, CIPHERTEXT).toJson(), nextAttemptAt = 0L)
+    private fun message(sender: String = UID, expiresAt: Long? = null) =
+        OutboxItem(MESSAGE_ID, OutboxKind.MESSAGE, MessagePayload(sender, CONVERSATION, CIPHERTEXT, expiresAt).toJson(), nextAttemptAt = 0L)
 
     @Test fun medicalSnapshotRequiresBackendAcknowledgmentAndNeverChangesOnRetry() = runTest {
         val medical = mapOf("allergies" to "Test allergy")
@@ -52,6 +54,16 @@ class CloudOutboxSenderTest {
         assertEquals(calls.first().second, calls.last().second)
         uid = "other-account"
         assertEquals(SendResult.Rejected, sender.send(item))
+    }
+
+    @Test fun `an SOS with medical details for an already closed alert is done, not retried forever`() = runTest {
+        val item = OutboxItem(ALERT_ID, OutboxKind.SOS, SosPayload(UID, null, mapOf("allergies" to "Test")).toJson(), nextAttemptAt = 0L)
+        callResult = mapOf("alertId" to ALERT_ID, "medicalAttached" to false, "alertStatus" to "cancelled")
+        assertEquals(SendResult.Ok, sender.send(item))
+        callResult = mapOf("alertId" to ALERT_ID, "medicalAttached" to false, "alertStatus" to "resolved")
+        assertEquals(SendResult.Ok, sender.send(item))
+        callResult = mapOf("alertId" to ALERT_ID, "medicalAttached" to false)
+        assertEquals(SendResult.Retry, sender.send(item))
     }
 
     // SOS
@@ -136,6 +148,27 @@ class CloudOutboxSenderTest {
         assertEquals(SendResult.Ok, sender.send(message()))
 
         assertEquals(listOf(Triple(CONVERSATION, MESSAGE_ID, CIPHERTEXT)), writer.writes)
+        assertEquals(listOf<Long?>(null), writer.expiries)
+    }
+
+    @Test
+    fun `a disappearing message is written with the same expiry on every attempt`() = runTest {
+        val timed = CloudOutboxSender({ UID }, { invoker }, { writer }, clock = { NOW })
+        writer.writeError = firestoreError(FirebaseFirestoreException.Code.UNAVAILABLE)
+        assertEquals(SendResult.Retry, timed.send(message(expiresAt = NOW + 60_000L)))
+
+        writer.writeError = null
+        assertEquals(SendResult.Ok, timed.send(message(expiresAt = NOW + 60_000L)))
+
+        assertEquals(listOf<Long?>(NOW + 60_000L, NOW + 60_000L), writer.expiries)
+    }
+
+    @Test
+    fun `a disappearing message that expired while queued is dropped without a write`() = runTest {
+        val timed = CloudOutboxSender({ UID }, { invoker }, { writer }, clock = { NOW })
+
+        assertEquals(SendResult.Ok, timed.send(message(expiresAt = NOW)))
+        assertTrue(writer.writes.isEmpty())
     }
 
     @Test
@@ -195,15 +228,49 @@ class CloudOutboxSenderTest {
         assertEquals(SendResult.Retry, sender.send(share))
     }
 
+    // 47.2: the compact copy goes through the simulated satellite channel
+
+    private val relayed = mutableListOf<CompactSos>()
+    private val channel = object : SosChannel {
+        override val simulated = true
+        override suspend fun send(sos: CompactSos): SendResult = SendResult.Ok.also { relayed += sos }
+    }
+
+    private fun satelliteCopy(sender: String = UID) = OutboxItem(
+        OutboxQueue.satelliteClientId(ALERT_ID), OutboxKind.SATELLITE_SOS,
+        SatelliteSosPayload(sender, CompactSos(ALERT_ID, 53.5461, -113.4938, "SOS")).toJson(), nextAttemptAt = 0L,
+    )
+
+    @Test
+    fun `a satellite copy goes through the satellite channel, not sendDistressAlert`() = runTest {
+        val withChannel = CloudOutboxSender({ uid }, { invoker }, { writer }, satellite = { channel })
+
+        assertEquals(SendResult.Ok, withChannel.send(satelliteCopy()))
+
+        assertEquals(listOf(CompactSos(ALERT_ID, 53.5461, -113.4938, "SOS")), relayed)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun `a satellite copy stays queued without a channel and is refused for another account`() = runTest {
+        assertEquals(SendResult.Retry, sender.send(satelliteCopy()))
+        val withChannel = CloudOutboxSender({ uid }, { invoker }, { writer }, satellite = { channel })
+        assertEquals(SendResult.Rejected, withChannel.send(satelliteCopy(sender = "other-account")))
+        assertTrue(relayed.isEmpty())
+    }
+
     private class FakeWriter : EncryptedMessageWriter {
         val writes = mutableListOf<Triple<String, String, String>>()
+        /** The expiry of every attempt, including refused ones. */
+        val expiries = mutableListOf<Long?>()
         var writeError: Exception? = null
         var existsError: Exception? = null
         var existing = false
         var hang = false
 
-        override suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String) {
+        override suspend fun write(remoteConversationId: String, messageId: String, ciphertext: String, expiresAt: Long?) {
             if (hang) awaitCancellation()
+            expiries += expiresAt
             writeError?.let { throw it }
             writes += Triple(remoteConversationId, messageId, ciphertext)
         }
@@ -220,5 +287,6 @@ class CloudOutboxSenderTest {
         const val MESSAGE_ID = "5d2a9e4b-1c3f-4a7d-8e6b-0f9c2d1a3e5b"
         const val CONVERSATION = "conversation-1"
         const val CIPHERTEXT = "Q2lwaGVydGV4dCBvbmx5LCBuZXZlciByZWFkYWJsZSB0ZXh0"
+        const val NOW = 1_800_000_000_000L
     }
 }

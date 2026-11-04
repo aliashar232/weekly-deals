@@ -7,6 +7,9 @@ import ca.weeklydeals.app.data.outbox.dao.OutboxDao
 import ca.weeklydeals.app.data.outbox.entity.OutboxItem
 import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.outbox.entity.OutboxStatus
+import ca.weeklydeals.app.data.satellite.CompactSos
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -18,6 +21,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [currentUid] is the signed-in account; it is stored with the item so a later sign-in with
  * another account never sends it under that account's name. [schedule] is
  * `OutboxScheduler.enqueue`. Nothing about an item is logged.
+ *
+ * [needsSatellite] says whether the phone has no cell network right now (47.2). If so, an SOS
+ * also queues a compact copy for the simulated satellite channel under the same `clientAlertId`;
+ * the server merges both into one alert.
  */
 class OutboxQueue(
     private val outbox: () -> OutboxDao,
@@ -25,12 +32,37 @@ class OutboxQueue(
     private val schedule: () -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     private val medicalForAlert: suspend () -> Map<String, String>? = { null },
+    private val needsSatellite: () -> Boolean = { false },
 ) : SosQueue {
+
+    /** Alerts that also went to the simulated satellite channel in this process, for the screen. */
+    private val satelliteAlerts = ConcurrentHashMap.newKeySet<String>()
 
     override suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean {
         val uid = currentUid() ?: return false
-        put(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medicalForAlert()?.toMap()).toJson())
+        upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medicalForAlert()?.toMap()).toJson())
+        queueSatelliteCopy(uid, clientAlertId, reading)
+        schedule()
         return true
+    }
+
+    override suspend fun viaSatellite(clientAlertId: String): Boolean = clientAlertId in satelliteAlerts
+
+    /**
+     * The compact copy for the simulated satellite channel, only without a cell network. It never
+     * stops the full SOS, which is already queued: any failure here just skips the copy.
+     */
+    private suspend fun queueSatelliteCopy(uid: String, clientAlertId: String, reading: LocationReading?) {
+        try {
+            if (!needsSatellite()) return
+            val payload = SatelliteSosPayload(uid, CompactSos.from(clientAlertId, reading))
+            upsert(satelliteClientId(clientAlertId), OutboxKind.SATELLITE_SOS, payload.toJson())
+            satelliteAlerts += clientAlertId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The full SOS still goes out over any connection.
+        }
     }
 
     override suspend fun awaitOutcome(clientAlertId: String, timeoutMillis: Long): SosOutcome =
@@ -39,15 +71,23 @@ class OutboxQueue(
             if (settled == null) SosOutcome.Delivered else SosOutcome.Refused
         } ?: SosOutcome.Queued
 
-    override suspend fun takeRefused(): Int = takeRefusedIds(OutboxKind.SOS).size
+    /** A refused satellite copy is dropped silently: its full SOS is the one reported. */
+    override suspend fun takeRefused(): Int =
+        takeRefusedIds(OutboxKind.SOS).size.also { outbox().deleteFailed(OutboxKind.SATELLITE_SOS.name) }
 
     /**
      * Queues a message whose [ciphertext] is already encrypted for [remoteConversationId].
+     * A disappearing message passes its [expiresAt] so the server copy is deleted too (18.2).
      * Returns false, queuing nothing, while signed out.
      */
-    suspend fun queueMessage(messageId: String, remoteConversationId: String, ciphertext: String): Boolean {
+    suspend fun queueMessage(
+        messageId: String,
+        remoteConversationId: String,
+        ciphertext: String,
+        expiresAt: Long? = null,
+    ): Boolean {
         val uid = currentUid() ?: return false
-        put(messageId, OutboxKind.MESSAGE, MessagePayload(uid, remoteConversationId, ciphertext).toJson())
+        put(messageId, OutboxKind.MESSAGE, MessagePayload(uid, remoteConversationId, ciphertext, expiresAt).toJson())
         return true
     }
 
@@ -64,7 +104,16 @@ class OutboxQueue(
     }
 
     private suspend fun put(clientId: String, kind: OutboxKind, payloadJson: String) {
-        outbox().upsert(OutboxItem(clientId = clientId, kind = kind, payloadJson = payloadJson, nextAttemptAt = clock()))
+        upsert(clientId, kind, payloadJson)
         schedule()
+    }
+
+    private suspend fun upsert(clientId: String, kind: OutboxKind, payloadJson: String) {
+        outbox().upsert(OutboxItem(clientId = clientId, kind = kind, payloadJson = payloadJson, nextAttemptAt = clock()))
+    }
+
+    companion object {
+        /** The outbox key of an alert's satellite copy; the alert's own key is its clientAlertId. */
+        fun satelliteClientId(clientAlertId: String): String = "satellite-$clientAlertId"
     }
 }

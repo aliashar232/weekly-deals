@@ -30,6 +30,12 @@ interface SosQueue {
 
     /** How many alerts the server refused since the last call; they are then forgotten. */
     suspend fun takeRefused(): Int
+
+    /**
+     * True when [clientAlertId] was queued without a cell network, so a compact copy also went to
+     * the SIMULATED satellite channel (47.2). Only the hidden app's own screen says so.
+     */
+    suspend fun viaSatellite(clientAlertId: String): Boolean = false
 }
 
 enum class SosOutcome {

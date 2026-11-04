@@ -1,5 +1,5 @@
 import { logger } from "firebase-functions";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onDocumentCreated } from "firebase-functions/firestore";
 import { deadTokens, NotificationType, pushPayload, recipientsOf } from "./notificationPayloads";
@@ -13,13 +13,46 @@ const CONVERSATIONS = "conversations";
  * Stores an inbox entry for [uid] and reports whether it is new. The entry ID comes from the
  * message, so a retried trigger or callable cannot create a second entry or a second push.
  * Also used by support replies, with the case id as [conversationId] (#34).
+ * A disappearing message's [expiresAt] is copied, so the TTL policy also removes the entry (18.2).
  */
-export async function addInboxEntry(uid: string, conversationId: string, messageId: string): Promise<boolean> {
+export async function addInboxEntry(
+  uid: string,
+  conversationId: string,
+  messageId: string,
+  expiresAt?: Timestamp,
+): Promise<boolean> {
   const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`${conversationId}_${messageId}`);
   try {
     await ref.create({
       type: NotificationType.NEW_MESSAGE,
       conversationId,
+      createdAt: FieldValue.serverTimestamp(),
+      read: false,
+      ...(expiresAt ? { expiresAt } : {}),
+    });
+    return true;
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 6) return false; // ALREADY_EXISTS: a retry
+    throw error;
+  }
+}
+
+/**
+ * Gives a trusted contact an inbox entry for a new alert (12.3). Like [addInboxEntry], the ID comes
+ * from the alert, so a retried alert never adds a second entry or sends a second push.
+ */
+export async function addAlertInboxEntry(
+  uid: string,
+  alertId: string,
+  type: string = NotificationType.ALERT_RAISED,
+): Promise<boolean> {
+  // A cancellation gets its own entry next to the raised one.
+  const suffix = type === NotificationType.ALERT_RAISED ? "" : `_${type}`;
+  const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`alert_${alertId}${suffix}`);
+  try {
+    await ref.create({
+      type,
+      alertId,
       createdAt: FieldValue.serverTimestamp(),
       read: false,
     });
@@ -58,6 +91,7 @@ export const onMessageCreated = onDocumentCreated(
     const { conversationId, messageId } = event.params;
     const senderUid = event.data?.get("senderUid");
     if (typeof senderUid !== "string") return;
+    const expiresAt: unknown = event.data?.get("expiresAt");
 
     const conversation = await getFirestore().collection(CONVERSATIONS).doc(conversationId).get();
     const members: unknown = conversation.get("members");
@@ -65,7 +99,8 @@ export const onMessageCreated = onDocumentCreated(
     if (!Array.isArray(members) || !members.includes(senderUid)) return;
     const recipients = recipientsOf(members, senderUid);
 
-    const added = await Promise.all(recipients.map((uid) => addInboxEntry(uid, conversationId, messageId)));
+    const added = await Promise.all(recipients.map((uid) =>
+      addInboxEntry(uid, conversationId, messageId, expiresAt instanceof Timestamp ? expiresAt : undefined)));
     await pushTo(recipients.filter((_, index) => added[index]), NotificationType.NEW_MESSAGE);
   },
 );

@@ -58,7 +58,8 @@ data class SafetyPlanLinks(
     val chooseExportFile: () -> Unit = {},
     val contactHandled: () -> Unit = {},
     val exportHandled: () -> Unit = {},
-    val openResources: () -> Unit = {},
+    /** "See more services": the Nearby services map (#48), or Resources when it isn't available. */
+    val openServices: () -> Unit = {},
 )
 
 private data class CrisisLine(val label: Int, val display: String, val phone: String)
@@ -251,7 +252,7 @@ private fun StepFields(
         }
         SafetyPlanStep.SERVICES -> {
             CrisisLineRows(onCall)
-            TextButton(onClick = links.openResources, modifier = Modifier.testTag("planOpenResources")) {
+            TextButton(onClick = links.openServices, modifier = Modifier.testTag("planOpenServices")) {
                 Text(stringResource(R.string.safety_plan_open_resources))
             }
             field(R.string.safety_plan_services_field, plan.services, "planServices") { copy(services = it) }

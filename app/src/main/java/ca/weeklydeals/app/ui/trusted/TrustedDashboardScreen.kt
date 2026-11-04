@@ -54,9 +54,16 @@ import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import ca.weeklydeals.app.R
 import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.trusted.TrustedAlert
+import ca.weeklydeals.app.data.trusted.TrustedAlertLocation
 import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Trusted-person dashboard (#10, #31.3, design doc 3.2.5.b). Trusted accounts use no cover app
@@ -333,6 +340,64 @@ private fun AlertsSection(
     }
 }
 
+/**
+ * How the alert arrived when the simulated satellite channel carried it (47.4), and its short
+ * message. Always says "simulated": there is no real satellite link behind it (47.1).
+ */
+@Composable
+private fun AlertSatelliteRow(alert: TrustedAlert) {
+    if (alert.viaSimulatedSatellite) {
+        Text(stringResource(R.string.trusted_alert_via_simulated_satellite), color = DealsText, fontSize = 13.sp,
+            fontWeight = FontWeight.Medium, modifier = Modifier.testTag("trustedAlertSatellite-${alert.id}"))
+    }
+    alert.shortMessage?.let { message ->
+        Text(stringResource(R.string.trusted_alert_short_message, message), color = DealsText, fontSize = 13.sp,
+            modifier = Modifier.testTag("trustedAlertShortMessage-${alert.id}"))
+    }
+}
+
+/** Where the survivor was when the alert went out (12.3), with a button to open it in a maps app. */
+@Composable
+private fun AlertLocationRow(alert: TrustedAlert) {
+    val location = alert.location
+    if (location == null) {
+        Text(stringResource(R.string.trusted_alert_no_location), color = DealsMuted, fontSize = 12.sp,
+            modifier = Modifier.testTag("trustedAlertNoLocation-${alert.id}"))
+        return
+    }
+    val context = LocalContext.current
+    val coordinates = alertCoordinates(location)
+    val text = if (location.lastShared && location.recordedAt != null) {
+        stringResource(R.string.trusted_alert_last_shared_location, coordinates,
+            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(location.recordedAt)))
+    } else {
+        stringResource(R.string.trusted_alert_location, coordinates)
+    }
+    Text(text, color = DealsText, fontSize = 13.sp, modifier = Modifier.testTag("trustedAlertLocation-${alert.id}"))
+    OutlinedButton(
+        onClick = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, alertMapUri(location)))
+            } catch (e: ActivityNotFoundException) {
+                // No maps app; the coordinates above are still shown.
+            }
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedAlertOpenMap-${alert.id}"),
+    ) { Text(stringResource(R.string.trusted_alert_open_map), color = DealsGreen) }
+}
+
+/** "53.54610, -113.49380 (about 13 m)". */
+internal fun alertCoordinates(location: TrustedAlertLocation): String {
+    val point = String.format(Locale.US, "%.5f, %.5f", location.latitude, location.longitude)
+    return if (location.accuracyMeters > 0) "$point (±${location.accuracyMeters.roundToInt()} m)" else point
+}
+
+/** A geo: URI with a pin at the alert's position, understood by any installed maps app. */
+internal fun alertMapUri(location: TrustedAlertLocation): Uri {
+    val point = String.format(Locale.US, "%.6f,%.6f", location.latitude, location.longitude)
+    return Uri.parse("geo:$point?q=$point")
+}
+
 @Composable
 private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowledge: (String) -> Unit) {
     val status = when (alert.status) {
@@ -346,9 +411,15 @@ private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowle
         shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, DealsBorder)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(status), color = DealsText, fontWeight = FontWeight.SemiBold)
+            if (alert.status == TrustedAlertStatus.CANCELLED && alert.falseAlarm) {
+                Text(stringResource(R.string.trusted_alert_false_alarm), color = DealsMuted, fontSize = 13.sp,
+                    modifier = Modifier.testTag("trustedAlertFalseAlarm-${alert.id}"))
+            }
             Text(stringResource(R.string.trusted_alert_received,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(alert.createdAt))),
                 color = DealsMuted, fontSize = 12.sp)
+            AlertSatelliteRow(alert)
+            AlertLocationRow(alert)
             if (alert.status == TrustedAlertStatus.ACTIVE || alert.status == TrustedAlertStatus.ACKNOWLEDGED) {
                 Button(onClick = { onAcknowledge(alert.id) }, enabled = !acknowledged && action != AlertActionState.SENDING,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedAcknowledge-${alert.id}"),

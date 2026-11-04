@@ -62,6 +62,9 @@ class CoverNotifier(private val context: Context) {
 
         fun notificationId(type: String?): Int = when (type) {
             CoverNotificationWording.ALERT_ACKNOWLEDGED -> 2
+            // Its own ID, so a new message never replaces a raised-alert notification.
+            // A cancellation replaces the raised-alert notification it follows.
+            CoverNotificationWording.ALERT_RAISED, CoverNotificationWording.ALERT_CANCELLED -> 3
             else -> 1
         }
     }

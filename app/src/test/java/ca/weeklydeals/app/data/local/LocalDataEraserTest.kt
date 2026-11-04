@@ -4,6 +4,7 @@ import android.content.Context
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.WrapKeyProvider
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.data.sound.VoskModelInstaller
 import java.io.File
 import java.nio.file.Files
 import org.junit.After
@@ -126,6 +127,16 @@ class LocalDataEraserTest {
         assertFalse(docsDir.exists())
         assertTrue(prefs(MESSAGE_KEYS).all.isEmpty())
         assertEquals(listOf("signed out"), events)
+    }
+
+    @Test
+    fun `the copied voice trigger model is deleted`() {
+        val model = File(keyDir, VoskModelInstaller.ASSET_DIR).apply { mkdirs() }
+        File(model, "am/final.mdl").apply { parentFile?.mkdirs() }.writeBytes(byteArrayOf(1))
+
+        assertTrue(eraser.erase())
+
+        assertFalse(model.exists())
     }
 
     @Test

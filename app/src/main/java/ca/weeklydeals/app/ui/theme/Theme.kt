@@ -108,6 +108,10 @@ val DealsDanger: Color @Composable @ReadOnlyComposable get() = MaterialTheme.col
 /** True when the current screen is dark, for things outside Compose colours such as the map style. */
 val DealsIsDark: Boolean @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
+/** Nearby services (#48): hospital dots match the red map markers, police the azure ones. */
+val DealsHospital: Color @Composable @ReadOnlyComposable get() = if (DealsIsDark) Color(0xFFFF8A80) else Color(0xFFC62828)
+val DealsPolice: Color @Composable @ReadOnlyComposable get() = if (DealsIsDark) Color(0xFF8AB4F8) else Color(0xFF1A56B8)
+
 private val DealsTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,

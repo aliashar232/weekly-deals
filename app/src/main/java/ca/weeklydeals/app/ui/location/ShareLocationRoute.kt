@@ -25,10 +25,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.data.location.SosQueue
+import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationRepository
 
-private val LOCATION_PERMISSIONS = arrayOf(
+internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
@@ -46,17 +47,19 @@ fun ShareLocationRoute(
     getLiveLocationPublisher: () -> LiveLocationPublisher?,
     getSosQueue: () -> SosQueue?,
     modifier: Modifier = Modifier,
+    getAlertCanceller: () -> AlertCanceller? = { null },
 ) {
     val repository = getLocationRepository()
     val publisher = getLiveLocationPublisher()
     val sender = getSosQueue()
+    val canceller = getAlertCanceller()
     // A new unlock builds a new repository on a new database, so key the ViewModel on the
     // dependencies' identities rather than reusing one bound to a closed database.
-    val key = "shareLocation:" + listOf(repository, publisher, sender).joinToString(":") {
+    val key = "shareLocation:" + listOf(repository, publisher, sender, canceller).joinToString(":") {
         System.identityHashCode(it).toString()
     }
     val viewModel: ShareLocationViewModel = viewModel(key = key) {
-        ShareLocationViewModel(repository, publisher, sender)
+        ShareLocationViewModel(repository, publisher, sender, canceller = canceller)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -102,18 +105,21 @@ fun ShareLocationRoute(
         onAlertConfirm = viewModel::onAlertConfirmed,
         onAlertDismiss = viewModel::onAlertDismissed,
         modifier = modifier,
+        onCancelAlertClick = viewModel::onCancelAlertClicked,
+        onCancelAlertConfirm = viewModel::onCancelAlertConfirmed,
+        onCancelAlertDismiss = viewModel::onCancelAlertDismissed,
     )
 }
 
-private fun Context.hasPermission(permission: String): Boolean =
+internal fun Context.hasPermission(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.shouldShowLocationRationale(): Boolean {
+internal fun Context.shouldShowLocationRationale(): Boolean {
     val activity = findActivity() ?: return false
     return LOCATION_PERMISSIONS.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
 }
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var current: Context? = this
     while (current is ContextWrapper) {
         if (current is Activity) return current
@@ -122,7 +128,7 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-private fun Context.openAppSettings() {
+internal fun Context.openAppSettings() {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
     if (findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {

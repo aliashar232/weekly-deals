@@ -20,6 +20,7 @@ import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.LocalDataEraser
+import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AndroidLocationPermissions
 import ca.weeklydeals.app.data.location.FusedLocationSource
@@ -38,7 +39,13 @@ import ca.weeklydeals.app.data.outbox.OutboxScheduler
 import ca.weeklydeals.app.data.outbox.OutboxSender
 import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.CloudDataEraser
+import ca.weeklydeals.app.data.remote.FirebaseAlertCanceller
 import ca.weeklydeals.app.data.remote.FirebaseCallableInvoker
+import ca.weeklydeals.app.data.remote.FirebaseCloudDataEraser
+import ca.weeklydeals.app.data.satellite.AndroidNetworkCheck
+import ca.weeklydeals.app.data.satellite.NetworkCheck
+import ca.weeklydeals.app.data.satellite.SimulatedSatelliteChannel
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
 import ca.weeklydeals.app.data.remote.FirebaseLiveLocationDataSource
@@ -52,6 +59,7 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.crypto.KeystoreWrapKeyProvider
 import ca.weeklydeals.app.data.repository.ContactRepository
@@ -62,6 +70,9 @@ import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.sound.ListeningStatus
+import ca.weeklydeals.app.data.sound.SoundAlertService
+import ca.weeklydeals.app.data.sound.ListeningFeature
 import ca.weeklydeals.app.data.sound.SoundAlertCountdown
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.data.speech.AndroidSpeechDictation
@@ -71,12 +82,16 @@ import ca.weeklydeals.app.data.support.SupportStaffGateway
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
 import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
 import ca.weeklydeals.app.data.trusted.TrustedVaultKeyStore
+import ca.weeklydeals.app.ui.wallet.WalletGateway
 import java.io.File
 import java.util.Arrays
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -220,21 +235,51 @@ class AppContainer(private val context: Context) {
     /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
     val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
 
+    /**
+     * The sandbox wallet ledger (backlog 46.2); null without Firebase, when the wallet screen keeps
+     * its in-memory sandbox. Created only by the unlocked dashboard, so it is read only after unlock.
+     */
+    val walletGateway: WalletGateway?
+        get() = firebaseClients?.let { clients ->
+            callableInvoker?.let { FirestoreWalletGateway(clients.firestore, clients.auth, it) }
+        }
+
+    /** Deletes the survivor's cloud data through Cloud Functions (13.3); null without Firebase. */
+    private val cloudDataEraser: CloudDataEraser? by lazy {
+        callableInvoker?.let { FirebaseCloudDataEraser(it) { currentUid() != null } }
+    }
+
     /** The signed-in account, stored with each outbox item (22.3); null without Firebase or signed out. */
     private fun currentUid(): String? = firebaseClients?.auth?.currentUser?.uid
 
-    /** Queues SOS alerts and chat messages until there is a connection (backlog 22.3). */
+    /** Which networks the phone has; decides when the simulated satellite channel is used (47.2). */
+    private val networkCheck: NetworkCheck by lazy { AndroidNetworkCheck(context) }
+
+    /**
+     * Queues SOS alerts and chat messages until there is a connection (backlog 22.3). Without a
+     * cell network an SOS also queues a compact copy for the simulated satellite channel (47.2).
+     */
     val outboxQueue: OutboxQueue by lazy {
         OutboxQueue({ outboxDatabase.outboxDao }, ::currentUid, OutboxScheduler(context)::enqueue,
-            medicalForAlert = { preparation?.medicalForAlert() })
+            medicalForAlert = { preparation?.medicalForAlert() },
+            needsSatellite = { networkCheck.current().needsSatellite })
     }
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
     val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
 
+    /** The survivor's open alerts and false-alarm cancellation (15.2); null without Firebase. */
+    // One instance: the Share location screen keys its view model on this object's identity.
+    val alertCanceller: AlertCanceller? by lazy {
+        firebaseClients?.let { clients ->
+            callableInvoker?.let { FirebaseAlertCanceller(clients.firestore, clients.auth, it) }
+        }
+    }
+
     /** Delivers outbox items from `OutboxWorker`, also while the app is locked or closed (22.3). */
     val outboxSender: OutboxSender by lazy {
-        CloudOutboxSender(::currentUid, { callableInvoker }, { firebaseMessageDataSource })
+        CloudOutboxSender(::currentUid, { callableInvoker }, { firebaseMessageDataSource },
+            satellite = { callableInvoker?.let { SimulatedSatelliteChannel({ it }, networkCheck) } })
     }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
@@ -311,10 +356,37 @@ class AppContainer(private val context: Context) {
     /** Called by the sound detector (11.2) when it hears a gunshot, glass breaking or a crash. */
     fun onEmergencySoundDetected(): Boolean = soundAlert.onSoundDetected()
 
+    /**
+     * Called when the survivor's trigger phrase is heard (39.3). It starts the same cancellable
+     * countdown as a sound (39.4), so a false trigger can be cancelled with "Not interested", and a
+     * sound and the phrase heard together start one countdown.
+     */
+    fun onVoiceTriggerDetected(): Boolean = soundAlert.onSoundDetected()
+
     /** "Not interested" on the countdown notification. */
     fun cancelSoundAlert(): Boolean = soundAlert.cancel()
 
     val soundAlertState get() = soundAlert.state
+
+    private val _soundListening = MutableStateFlow(ListeningStatus.Off)
+
+    /** Whether [SoundAlertService] is listening (11.2); private Settings shows it. */
+    val soundListening: StateFlow<ListeningStatus> = _soundListening.asStateFlow()
+
+    /** Only [SoundAlertService] reports its status here. */
+    fun setSoundListening(status: ListeningStatus) {
+        _soundListening.value = status
+    }
+
+    private val _phraseListening = MutableStateFlow(ListeningStatus.Off)
+
+    /** Whether [SoundAlertService] is listening for the trigger phrase (39.3); private Settings shows it. */
+    val phraseListening: StateFlow<ListeningStatus> = _phraseListening.asStateFlow()
+
+    /** Only [SoundAlertService] reports its status here. */
+    fun setPhraseListening(status: ListeningStatus) {
+        _phraseListening.value = status
+    }
 
     /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */
     private val pendingAttempts: PendingAttempts by lazy {
@@ -363,6 +435,7 @@ class AppContainer(private val context: Context) {
     private var documents: DocumentRepository? = null
     private var resources: ResourceRepository? = null
     private var location: LocationRepository? = null
+    private var nearby: ca.weeklydeals.app.data.nearby.NearbyServices? = null
     private var unlockHistory: UnlockHistoryRepository? = null
 
     /** Null while locked. */
@@ -388,6 +461,9 @@ class AppContainer(private val context: Context) {
 
     /** Null while locked: the last known fix lives in the encrypted database (backlog 3.3). */
     val locationRepository: LocationRepository? get() = location
+
+    /** Nearby hospitals and police (#48); null while locked, as its cache is in the encrypted database. */
+    val nearbyServices: ca.weeklydeals.app.data.nearby.NearbyServices? get() = nearby
 
     /**
      * Creates the Privacy PIN for a brand-new install: [keyManager] wraps a fresh database key
@@ -440,11 +516,22 @@ class AppContainer(private val context: Context) {
     }
 
     /**
+     * Data Erase in the cloud (13.3): call before [eraseLocalData], while still signed in. True when
+     * the cloud data is gone or there is none to erase (no Firebase, signed out); false when it could
+     * not be deleted, e.g. offline. Never throws, and gives up after the callable timeout.
+     */
+    suspend fun eraseCloudData(): Boolean = cloudDataEraser?.erase() ?: true
+
+    /**
      * Data Erase on the phone (13.2): everything [LocalDataEraser] lists, then sign-out. The app
      * is then like a fresh install, apart from the public deal cache. Cloud data (13.3) must be
      * deleted first, while still signed in. Returns true when every step succeeded.
      */
     suspend fun eraseLocalData(): Boolean = withContext(Dispatchers.IO) {
+        // Stop listening first, so no sound or phrase can start a new countdown during the wipe.
+        ListeningFeature.entries.forEach { feature ->
+            runCatching { SoundAlertService.stop(context, feature) }
+        }
         cancelSoundAlert()
         lock()
         LocalDataEraser(
@@ -484,6 +571,7 @@ class AppContainer(private val context: Context) {
             docsDir = File(context.filesDir, DOCS_DIR),
         )
         location = LocationModule.create(context, db)
+        nearby = ca.weeklydeals.app.data.nearby.NearbyModule.create(context, db)
         unlockHistory = UnlockHistoryRepository(db.unlockAttemptDao).also(::recordUnlock)
         val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })
         resources = seeded
@@ -564,6 +652,7 @@ class AppContainer(private val context: Context) {
         documents = null
         resources = null
         location = null
+        nearby = null
         unlockHistory = null
         database?.close()
         preparation = null

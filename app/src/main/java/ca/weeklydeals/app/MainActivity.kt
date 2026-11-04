@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.core.AutoLock
+import ca.weeklydeals.app.core.eraseCloudThenLocal
 import ca.weeklydeals.app.core.runLocalErase
 import ca.weeklydeals.app.core.runPrivateUnlock
 import ca.weeklydeals.app.core.ReportTyping
@@ -92,6 +93,9 @@ import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.settings.PrivateSettingsState
 import ca.weeklydeals.app.data.settings.HiddenAppLanguage
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.sound.ListeningFeature
+import ca.weeklydeals.app.data.sound.ListeningStatus
+import ca.weeklydeals.app.data.sound.SoundAlertService
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.ui.alerts.AlertCountdownScreen
 import ca.weeklydeals.app.ui.help.HelpChatScreen
@@ -99,6 +103,7 @@ import ca.weeklydeals.app.ui.help.HelpChatViewModel
 import ca.weeklydeals.app.ui.wallet.WalletScreen
 import ca.weeklydeals.app.ui.wallet.WalletViewModel
 import ca.weeklydeals.app.ui.wallet.InMemorySandboxWalletGateway
+import ca.weeklydeals.app.ui.wallet.WalletGateway
 import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.ui.dashboard.ChatExpiryOption
 import kotlinx.coroutines.flow.StateFlow
@@ -204,8 +209,18 @@ class MainActivity : ComponentActivity() {
                         getPrivateSettingsStore = { container.privateSettingsStore },
                         verifyPrivacyPin = container::verifyPrivacyPin,
                         eraseLocalData = container::eraseLocalData,
+                        eraseCloudData = container::eraseCloudData,
                         soundAlertState = container.soundAlertState,
                         onCancelSoundAlert = { container.cancelSoundAlert() },
+                        soundListening = container.soundListening,
+                        onSoundListeningChange = { on ->
+                            if (on) SoundAlertService.start(this) else SoundAlertService.stop(this)
+                        },
+                        phraseListening = container.phraseListening,
+                        onPhraseListeningChange = { on ->
+                            if (on) SoundAlertService.start(this, ListeningFeature.Phrase)
+                            else SoundAlertService.stop(this, ListeningFeature.Phrase)
+                        },
                         getResourceRepository = { container.resourceRepository },
                         getProfileRepository = { container.profileRepository },
                         getDocumentRepository = { container.documentRepository },
@@ -220,6 +235,7 @@ class MainActivity : ComponentActivity() {
                         getSupportStaffGateway = { container.supportStaffGateway },
                         getTrustedDashboardGateway = { container.trustedDashboardGateway },
                         getLastSeenSharing = { container.lastSeenSharing },
+                        getWalletGateway = { container.walletGateway },
                         onUnlockTrustedVault = container::unlockTrustedVault,
                         offerNotifications = notificationOffer::shouldOffer,
                         onNotificationOfferAnswered = { allow ->
@@ -231,6 +247,14 @@ class MainActivity : ComponentActivity() {
                                 getLocationRepository = { container.locationRepository },
                                 getLiveLocationPublisher = { container.liveLocationPublisher },
                                 getSosQueue = { container.sosQueue },
+                                modifier = modifier,
+                                getAlertCanceller = { container.alertCanceller },
+                            )
+                        },
+                        nearbyServicesContent = { modifier ->
+                            ca.weeklydeals.app.ui.nearby.NearbyServicesRoute(
+                                getLocationRepository = { container.locationRepository },
+                                getNearbyServices = { container.nearbyServices },
                                 modifier = modifier,
                             )
                         },
@@ -315,8 +339,15 @@ fun WeeklyDealsApp(
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
     verifyPrivacyPin: suspend (String) -> Boolean = { false },
     eraseLocalData: suspend () -> Boolean = { false },
+    eraseCloudData: suspend () -> Boolean = { true },
     soundAlertState: StateFlow<SoundAlertState>? = null,
     onCancelSoundAlert: () -> Unit = {},
+    /** Sound detection (11.2): whether it listens, and the private Settings switch that turns it on or off. */
+    soundListening: StateFlow<ListeningStatus>? = null,
+    onSoundListeningChange: (Boolean) -> Unit = {},
+    /** Trigger phrase (39.3): whether it is listened for, and the switch on the Voice trigger phrase page. */
+    phraseListening: StateFlow<ListeningStatus>? = null,
+    onPhraseListeningChange: (Boolean) -> Unit = {},
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
     getDocumentRepository: () -> DocumentRepository? = { null },
@@ -332,10 +363,14 @@ fun WeeklyDealsApp(
     getSupportStaffGateway: () -> SupportStaffGateway? = { null },
     getTrustedDashboardGateway: () -> TrustedDashboardGateway? = { null },
     getLastSeenSharing: () -> LastSeenSharingGateway? = { null },
+    /** The Firestore wallet ledger (46.2); null keeps the in-memory sandbox (previews, no Firebase). */
+    getWalletGateway: () -> WalletGateway? = { null },
     onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
     shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Nearby hospitals and police (#48), from the dashboard and the Safety Plan. */
+    nearbyServicesContent: (@Composable (Modifier) -> Unit)? = null,
     /** The admin dashboard (35.x); the third argument opens the support inbox (#34). */
     adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
@@ -350,6 +385,8 @@ fun WeeklyDealsApp(
             })
     }
     val alertState = soundAlertState?.collectAsStateWithLifecycle()?.value ?: SoundAlertState.Idle
+    val listeningStatus = soundListening?.collectAsStateWithLifecycle()?.value ?: ListeningStatus.Off
+    val phraseListeningStatus = phraseListening?.collectAsStateWithLifecycle()?.value ?: ListeningStatus.Off
     LaunchedEffect(privateSettings) {
         try { privateSettings?.load() }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -359,6 +396,7 @@ fun WeeklyDealsApp(
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
+    var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
@@ -659,7 +697,7 @@ fun WeeklyDealsApp(
                     // (backlog 22.3). It stays "awaiting server" until the chat listener sees it.
                     val queued = try {
                         withContext(Dispatchers.IO) {
-                            outbox.queueMessage(saved.id, remoteId, syncSource.encrypt(remoteId, saved))
+                            outbox.queueMessage(saved.id, remoteId, syncSource.encrypt(remoteId, saved), saved.expiresAt)
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -927,6 +965,16 @@ fun WeeklyDealsApp(
             }) { Text(stringResource(R.string.private_cleanup_retry)) } },
         )
     }
+    // After the phone dialog, so a retryable phone cleanup is offered first. Signed out by now, so
+    // the cloud erase cannot be retried here: the text says to sign in again and repeat it (13.3).
+    if (screen == Screen.Cover && cloudEraseFailed && !eraseCleanupFailed) {
+        AlertDialog(
+            onDismissRequest = { cloudEraseFailed = false },
+            title = { Text(stringResource(R.string.private_cleanup_title)) },
+            text = { Text(stringResource(R.string.private_cloud_cleanup_failed)) },
+            confirmButton = { TextButton(onClick = { cloudEraseFailed = false }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
     if (showNotificationOffer) {
         val answer = { allow: Boolean ->
             showNotificationOffer = false
@@ -1099,8 +1147,13 @@ fun WeeklyDealsApp(
                     val archiveState = archiveModel?.state?.collectAsStateWithLifecycle()?.value ?: ArchiveUiState()
                     val help = viewModel<HelpChatViewModel>(viewModelStoreOwner = journalOwner) { HelpChatViewModel() }
                     val helpState by help.state.collectAsStateWithLifecycle()
-                    val wallet = viewModel<WalletViewModel>(viewModelStoreOwner = journalOwner) {
-                        WalletViewModel(InMemorySandboxWalletGateway())
+                    // The ledger needs a signed-in survivor; otherwise test funds stay in this session only.
+                    val walletGateway = remember(signedIn) { if (signedIn) getWalletGateway() else null }
+                    val wallet = viewModel<WalletViewModel>(
+                        viewModelStoreOwner = journalOwner,
+                        key = if (walletGateway != null) "wallet-ledger" else "wallet-sandbox",
+                    ) {
+                        WalletViewModel(walletGateway ?: InMemorySandboxWalletGateway())
                     }
                     val walletState by wallet.state.collectAsStateWithLifecycle()
                     DashboardScreen(
@@ -1179,7 +1232,9 @@ fun WeeklyDealsApp(
                             history = getUnlockHistoryRepository(),
                             verifyPin = verifyPrivacyPin,
                             eraseData = {
-                                runLocalErase(eraseLocalData) { success ->
+                                runLocalErase({
+                                    eraseCloudThenLocal(eraseCloudData, eraseLocalData) { cloudEraseFailed = !it }
+                                }) { success ->
                                     eraseCleanupFailed = !success
                                     exitToCover()
                                     authViewModel.signOut()
@@ -1189,6 +1244,10 @@ fun WeeklyDealsApp(
                             onChangePin = change,
                             onAlertCode = alert,
                             modifier = modifier,
+                            soundListening = listeningStatus,
+                            onSoundListeningChange = onSoundListeningChange,
+                            phraseListening = phraseListeningStatus,
+                            onPhraseListeningChange = onPhraseListeningChange,
                         )
                         }
                     }) else null,
@@ -1333,6 +1392,7 @@ fun WeeklyDealsApp(
                         }
                     },
                     shareLocationContent = shareLocationContent,
+                    nearbyServicesContent = nearbyServicesContent,
                     changePinContent = changePin?.let { change ->
                         { modifier ->
                             ChangePinRoute(

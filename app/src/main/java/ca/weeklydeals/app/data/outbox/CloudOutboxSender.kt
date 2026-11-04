@@ -5,6 +5,7 @@ import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.CallableInvoker
 import ca.weeklydeals.app.data.remote.CloudFunctions
 import ca.weeklydeals.app.data.remote.EncryptedMessageWriter
+import ca.weeklydeals.app.data.satellite.SosChannel
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CancellationException
@@ -17,19 +18,25 @@ import org.json.JSONException
  * - SOS calls `sendDistressAlert` with the client ID as `clientAlertId`; the server ignores repeats.
  * - MESSAGE writes the ciphertext with the client ID as its Firestore document ID. Messages are
  *   append-only, so a repeat is refused; when that happens, a message already on the server
- *   from the same account counts as delivered.
+ *   from the same account counts as delivered. A disappearing message (#18) carries the same
+ *   `expiresAt` on every attempt; one whose time ran out while queued is not sent at all.
  *
  * Network trouble, timeouts and server errors retry with the worker's backoff. A refusal the
  * server will repeat (bad request, no permission, signed out) marks the item FAILED; it is shown
  * after the next unlock. An item queued by another account than the one signed in now is
  * refused rather than sent under the wrong name. [invoker] and [messages] are null without
  * Firebase; items then stay queued. Nothing about an item is logged.
+ *
+ * SATELLITE_SOS, the compact copy of an SOS queued without a cell network (47.2), goes through
+ * [satellite], the simulated satellite channel; it stays queued while that is null.
  */
 class CloudOutboxSender(
     private val currentUid: () -> String?,
     private val invoker: () -> CallableInvoker?,
     private val messages: () -> EncryptedMessageWriter?,
     private val timeoutMillis: Long = TIMEOUT_MS,
+    private val satellite: () -> SosChannel? = { null },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : OutboxSender {
 
     override suspend fun send(item: OutboxItem): SendResult =
@@ -37,6 +44,7 @@ class CloudOutboxSender(
             when (item.kind) {
                 OutboxKind.SOS -> sendSos(item)
                 OutboxKind.MESSAGE -> sendMessage(item)
+                OutboxKind.SATELLITE_SOS -> sendSatellite(item)
                 // Document shares and acknowledgements do not use the outbox yet; keep, never drop.
                 OutboxKind.DOC_SHARE, OutboxKind.ACK -> SendResult.Retry
             }
@@ -57,8 +65,11 @@ class CloudOutboxSender(
         }
         payload.medicalInfo?.let { data["medicalInfo"] = it }
         return attempt {
-            val result = callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data)
-            if (payload.medicalInfo != null && (result as? Map<*, *>)?.get("medicalAttached") != true) {
+            val result = callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data) as? Map<*, *>
+            // The alert was already cancelled or resolved: it exists and is closed, so there is
+            // nothing to attach the medical details to. Done, not something to retry forever.
+            val closed = result?.get("alertStatus").let { it == "cancelled" || it == "resolved" }
+            if (payload.medicalInfo != null && !closed && result?.get("medicalAttached") != true) {
                 // An older backend may send the SOS while ignoring medical details. Keep the
                 // original item for retry rather than falsely confirming the full payload.
                 throw IllegalStateException("Medical attachment was not acknowledged")
@@ -66,11 +77,23 @@ class CloudOutboxSender(
         }
     }
 
+    private suspend fun sendSatellite(item: OutboxItem): SendResult {
+        val payload = SatelliteSosPayload.fromJson(item.payloadJson)
+        accountCheck(payload.senderUid)?.let { return it }
+        val channel = satellite() ?: return SendResult.Retry
+        return channel.send(payload.sos)
+    }
+
     private suspend fun sendMessage(item: OutboxItem): SendResult {
         val payload = MessagePayload.fromJson(item.payloadJson)
         accountCheck(payload.senderUid)?.let { return it }
+        // Expired while waiting for a connection: the phones delete it and would discard a late
+        // copy, and the rules refuse a past expiry, so there is nothing left to deliver.
+        if (payload.expiresAt != null && payload.expiresAt <= clock()) return SendResult.Ok
         val writer = messages() ?: return SendResult.Retry
-        val result = attempt { writer.write(payload.remoteConversationId, item.clientId, payload.ciphertext) }
+        val result = attempt {
+            writer.write(payload.remoteConversationId, item.clientId, payload.ciphertext, payload.expiresAt)
+        }
         if (result != SendResult.Rejected) return result
         // A lost response or an earlier timed-out write may have delivered it already.
         return try {

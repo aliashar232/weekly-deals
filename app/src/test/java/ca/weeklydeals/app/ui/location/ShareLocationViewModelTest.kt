@@ -338,6 +338,34 @@ class ShareLocationViewModelTest {
     }
 
     @Test
+    fun `without a cell network the survivor is told it went via simulated satellite`() = runTest(dispatcher) {
+        sender.satellite = true
+        val vm = viewModel()
+
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_SENT_SATELLITE, vm.state.value.message)
+
+        sender.outcome = SosOutcome.Queued
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_QUEUED_SATELLITE, vm.state.value.message)
+
+        sender.outcome = SosOutcome.Refused
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_REFUSED, vm.state.value.message)
+    }
+
+    @Test
+    fun `the satellite messages say simulated`() {
+        assertEquals(UiText.Resource(R.string.hidden_emergency_alert_sent_via_simulated_satellite_5a1c),
+            ShareLocationViewModel.MSG_ALERT_SENT_SATELLITE)
+        assertEquals(UiText.Resource(R.string.hidden_no_cell_network_alert_waiting_for_simulated_satellite_8e2d),
+            ShareLocationViewModel.MSG_ALERT_QUEUED_SATELLITE)
+    }
+
+    @Test
     fun `a refused alert says so, is forgotten, and the next tap is a new alert`() = runTest(dispatcher) {
         sender.outcome = SosOutcome.Refused
         val vm = viewModel()
@@ -530,5 +558,9 @@ class ShareLocationViewModelTest {
             takeRefusedCalls++
             return refused.also { refused = 0 }
         }
+
+        var satellite = false
+
+        override suspend fun viaSatellite(clientAlertId: String): Boolean = satellite
     }
 }

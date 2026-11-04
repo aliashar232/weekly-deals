@@ -263,13 +263,16 @@ class ShareLocationViewModel(
             } ?: _state.value.lastKnown
             val message = try {
                 if (queue.queue(alertId, reading)) {
-                    when (queue.awaitOutcome(alertId, ALERT_WAIT_MS)) {
-                        SosOutcome.Delivered -> MSG_ALERT_SENT.also {
+                    val outcome = queue.awaitOutcome(alertId, ALERT_WAIT_MS)
+                    // No cell network: say that the simulated satellite channel was used (47.2).
+                    val satellite = outcome != SosOutcome.Refused && queue.viaSatellite(alertId)
+                    when (outcome) {
+                        SosOutcome.Delivered -> (if (satellite) MSG_ALERT_SENT_SATELLITE else MSG_ALERT_SENT).also {
                             pendingAlertId = null
                             loadOpenAlerts()
                         }
                         // The outbox keeps sending it once the phone reconnects, even after Exit.
-                        SosOutcome.Queued -> MSG_ALERT_QUEUED
+                        SosOutcome.Queued -> if (satellite) MSG_ALERT_QUEUED_SATELLITE else MSG_ALERT_QUEUED
                         SosOutcome.Refused -> MSG_ALERT_REFUSED.also {
                             pendingAlertId = null
                             queue.takeRefused()
@@ -358,6 +361,12 @@ class ShareLocationViewModel(
         val MSG_ALERT_REFUSED = UiText.Resource(R.string.hidden_your_emergency_alert_couldn_t_be_sent_3d7a)
         val MSG_ALERT_CANCELLED = UiText.Resource(R.string.hidden_alert_cancelled_false_alarm)
         val MSG_CANCEL_FAILED = UiText.Resource(R.string.hidden_alert_cancel_failed)
+
+        /** 47.2: the alert also went to the simulated satellite channel; never claims a real one. */
+        val MSG_ALERT_SENT_SATELLITE =
+            UiText.Resource(R.string.hidden_emergency_alert_sent_via_simulated_satellite_5a1c)
+        val MSG_ALERT_QUEUED_SATELLITE =
+            UiText.Resource(R.string.hidden_no_cell_network_alert_waiting_for_simulated_satellite_8e2d)
 
         /** How long the screen waits for delivery before saying the alert is queued. */
         const val ALERT_WAIT_MS = 10_000L

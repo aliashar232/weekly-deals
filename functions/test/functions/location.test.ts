@@ -10,6 +10,7 @@ const call = (name: string, data?: unknown) => httpsCallable(c.functions, name)(
 const updateLiveLocation = (data: unknown) => call("updateLiveLocation", data);
 const stopLiveLocation = () => call("stopLiveLocation");
 const sendDistressAlert = (data: unknown) => call("sendDistressAlert", data);
+const relaySatelliteSos = (data: unknown) => call("relaySatelliteSos", data);
 
 const HERE = { latitude: 53.5461, longitude: -113.4938, accuracyMeters: 12.5 };
 
@@ -444,5 +445,152 @@ describe("medical alert Firestore-role compatibility", () => {
     const uid = await signInAs(c, "downgraded-survivor", "survivor");
     await adminDb().doc(`users/${uid}`).set({ role: "trusted" });
     await expectCallableError(sendDistressAlert({ clientAlertId: "stale-role-medical", medicalInfo: { notes: "Test note" } }), "permission-denied");
+  });
+});
+
+
+describe("relaySatelliteSos, the simulated satellite channel (47.2)", () => {
+  const alertIdFor = (uid: string, clientAlertId: string) =>
+    createHash("sha256").update(`alert:${uid}:${clientAlertId}`).digest("hex");
+  const inbox = async (uid: string) => (await adminDb().collection(`users/${uid}/inbox`).get()).docs.map((d) => d.data());
+  const COMPACT = { clientAlertId: "client-alert-s1", lat: 53.546123456, lng: -113.493849999, msg: "SOS" };
+
+  it("rejects a caller who is not signed in", async () => {
+    await expectCallableError(relaySatelliteSos(COMPACT), "unauthenticated");
+  });
+
+  it.each(["trusted", "admin"])("rejects a %s caller", async (role) => {
+    await signInAs(c, role, role);
+
+    await expectCallableError(relaySatelliteSos(COMPACT), "permission-denied");
+
+    expect((await adminDb().collection("alerts").get()).empty).toBe(true);
+  });
+
+  it("rejects stale survivor claims after the stored role changes", async () => {
+    const uid = await signInAs(c, "downgraded-relay", "survivor");
+    await adminDb().doc(`users/${uid}`).set({ role: "trusted" });
+
+    await expectCallableError(relaySatelliteSos(COMPACT), "permission-denied");
+  });
+
+  it.each([
+    ["a missing id", { msg: "SOS" }],
+    ["a short id", { ...COMPACT, clientAlertId: "short" }],
+    ["a latitude without a longitude", { clientAlertId: "client-alert-s1", lat: 1 }],
+    ["an out-of-range longitude", { ...COMPACT, lng: 181 }],
+    ["a string coordinate", { ...COMPACT, lat: "53.5" }],
+    ["an empty message", { ...COMPACT, msg: "" }],
+    ["a message over 100 characters", { ...COMPACT, msg: "S".repeat(101) }],
+    ["a message with a newline", { ...COMPACT, msg: "SOS\nhelp" }],
+    ["a message with markup", { ...COMPACT, msg: "<b>SOS</b>" }],
+    ["a non-text message", { ...COMPACT, msg: 5 }],
+  ])("rejects %s", async (_label, data) => {
+    await signInAs(c, "survivor", "survivor");
+
+    await expectCallableError(relaySatelliteSos(data), "invalid-argument");
+
+    expect((await adminDb().collection("alerts").get()).empty).toBe(true);
+  });
+
+  it("creates the same alert as sendDistressAlert, marked as simulated satellite, with rounded coordinates", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await relaySatelliteSos(COMPACT);
+
+    const alertId = alertIdFor(uid, "client-alert-s1");
+    expect(result.data).toEqual({ alertId, via: "satellite_simulated" });
+    expect(await doc(`alerts/${alertId}`)).toEqual({
+      survivorUid: uid,
+      latitude: 53.54612,
+      longitude: -113.49385,
+      accuracyMeters: 0,
+      status: "active",
+      recipientUids: ["trusted-a", "trusted-b"],
+      acknowledgements: {},
+      mapLinkToken: "",
+      mapLinkExpiresAt: expect.any(Timestamp),
+      createdAt: expect.any(Timestamp),
+      via: "satellite_simulated",
+      satelliteRelayedAt: expect.any(Timestamp),
+      shortMessage: "SOS",
+    });
+    expect(await doc(`userStatus/${uid}`)).toMatchObject({ status: "in_danger", activeAlertId: alertId });
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ latitude: 53.54612, longitude: -113.49385, viewers: ["trusted-a", "trusted-b"] });
+    expect(await inbox("trusted-a")).toEqual([expect.objectContaining({ type: "alert_raised", alertId })]);
+    expect(await inbox("trusted-b")).toHaveLength(1);
+  });
+
+  it("works without a location or message, falling back to the last shared location", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const sharedAt = Timestamp.fromMillis(Date.now() - 60_000);
+    await adminDb().doc(`liveLocations/${uid}`).set({ ...HERE, viewers: [], updatedAt: sharedAt });
+
+    const result = await relaySatelliteSos({ clientAlertId: "client-alert-s2" });
+
+    const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+    expect(alert).toMatchObject({ ...HERE, locationSource: "last_shared", via: "satellite_simulated" });
+    expect(alert).not.toHaveProperty("shortMessage");
+  });
+
+  it("then sendDistressAlert: one alert, notified once, and medical details still attach", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await relaySatelliteSos(COMPACT);
+
+    const second = await sendDistressAlert({ clientAlertId: "client-alert-s1", ...HERE, medicalInfo: { allergies: "Test allergy" } });
+
+    const alertId = alertIdFor(uid, "client-alert-s1");
+    expect(second.data).toEqual({ alertId, medicalAttached: true });
+    expect((await adminDb().collection("alerts").get()).size).toBe(1);
+    expect(await doc(`alerts/${alertId}`)).toMatchObject({ via: "satellite_simulated", shortMessage: "SOS", latitude: 53.54612 });
+    expect(await doc(`alerts/${alertId}/medical/info`)).toEqual({ allergies: "Test allergy" });
+    expect(await inbox("trusted-a")).toHaveLength(1);
+    expect(await inbox("trusted-b")).toHaveLength(1);
+  });
+
+  it("after sendDistressAlert: keeps the alert, adds only the marker and message, and notifies nobody again", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await sendDistressAlert({ clientAlertId: "client-alert-s1", ...HERE });
+    const alertId = alertIdFor(uid, "client-alert-s1");
+    const before = await doc(`alerts/${alertId}`);
+
+    const result = await relaySatelliteSos(COMPACT);
+
+    expect(result.data).toEqual({ alertId, via: "satellite_simulated" });
+    expect((await adminDb().collection("alerts").get()).size).toBe(1);
+    expect(await doc(`alerts/${alertId}`)).toEqual({
+      ...before,
+      via: "satellite_simulated",
+      satelliteRelayedAt: expect.any(Timestamp),
+      shortMessage: "SOS",
+    });
+    expect(await inbox("trusted-a")).toHaveLength(1);
+    expect(await inbox("trusted-b")).toHaveLength(1);
+  });
+
+  it("is idempotent itself: a repeated relay changes nothing and notifies nobody again", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await relaySatelliteSos(COMPACT);
+    const alertId = alertIdFor(uid, "client-alert-s1");
+    const first = await doc(`alerts/${alertId}`);
+
+    await relaySatelliteSos({ ...COMPACT, msg: "Different" });
+
+    expect(await doc(`alerts/${alertId}`)).toEqual(first);
+    expect(await inbox("trusted-a")).toHaveLength(1);
+  });
+
+  it("does not attach medical details to an alert the normal path created without them", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await sendDistressAlert({ clientAlertId: "client-alert-s3" });
+
+    const retry = await sendDistressAlert({ clientAlertId: "client-alert-s3", medicalInfo: { notes: "Test note" } });
+
+    expect(retry.data).toMatchObject({ medicalAttached: false });
+    expect(await doc(`alerts/${alertIdFor(uid, "client-alert-s3")}/medical/info`)).toBeUndefined();
   });
 });

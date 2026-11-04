@@ -8,7 +8,14 @@ initializeApp();
 setGlobalOptions({ region: "northamerica-northeast1" });
 
 export { completeSignUp, setAdminRole, setRole } from "./roles";
-export { cancelAlert, resolveAlert, sendDistressAlert, stopLiveLocation, updateLiveLocation } from "./location";
+export {
+  cancelAlert,
+  relaySatelliteSos,
+  resolveAlert,
+  sendDistressAlert,
+  stopLiveLocation,
+  updateLiveLocation,
+} from "./location";
 export { assignSupportStaff, upsertStaffProfile } from "./staff";
 export { acceptTrustedContactInvite, createTrustedContactInvite, listTrustedContactPairings } from "./messaging";
 export { onMessageCreated } from "./notifications";

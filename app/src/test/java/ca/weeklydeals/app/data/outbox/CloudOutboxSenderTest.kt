@@ -8,6 +8,8 @@ import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.CallableInvoker
 import ca.weeklydeals.app.data.remote.CloudFunctions
 import ca.weeklydeals.app.data.remote.EncryptedMessageWriter
+import ca.weeklydeals.app.data.satellite.CompactSos
+import ca.weeklydeals.app.data.satellite.SosChannel
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import java.io.IOException
@@ -193,6 +195,37 @@ class CloudOutboxSenderTest {
         val share = OutboxItem("share-1", OutboxKind.DOC_SHARE, "{}", nextAttemptAt = 0L)
 
         assertEquals(SendResult.Retry, sender.send(share))
+    }
+
+    // 47.2: the compact copy goes through the simulated satellite channel
+
+    private val relayed = mutableListOf<CompactSos>()
+    private val channel = object : SosChannel {
+        override val simulated = true
+        override suspend fun send(sos: CompactSos): SendResult = SendResult.Ok.also { relayed += sos }
+    }
+
+    private fun satelliteCopy(sender: String = UID) = OutboxItem(
+        OutboxQueue.satelliteClientId(ALERT_ID), OutboxKind.SATELLITE_SOS,
+        SatelliteSosPayload(sender, CompactSos(ALERT_ID, 53.5461, -113.4938, "SOS")).toJson(), nextAttemptAt = 0L,
+    )
+
+    @Test
+    fun `a satellite copy goes through the satellite channel, not sendDistressAlert`() = runTest {
+        val withChannel = CloudOutboxSender({ uid }, { invoker }, { writer }, satellite = { channel })
+
+        assertEquals(SendResult.Ok, withChannel.send(satelliteCopy()))
+
+        assertEquals(listOf(CompactSos(ALERT_ID, 53.5461, -113.4938, "SOS")), relayed)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun `a satellite copy stays queued without a channel and is refused for another account`() = runTest {
+        assertEquals(SendResult.Retry, sender.send(satelliteCopy()))
+        val withChannel = CloudOutboxSender({ uid }, { invoker }, { writer }, satellite = { channel })
+        assertEquals(SendResult.Rejected, withChannel.send(satelliteCopy(sender = "other-account")))
+        assertTrue(relayed.isEmpty())
     }
 
     private class FakeWriter : EncryptedMessageWriter {

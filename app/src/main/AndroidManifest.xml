@@ -9,6 +9,8 @@
     <!-- Foreground location only, asked for on first use of the location screen (backlog 3.1). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Normal permission, no prompt: checks for a cell network before an SOS (47.2 simulated satellite). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Lets the mic button find the phone's on-device speech recognizer (backlog #49). -->
     <queries>

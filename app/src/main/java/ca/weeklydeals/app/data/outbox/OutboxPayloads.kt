@@ -1,6 +1,7 @@
 package ca.weeklydeals.app.data.outbox
 
 import ca.weeklydeals.app.data.location.LocationReading
+import ca.weeklydeals.app.data.satellite.CompactSos
 import org.json.JSONObject
 
 /**
@@ -52,6 +53,29 @@ data class SosPayload(val senderUid: String, val reading: LocationReading?, val 
                 }.takeIf { it.isNotEmpty() }
             } else null
             return SosPayload(obj.getString(SENDER_UID), reading, medical)
+        }
+    }
+}
+
+/**
+ * A queued compact SOS for the simulated satellite channel (47.2): the account that raised it and
+ * the [CompactSos] itself, which already holds the `clientAlertId`.
+ */
+data class SatelliteSosPayload(val senderUid: String, val sos: CompactSos) {
+
+    fun toJson(): String = JSONObject().apply {
+        put(SENDER_UID, senderUid)
+        put(SOS, JSONObject(sos.toJson()))
+    }.toString()
+
+    companion object {
+        private const val SENDER_UID = "senderUid"
+        private const val SOS = "sos"
+
+        /** Throws [org.json.JSONException] for a payload this version cannot read. */
+        fun fromJson(json: String): SatelliteSosPayload {
+            val obj = JSONObject(json)
+            return SatelliteSosPayload(obj.getString(SENDER_UID), CompactSos.fromJson(obj.getJSONObject(SOS).toString()))
         }
     }
 }

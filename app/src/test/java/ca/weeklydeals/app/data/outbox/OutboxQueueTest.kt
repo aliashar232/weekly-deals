@@ -5,6 +5,7 @@ import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.SosOutcome
 import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.outbox.entity.OutboxStatus
+import ca.weeklydeals.app.data.satellite.CompactSos
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -122,5 +123,67 @@ class OutboxQueueTest {
         assertEquals(emptyList<String>(), queue.takeRefusedIds(OutboxKind.MESSAGE))
         assertEquals(OutboxStatus.PENDING, dao.get("message-2")!!.status)
         assertEquals(1, dao.count())
+    }
+
+    // 47.2: the simulated satellite channel
+
+    private val alertId = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    private var noCellNetwork = true
+    private val satelliteQueue = OutboxQueue({ dao }, { uid }, { scheduled++ }, clock = { 5_000L },
+        medicalForAlert = { mapOf("notes" to "Test note") }, needsSatellite = { noCellNetwork })
+
+    @Test
+    fun `without a cell network an SOS also queues a compact copy under the same alert id`() = runBlocking {
+        assertTrue(satelliteQueue.queue(alertId, reading))
+
+        assertEquals(OutboxKind.SOS, dao.get(alertId)!!.kind)
+        val copy = dao.get(OutboxQueue.satelliteClientId(alertId))!!
+        assertEquals(OutboxKind.SATELLITE_SOS, copy.kind)
+        assertEquals(5_000L, copy.nextAttemptAt)
+        val payload = SatelliteSosPayload.fromJson(copy.payloadJson)
+        assertEquals(SatelliteSosPayload("survivor-uid", CompactSos(alertId, 53.5461, -113.4938, "SOS")), payload)
+        // Medical details stay with the full SOS only.
+        assertFalse(copy.payloadJson.contains("Test note"))
+        assertTrue(satelliteQueue.viaSatellite(alertId))
+        assertEquals(1, scheduled)
+    }
+
+    @Test
+    fun `with a cell network only the full SOS is queued`() = runBlocking {
+        noCellNetwork = false
+
+        assertTrue(satelliteQueue.queue(alertId, reading))
+
+        assertEquals(1, dao.count())
+        assertFalse(satelliteQueue.viaSatellite(alertId))
+    }
+
+    @Test
+    fun `a failing network check or an id the copy cannot carry never stops the full SOS`() = runBlocking {
+        val broken = OutboxQueue({ dao }, { uid }, { scheduled++ }, needsSatellite = { throw SecurityException("no access") })
+        assertTrue(broken.queue(alertId, reading))
+        assertTrue(satelliteQueue.queue("alert-1", reading))
+
+        assertEquals(setOf(alertId, "alert-1"), setOf(dao.get(alertId)?.clientId, dao.get("alert-1")?.clientId))
+        assertEquals(2, dao.count())
+        assertFalse(satelliteQueue.viaSatellite("alert-1"))
+    }
+
+    @Test
+    fun `the full SOS is sent before its satellite copy, and both before messages`() = runBlocking {
+        queue.queueMessage("message-1", "conversation-1", "Q2lwaGVy")
+        satelliteQueue.queue(alertId, reading)
+
+        assertEquals(listOf(OutboxKind.SOS, OutboxKind.SATELLITE_SOS, OutboxKind.MESSAGE), dao.nextBatch(10_000L).map { it.kind })
+    }
+
+    @Test
+    fun `a refused satellite copy is dropped without being reported twice`() = runBlocking {
+        satelliteQueue.queue(alertId, reading)
+        dao.markFailed(alertId)
+        dao.markFailed(OutboxQueue.satelliteClientId(alertId))
+
+        assertEquals(1, satelliteQueue.takeRefused())
+        assertEquals(0, dao.count())
     }
 }

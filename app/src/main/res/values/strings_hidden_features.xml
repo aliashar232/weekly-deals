@@ -78,6 +78,7 @@
     <string name="hidden_edmonton_and_alberta_support_services_95b1">Edmonton and Alberta support services</string>
     <string name="hidden_emergency_3efe">Emergency</string>
     <string name="hidden_emergency_alert_sent_to_your_trusted_contacts_cf71">Emergency alert sent to your trusted contacts</string>
+    <string name="hidden_emergency_alert_sent_via_simulated_satellite_5a1c">Emergency alert sent to your trusted contacts. There was no cell network, so a short SOS also went via simulated satellite (a demo stand-in, not a real satellite link).</string>
     <string name="hidden_encrypted_bde2">Encrypted</string>
     <string name="hidden_files_and_photos_are_saved_encrypted_on_b6fe">Files and photos are saved encrypted on this device. Sharing starts off. Maximum file size: 8 MiB.</string>
     <string name="hidden_find_deals_near_you_96ef">Find deals near you</string>
@@ -102,6 +103,7 @@
     <string name="hidden_no_app_is_available_to_open_this_b172">No app is available to open this link.</string>
     <string name="hidden_no_archived_conversations_7048">No archived conversations.</string>
     <string name="hidden_no_authorized_shared_documents_3a2b">No authorized shared documents.</string>
+    <string name="hidden_no_cell_network_alert_waiting_for_simulated_satellite_8e2d">No cell network right now. Your emergency alert is saved, and a short SOS is waiting for the simulated satellite channel (a demo stand-in, not a real satellite link). Both are sent as soon as any connection is back.</string>
     <string name="hidden_no_connection_right_now_your_emergency_alert_c5c0">No connection right now. Your emergency alert is saved and will be sent as soon as you\'re back online.</string>
     <string name="hidden_no_details_provided_d9fc">No details provided.</string>
     <string name="hidden_no_directory_updates_available_showing_saved_services_154f">No directory updates available. Showing saved services.</string>
@@ -217,4 +219,13 @@
     <string name="hidden_your_emergency_alert_couldn_t_be_sent_3d7a">Your emergency alert couldn\'t be sent. Check that you\'re signed in, then send it again.</string>
     <string name="hidden_your_information_dda1">Your information</string>
     <string name="hidden_your_trusted_contacts_will_be_alerted_right_42a2">Your trusted contacts will be alerted right away with your last saved location.</string>
+    <string name="hidden_open_alert_sent_at">You have an open alert, sent %s.</string>
+    <string name="hidden_cancel_alert_false_alarm">It was a false alarm, cancel it</string>
+    <string name="hidden_cancelling_alert">Cancelling…</string>
+    <string name="hidden_cancel_alert_title">Cancel this alert?</string>
+    <string name="hidden_cancel_alert_body">Your trusted contacts and support team will be told it was a false alarm.</string>
+    <string name="hidden_cancel_alert_confirm">Cancel alert</string>
+    <string name="hidden_cancel_alert_keep">Keep it</string>
+    <string name="hidden_alert_cancelled_false_alarm">Alert cancelled. Your contacts were told it was a false alarm.</string>
+    <string name="hidden_alert_cancel_failed">Couldn\'t cancel the alert. Check your connection and try again.</string>
 </resources>

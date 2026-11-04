@@ -30,6 +30,32 @@ export async function addInboxEntry(uid: string, conversationId: string, message
   }
 }
 
+/**
+ * Gives a trusted contact an inbox entry for a new alert (12.3). Like [addInboxEntry], the ID comes
+ * from the alert, so a retried alert never adds a second entry or sends a second push.
+ */
+export async function addAlertInboxEntry(
+  uid: string,
+  alertId: string,
+  type: string = NotificationType.ALERT_RAISED,
+): Promise<boolean> {
+  // A cancellation gets its own entry next to the raised one.
+  const suffix = type === NotificationType.ALERT_RAISED ? "" : `_${type}`;
+  const ref = getFirestore().collection(USERS).doc(uid).collection(INBOX).doc(`alert_${alertId}${suffix}`);
+  try {
+    await ref.create({
+      type,
+      alertId,
+      createdAt: FieldValue.serverTimestamp(),
+      read: false,
+    });
+    return true;
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 6) return false; // ALREADY_EXISTS: a retry
+    throw error;
+  }
+}
+
 /** Sends a data-only push of [type] to every device of [uids] and removes dead tokens. */
 export async function pushTo(uids: string[], type: string): Promise<void> {
   // FCM is not emulated; the local emulator suite has no device to deliver to.

@@ -5,6 +5,7 @@ import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.CallableInvoker
 import ca.weeklydeals.app.data.remote.CloudFunctions
 import ca.weeklydeals.app.data.remote.EncryptedMessageWriter
+import ca.weeklydeals.app.data.satellite.SosChannel
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CancellationException
@@ -24,12 +25,16 @@ import org.json.JSONException
  * after the next unlock. An item queued by another account than the one signed in now is
  * refused rather than sent under the wrong name. [invoker] and [messages] are null without
  * Firebase; items then stay queued. Nothing about an item is logged.
+ *
+ * SATELLITE_SOS, the compact copy of an SOS queued without a cell network (47.2), goes through
+ * [satellite], the simulated satellite channel; it stays queued while that is null.
  */
 class CloudOutboxSender(
     private val currentUid: () -> String?,
     private val invoker: () -> CallableInvoker?,
     private val messages: () -> EncryptedMessageWriter?,
     private val timeoutMillis: Long = TIMEOUT_MS,
+    private val satellite: () -> SosChannel? = { null },
 ) : OutboxSender {
 
     override suspend fun send(item: OutboxItem): SendResult =
@@ -37,6 +42,7 @@ class CloudOutboxSender(
             when (item.kind) {
                 OutboxKind.SOS -> sendSos(item)
                 OutboxKind.MESSAGE -> sendMessage(item)
+                OutboxKind.SATELLITE_SOS -> sendSatellite(item)
                 // Document shares and acknowledgements do not use the outbox yet; keep, never drop.
                 OutboxKind.DOC_SHARE, OutboxKind.ACK -> SendResult.Retry
             }
@@ -64,6 +70,13 @@ class CloudOutboxSender(
                 throw IllegalStateException("Medical attachment was not acknowledged")
             }
         }
+    }
+
+    private suspend fun sendSatellite(item: OutboxItem): SendResult {
+        val payload = SatelliteSosPayload.fromJson(item.payloadJson)
+        accountCheck(payload.senderUid)?.let { return it }
+        val channel = satellite() ?: return SendResult.Retry
+        return channel.send(payload.sos)
     }
 
     private suspend fun sendMessage(item: OutboxItem): SendResult {

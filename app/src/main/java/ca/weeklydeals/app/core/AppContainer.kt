@@ -20,6 +20,7 @@ import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.LocalDataEraser
+import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AndroidLocationPermissions
 import ca.weeklydeals.app.data.location.FusedLocationSource
@@ -38,7 +39,11 @@ import ca.weeklydeals.app.data.outbox.OutboxScheduler
 import ca.weeklydeals.app.data.outbox.OutboxSender
 import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.FirebaseAlertCanceller
 import ca.weeklydeals.app.data.remote.FirebaseCallableInvoker
+import ca.weeklydeals.app.data.satellite.AndroidNetworkCheck
+import ca.weeklydeals.app.data.satellite.NetworkCheck
+import ca.weeklydeals.app.data.satellite.SimulatedSatelliteChannel
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
 import ca.weeklydeals.app.data.remote.FirebaseLiveLocationDataSource
@@ -227,18 +232,32 @@ class AppContainer(private val context: Context) {
     /** The signed-in account, stored with each outbox item (22.3); null without Firebase or signed out. */
     private fun currentUid(): String? = firebaseClients?.auth?.currentUser?.uid
 
-    /** Queues SOS alerts and chat messages until there is a connection (backlog 22.3). */
+    /** Which networks the phone has; decides when the simulated satellite channel is used (47.2). */
+    private val networkCheck: NetworkCheck by lazy { AndroidNetworkCheck(context) }
+
+    /**
+     * Queues SOS alerts and chat messages until there is a connection (backlog 22.3). Without a
+     * cell network an SOS also queues a compact copy for the simulated satellite channel (47.2).
+     */
     val outboxQueue: OutboxQueue by lazy {
         OutboxQueue({ outboxDatabase.outboxDao }, ::currentUid, OutboxScheduler(context)::enqueue,
-            medicalForAlert = { preparation?.medicalForAlert() })
+            medicalForAlert = { preparation?.medicalForAlert() },
+            needsSatellite = { networkCheck.current().needsSatellite })
     }
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
     val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
 
+    /** The survivor's open alerts and false-alarm cancellation (15.2); null without Firebase. */
+    val alertCanceller: AlertCanceller?
+        get() = firebaseClients?.let { clients ->
+            callableInvoker?.let { FirebaseAlertCanceller(clients.firestore, clients.auth, it) }
+        }
+
     /** Delivers outbox items from `OutboxWorker`, also while the app is locked or closed (22.3). */
     val outboxSender: OutboxSender by lazy {
-        CloudOutboxSender(::currentUid, { callableInvoker }, { firebaseMessageDataSource })
+        CloudOutboxSender(::currentUid, { callableInvoker }, { firebaseMessageDataSource },
+            satellite = { callableInvoker?.let { SimulatedSatelliteChannel({ it }, networkCheck) } })
     }
 
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */

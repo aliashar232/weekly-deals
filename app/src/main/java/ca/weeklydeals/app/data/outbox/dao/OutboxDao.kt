@@ -11,15 +11,16 @@ import kotlinx.coroutines.flow.Flow
 interface OutboxDao {
 
     /**
-     * Pending items that are due at [now]. SOS alerts always come first,
-     * then everything else by due time.
+     * Pending items that are due at [now]. SOS alerts always come first, then
+     * their compact satellite copies (47.2), then everything else by due time.
      */
     @Query(
         "SELECT * FROM outbox_items " +
             "WHERE status = 'PENDING' AND nextAttemptAt <= :now " +
-            // SOS first: SOS rows sort as 0, every other kind as 1, so an
-            // alert is never stuck behind a backlog of messages.
-            "ORDER BY CASE kind WHEN 'SOS' THEN 0 ELSE 1 END, nextAttemptAt ASC " +
+            // SOS first: SOS rows sort as 0, so an alert is never stuck behind a
+            // backlog of messages. The satellite copy follows its full SOS, which
+            // carries medical details the compact copy cannot.
+            "ORDER BY CASE kind WHEN 'SOS' THEN 0 WHEN 'SATELLITE_SOS' THEN 1 ELSE 2 END, nextAttemptAt ASC " +
             "LIMIT :limit",
     )
     suspend fun nextBatch(now: Long, limit: Int = 50): List<OutboxItem>

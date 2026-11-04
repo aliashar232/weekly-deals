@@ -1,0 +1,78 @@
+package ca.weeklydeals.app.data.satellite
+
+import ca.weeklydeals.app.data.location.LocationReading
+import org.json.JSONException
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+// Robolectric for the real org.json.
+@RunWith(RobolectricTestRunner::class)
+class CompactSosTest {
+
+    private val id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+    @Test
+    fun `from a reading keeps the id, rounds to five decimals and drops accuracy and time`() {
+        val sos = CompactSos.from(id, LocationReading(53.546123456, -113.493849999, 12.0, 1_000L))
+
+        assertEquals(CompactSos(id, 53.54612, -113.49385, "SOS"), sos)
+        assertEquals(mapOf("clientAlertId" to id, "lat" to 53.54612, "lng" to -113.49385, "msg" to "SOS"), sos.toCallableData())
+    }
+
+    @Test
+    fun `without a reading or message those fields are left out`() {
+        val data = CompactSos.from(id, null, message = null).toCallableData()
+
+        assertEquals(mapOf("clientAlertId" to id), data)
+    }
+
+    @Test
+    fun `the default compact SOS is tiny`() {
+        val sos = CompactSos.from(id, LocationReading(-89.123456, -179.123456, 5.0, 1L))
+
+        assertTrue(sos.wireBytes < 120)
+    }
+
+    @Test
+    fun `the largest allowed payload still fits the wire budget`() {
+        val sos = CompactSos("x".repeat(64), -89.12345, -179.12345, "W".repeat(CompactSos.MAX_MESSAGE_CHARS))
+
+        assertTrue("${sos.wireBytes} bytes", sos.wireBytes <= CompactSos.MAX_WIRE_BYTES)
+    }
+
+    @Test
+    fun `the message is a short plain-text code`() {
+        listOf("", "S".repeat(101), "SOS\nhelp", "<b>SOS</b>", "say \"hi\"", "SOS é").forEach { message ->
+            assertThrows(IllegalArgumentException::class.java) { CompactSos(id, message = message) }
+        }
+        assertEquals("Help, at home: (back door)!", CompactSos(id, message = "Help, at home: (back door)!").message)
+    }
+
+    @Test
+    fun `an invalid id or half a position is refused`() {
+        assertThrows(IllegalArgumentException::class.java) { CompactSos("short") }
+        assertThrows(IllegalArgumentException::class.java) { CompactSos("bad/alert-id") }
+        assertThrows(IllegalArgumentException::class.java) { CompactSos(id, latitude = 1.0) }
+        assertThrows(IllegalArgumentException::class.java) { CompactSos(id, 91.0, 0.0) }
+    }
+
+    @Test
+    fun `json round trip, and unreadable json is a JSONException`() {
+        val sos = CompactSos(id, 53.5, -113.5, "SOS")
+        assertEquals(sos, CompactSos.fromJson(sos.toJson()))
+        val bare = CompactSos(id, message = null)
+        assertEquals(bare, CompactSos.fromJson(bare.toJson()))
+        assertNull(CompactSos.fromJson(bare.toJson()).latitude)
+        assertFalse(JSONObject(bare.toJson()).has("msg"))
+
+        assertThrows(JSONException::class.java) { CompactSos.fromJson("""{"clientAlertId":"short"}""") }
+        assertThrows(JSONException::class.java) { CompactSos.fromJson("""{"lat":1}""") }
+    }
+}

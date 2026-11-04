@@ -244,6 +244,7 @@ class MainActivity : ComponentActivity() {
                                 getLiveLocationPublisher = { container.liveLocationPublisher },
                                 getSosQueue = { container.sosQueue },
                                 modifier = modifier,
+                                getAlertCanceller = { container.alertCanceller },
                             )
                         },
                         adminContent = { authState, onExit, onOpenSupportInbox ->

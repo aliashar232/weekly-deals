@@ -24,11 +24,23 @@ data class AlertDto(
     var mapLinkToken: String = "",
     var mapLinkExpiresAt: Timestamp = Timestamp(0, 0),
     var createdAt: Timestamp = Timestamp(0, 0),
+    /** [LOCATION_LAST_SHARED] when the server used the survivor's last shared position (12.3). */
+    var locationSource: String? = null,
+    /** When that last shared position was taken; only set with [LOCATION_LAST_SHARED]. */
+    var locationRecordedAt: Timestamp? = null,
+    /** True when the survivor cancelled the alert as a false alarm (15.2). */
+    var falseAlarm: Boolean = false,
+    /** [VIA_SATELLITE_SIMULATED] when the simulated satellite channel also carried it (47.2). */
+    var via: String? = null,
+    /** The compact SOS's short plain-text message, such as "SOS"; only from that channel. */
+    var shortMessage: String? = null,
 ) {
     companion object {
         const val STATUS_ACTIVE = "active"
         const val STATUS_ACKNOWLEDGED = "acknowledged"
         const val STATUS_CANCELLED = "cancelled"
         const val STATUS_RESOLVED = "resolved"
+        const val LOCATION_LAST_SHARED = "last_shared"
+        const val VIA_SATELLITE_SIMULATED = "satellite_simulated"
     }
 }

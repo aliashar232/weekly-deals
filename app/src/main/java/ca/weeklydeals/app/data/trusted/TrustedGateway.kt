@@ -30,6 +30,27 @@ data class TrustedAlert(
     val createdAt: Long,
     val status: TrustedAlertStatus,
     val acknowledgedByMe: Boolean,
+    /** Where the survivor was, or null when the alert came without a location (12.3). */
+    val location: TrustedAlertLocation? = null,
+    /** The survivor cancelled it as a false alarm (15.2). */
+    val falseAlarm: Boolean = false,
+    /**
+     * The SIMULATED satellite channel carried it (47.2): there is no real satellite link, and the
+     * card says so.
+     */
+    val viaSimulatedSatellite: Boolean = false,
+    /** The short message from the compact satellite SOS, such as "SOS", or null. */
+    val shortMessage: String? = null,
+)
+
+data class TrustedAlertLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Double,
+    /** True when the phone had no fix and the survivor's last shared position was used. */
+    val lastShared: Boolean,
+    /** When that last shared position was taken (epoch ms); null for a fresh fix. */
+    val recordedAt: Long?,
 )
 
 sealed interface AlertAcknowledgementResult {

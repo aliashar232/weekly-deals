@@ -4,6 +4,8 @@ import ca.weeklydeals.app.R
 import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.location.SosOutcome
 import ca.weeklydeals.app.data.location.SosQueue
+import ca.weeklydeals.app.data.location.AlertCanceller
+import ca.weeklydeals.app.data.location.OpenAlert
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.LocationRepository
@@ -52,9 +54,10 @@ class ShareLocationViewModelTest {
         repo: LocationRepository? = repository,
         live: LiveLocationPublisher? = publisher,
         alerts: SosQueue? = sender,
+        cancel: AlertCanceller? = null,
     ): ShareLocationViewModel {
         var n = 0
-        return ShareLocationViewModel(repo, live, alerts) { "alert-${++n}" }
+        return ShareLocationViewModel(repo, live, alerts, { "alert-${++n}" }, cancel)
     }
 
     @Test
@@ -335,6 +338,34 @@ class ShareLocationViewModelTest {
     }
 
     @Test
+    fun `without a cell network the survivor is told it went via simulated satellite`() = runTest(dispatcher) {
+        sender.satellite = true
+        val vm = viewModel()
+
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_SENT_SATELLITE, vm.state.value.message)
+
+        sender.outcome = SosOutcome.Queued
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_QUEUED_SATELLITE, vm.state.value.message)
+
+        sender.outcome = SosOutcome.Refused
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertEquals(ShareLocationViewModel.MSG_ALERT_REFUSED, vm.state.value.message)
+    }
+
+    @Test
+    fun `the satellite messages say simulated`() {
+        assertEquals(UiText.Resource(R.string.hidden_emergency_alert_sent_via_simulated_satellite_5a1c),
+            ShareLocationViewModel.MSG_ALERT_SENT_SATELLITE)
+        assertEquals(UiText.Resource(R.string.hidden_no_cell_network_alert_waiting_for_simulated_satellite_8e2d),
+            ShareLocationViewModel.MSG_ALERT_QUEUED_SATELLITE)
+    }
+
+    @Test
     fun `a refused alert says so, is forgotten, and the next tap is a new alert`() = runTest(dispatcher) {
         sender.outcome = SosOutcome.Refused
         val vm = viewModel()
@@ -376,6 +407,98 @@ class ShareLocationViewModelTest {
         assertTrue((earlierText.args.single() as String).startsWith("Oct 12, 2026"))
         assertEquals(UiText.Resource(R.string.hidden_location_accuracy, listOf(12)), formatAccuracy(12.4))
         assertNull(formatAccuracy(0.0))
+    }
+
+    @Test
+    fun `open alerts are listed and one can be cancelled as a false alarm after confirming`() = runTest(dispatcher) {
+        val canceller = FakeCanceller(mutableListOf(OpenAlert("a1", 2_000L), OpenAlert("a2", 1_000L)))
+        val vm = viewModel(cancel = canceller)
+        runCurrent()
+        assertEquals(listOf("a1", "a2"), vm.state.value.openAlerts.map { it.id })
+
+        vm.onCancelAlertClicked("a1")
+        assertEquals("a1", vm.state.value.cancelConfirmId)
+        assertTrue(canceller.cancelled.isEmpty())
+
+        vm.onCancelAlertConfirmed()
+        runCurrent()
+
+        assertEquals(listOf("a1"), canceller.cancelled)
+        assertEquals(listOf("a2"), vm.state.value.openAlerts.map { it.id })
+        assertEquals(ShareLocationViewModel.MSG_ALERT_CANCELLED, vm.state.value.message)
+        assertNull(vm.state.value.cancelConfirmId)
+        assertFalse(vm.state.value.cancelling)
+    }
+
+    @Test
+    fun `dismissing the confirmation cancels nothing`() = runTest(dispatcher) {
+        val canceller = FakeCanceller(mutableListOf(OpenAlert("a1", 1L)))
+        val vm = viewModel(cancel = canceller)
+        runCurrent()
+
+        vm.onCancelAlertClicked("a1")
+        vm.onCancelAlertDismissed()
+        vm.onCancelAlertConfirmed()
+        runCurrent()
+
+        assertTrue(canceller.cancelled.isEmpty())
+        assertEquals(listOf("a1"), vm.state.value.openAlerts.map { it.id })
+    }
+
+    @Test
+    fun `a failed cancellation keeps the alert and says so`() = runTest(dispatcher) {
+        val canceller = FakeCanceller(mutableListOf(OpenAlert("a1", 1L))).apply { result = false }
+        val vm = viewModel(cancel = canceller)
+        runCurrent()
+
+        vm.onCancelAlertClicked("a1")
+        vm.onCancelAlertConfirmed()
+        runCurrent()
+
+        assertEquals(listOf("a1"), vm.state.value.openAlerts.map { it.id })
+        assertEquals(ShareLocationViewModel.MSG_CANCEL_FAILED, vm.state.value.message)
+    }
+
+    @Test
+    fun `a delivered alert appears in the open alerts`() = runTest(dispatcher) {
+        val canceller = FakeCanceller(mutableListOf())
+        val vm = viewModel(cancel = canceller)
+        runCurrent()
+        canceller.open += OpenAlert("alert-1", 5L)
+
+        vm.onSendAlertClicked()
+        vm.onAlertConfirmed()
+        runCurrent()
+
+        assertEquals(listOf("alert-1"), vm.state.value.openAlerts.map { it.id })
+    }
+
+    @Test
+    fun `when the open alerts can't be read nothing breaks`() = runTest(dispatcher) {
+        val canceller = FakeCanceller(mutableListOf(OpenAlert("a1", 1L))).apply { readError = true }
+        val vm = viewModel(cancel = canceller)
+        runCurrent()
+        assertTrue(vm.state.value.openAlerts.isEmpty())
+        vm.onCancelAlertConfirmed() // nothing pending: a no-op
+        runCurrent()
+        assertTrue(canceller.cancelled.isEmpty())
+    }
+
+    private class FakeCanceller(val open: MutableList<OpenAlert>) : AlertCanceller {
+        var result = true
+        var readError = false
+        val cancelled = mutableListOf<String>()
+
+        override suspend fun openAlerts(): List<OpenAlert> {
+            if (readError) error("offline")
+            return open.toList()
+        }
+
+        override suspend fun cancel(alertId: String): Boolean {
+            cancelled += alertId
+            if (result) open.removeAll { it.id == alertId }
+            return result
+        }
     }
 
     private class FakeLocationRepository : LocationRepository {
@@ -435,5 +558,9 @@ class ShareLocationViewModelTest {
             takeRefusedCalls++
             return refused.also { refused = 0 }
         }
+
+        var satellite = false
+
+        override suspend fun viaSatellite(clientAlertId: String): Boolean = satellite
     }
 }

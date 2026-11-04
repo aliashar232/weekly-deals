@@ -1,0 +1,81 @@
+package ca.weeklydeals.app.data.satellite
+
+import ca.weeklydeals.app.data.location.LocationReading
+import kotlin.math.roundToLong
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * The compact SOS the satellite channel carries (47.2). This is the contract 47.3 fills in:
+ * today the app sends the alert id, the position rounded to 5 decimals (about 1 m) and the fixed
+ * code [DEFAULT_MESSAGE]; 47.3 decides what the survivor can put in [message]. Keep it small:
+ * a real satellite message allows only a few hundred bytes, so the encoded form stays within
+ * [MAX_WIRE_BYTES]. No medical details, accuracy or names ever go in here.
+ *
+ * Field names match the `relaySatelliteSos` callable: `clientAlertId`, `lat`, `lng`, `msg`.
+ * [clientAlertId] is the same id as the full SOS, so both make one alert on the server.
+ */
+data class CompactSos(
+    val clientAlertId: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val message: String? = DEFAULT_MESSAGE,
+) {
+    init {
+        require(CLIENT_ALERT_ID.matches(clientAlertId)) { "Invalid alert id" }
+        require((latitude == null) == (longitude == null)) { "Latitude and longitude go together" }
+        require(latitude == null || latitude in -90.0..90.0) { "Latitude out of range" }
+        require(longitude == null || longitude in -180.0..180.0) { "Longitude out of range" }
+        require(message == null || MESSAGE.matches(message)) { "Message must be 1 to $MAX_MESSAGE_CHARS plain characters" }
+    }
+
+    /** The callable's arguments; absent fields are left out rather than sent as null. */
+    fun toCallableData(): Map<String, Any> = buildMap {
+        put(ID, clientAlertId)
+        latitude?.let { put(LAT, it) }
+        longitude?.let { put(LNG, it) }
+        message?.let { put(MSG, it) }
+    }
+
+    fun toJson(): String = JSONObject(toCallableData()).toString()
+
+    /** Size of [toJson] in bytes; always at most [MAX_WIRE_BYTES]. */
+    val wireBytes: Int get() = toJson().toByteArray(Charsets.UTF_8).size
+
+    companion object {
+        const val DEFAULT_MESSAGE = "SOS"
+        const val MAX_MESSAGE_CHARS = 100
+        const val MAX_WIRE_BYTES = 256
+
+        private const val ID = "clientAlertId"
+        private const val LAT = "lat"
+        private const val LNG = "lng"
+        private const val MSG = "msg"
+
+        /** Same rule as the server: letters, digits, spaces and a little punctuation, no quotes. */
+        private val MESSAGE = Regex("^[A-Za-z0-9 .,!?'():-]{1,$MAX_MESSAGE_CHARS}$")
+        private val CLIENT_ALERT_ID = Regex("^[A-Za-z0-9_-]{8,64}$")
+
+        /** The compact form of an SOS with [clientAlertId] and the fix [reading], if any. */
+        fun from(clientAlertId: String, reading: LocationReading?, message: String? = DEFAULT_MESSAGE) =
+            CompactSos(clientAlertId, reading?.latitude?.let(::round), reading?.longitude?.let(::round), message)
+
+        /** Rounds to 5 decimals, about a metre, which is all the compact SOS carries. */
+        fun round(coordinate: Double): Double = (coordinate * 100_000).roundToLong() / 100_000.0
+
+        /** Throws [JSONException] for a payload this version cannot read. */
+        fun fromJson(json: String): CompactSos {
+            val obj = JSONObject(json)
+            return try {
+                CompactSos(
+                    clientAlertId = obj.getString(ID),
+                    latitude = if (obj.has(LAT)) obj.getDouble(LAT) else null,
+                    longitude = if (obj.has(LNG)) obj.getDouble(LNG) else null,
+                    message = if (obj.has(MSG)) obj.getString(MSG) else null,
+                )
+            } catch (e: IllegalArgumentException) {
+                throw JSONException("Invalid compact SOS")
+            }
+        }
+    }
+}

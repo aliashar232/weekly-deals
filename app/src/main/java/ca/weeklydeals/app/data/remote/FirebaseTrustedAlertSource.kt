@@ -4,6 +4,7 @@ import ca.weeklydeals.app.data.remote.dto.AlertDto
 import ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult
 import ca.weeklydeals.app.data.trusted.TrustedAlert
 import ca.weeklydeals.app.data.trusted.TrustedAlertGateway
+import ca.weeklydeals.app.data.trusted.TrustedAlertLocation
 import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -32,7 +33,9 @@ class FirebaseTrustedAlertSource(
                 }
                 if (dto.survivorUid.isBlank()) return@mapNotNull null
                 TrustedAlert(document.id, dto.survivorUid, dto.createdAt.toDate().time,
-                    status, uid in dto.acknowledgements)
+                    status, uid in dto.acknowledgements, dto.location(), dto.falseAlarm,
+                    viaSimulatedSatellite = dto.via == AlertDto.VIA_SATELLITE_SIMULATED,
+                    shortMessage = dto.shortMessage?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SHORT_MESSAGE))
             }.sortedByDescending { it.createdAt }
     }
 
@@ -41,4 +44,23 @@ class FirebaseTrustedAlertSource(
         require(alertId.isNotBlank() && '/' !in alertId)
         return acknowledger(alertId)
     }
+}
+
+/** The server allows 100 characters; anything longer is cut rather than trusted. */
+private const val MAX_SHORT_MESSAGE = 100
+
+/**
+ * The alert's position, or null when it has none. Firestore leaves latitude and longitude out of an
+ * alert sent without a location, which reads as 0.0 here; the admin dashboard uses the same rule.
+ */
+private fun AlertDto.location(): TrustedAlertLocation? {
+    if (latitude == 0.0 && longitude == 0.0) return null
+    val lastShared = locationSource == AlertDto.LOCATION_LAST_SHARED
+    return TrustedAlertLocation(
+        latitude = latitude,
+        longitude = longitude,
+        accuracyMeters = accuracyMeters,
+        lastShared = lastShared,
+        recordedAt = if (lastShared) locationRecordedAt?.toDate()?.time else null,
+    )
 }

@@ -1,6 +1,7 @@
 package ca.weeklydeals.app.data.outbox
 
 import ca.weeklydeals.app.data.location.LocationReading
+import ca.weeklydeals.app.data.satellite.CompactSos
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,5 +37,12 @@ class OutboxPayloadsTest {
     @Test(expected = JSONException::class)
     fun `an unreadable payload throws`() {
         SosPayload.fromJson("{not json")
+    }
+
+    @Test
+    fun `a satellite payload keeps the account and the compact SOS`() {
+        val payload = SatelliteSosPayload("survivor-uid", CompactSos("client-alert-1", 53.5461, -113.4938, "SOS"))
+
+        assertEquals(payload, SatelliteSosPayload.fromJson(payload.toJson()))
     }
 }

@@ -87,3 +87,4 @@ Missing a real gunshot is worse than a false alarm the survivor can cancel. That
 - **Role claim:** accounts created in the app don't get the `role` claim the callables check, so `sendDistressAlert` answers `permission-denied` and the SOS stays queued. That needs a server fix outside this story.
 - **Notifying trusted contacts:** `sendDistressAlert` does not push to trusted contacts yet. That belongs to the SOS story.
 - **Model upkeep:** the MediaPipe version is pinned in `gradle/libs.versions.toml`. The model file is `app/src/main/assets/yamnet.tflite`, from the MediaPipe model card (`yamnet/float32/1`).
+- **Voice trigger (39.3 / 39.4):** the trigger phrase now shares this service and microphone stream. `MicrophoneListener` feeds each chunk to both detectors, and each feature has its own switch. See [voice-trigger.md](voice-trigger.md).

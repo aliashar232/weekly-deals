@@ -6,6 +6,9 @@
     <!-- Only requested after the user taps Allow in microphone settings or a mic button; permission does not start recording. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Firebase, and the Nearby services lookups (#48: OpenStreetMap, or Google Places with a key). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Foreground location only, asked for on first use of the location screen (backlog 3.1). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

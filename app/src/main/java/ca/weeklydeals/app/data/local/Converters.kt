@@ -9,6 +9,7 @@ import ca.weeklydeals.app.data.local.entity.ResourceCategory
 import ca.weeklydeals.app.data.local.entity.ResourceSource
 import ca.weeklydeals.app.data.local.entity.SafeToStay
 import ca.weeklydeals.app.data.local.entity.SosTextStyle
+import ca.weeklydeals.app.data.nearby.NearbyCategory
 
 /**
  * Room type converters for [DealsDatabase]. Enums are stored by `name`.
@@ -75,6 +76,12 @@ class Converters {
 
     @TypeConverter
     fun toResourceSource(value: String): ResourceSource = ResourceSource.valueOf(value)
+
+    @TypeConverter
+    fun fromNearbyCategory(value: NearbyCategory): String = value.name
+
+    @TypeConverter
+    fun toNearbyCategory(value: String): NearbyCategory = NearbyCategory.valueOf(value)
 
     companion object {
         const val SEPARATOR: Char = '\u001F'

@@ -363,6 +363,7 @@ class AppContainer(private val context: Context) {
     private var documents: DocumentRepository? = null
     private var resources: ResourceRepository? = null
     private var location: LocationRepository? = null
+    private var nearby: ca.weeklydeals.app.data.nearby.NearbyServices? = null
     private var unlockHistory: UnlockHistoryRepository? = null
 
     /** Null while locked. */
@@ -388,6 +389,9 @@ class AppContainer(private val context: Context) {
 
     /** Null while locked: the last known fix lives in the encrypted database (backlog 3.3). */
     val locationRepository: LocationRepository? get() = location
+
+    /** Nearby hospitals and police (#48); null while locked, as its cache is in the encrypted database. */
+    val nearbyServices: ca.weeklydeals.app.data.nearby.NearbyServices? get() = nearby
 
     /**
      * Creates the Privacy PIN for a brand-new install: [keyManager] wraps a fresh database key
@@ -484,6 +488,7 @@ class AppContainer(private val context: Context) {
             docsDir = File(context.filesDir, DOCS_DIR),
         )
         location = LocationModule.create(context, db)
+        nearby = ca.weeklydeals.app.data.nearby.NearbyModule.create(context, db)
         unlockHistory = UnlockHistoryRepository(db.unlockAttemptDao).also(::recordUnlock)
         val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })
         resources = seeded
@@ -564,6 +569,7 @@ class AppContainer(private val context: Context) {
         documents = null
         resources = null
         location = null
+        nearby = null
         unlockHistory = null
         database?.close()
         preparation = null

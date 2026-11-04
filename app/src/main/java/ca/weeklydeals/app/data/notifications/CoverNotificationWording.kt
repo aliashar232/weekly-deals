@@ -24,4 +24,8 @@ object CoverNotificationWording {
 
     /** The button that cancels that countdown. */
     const val SOUND_ALERT_CANCEL = "Not interested"
+
+    /** The ongoing notice Android requires while sound detection listens in the background (11.4). */
+    const val SOUND_LISTENING_TITLE = "Deal finder is on"
+    const val SOUND_LISTENING_TEXT = "Listening for in-store flash deals"
 }

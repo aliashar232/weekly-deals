@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +67,7 @@ import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.settings.HiddenAppLanguage
 import ca.weeklydeals.app.data.settings.HiddenAppTheme
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.data.sound.ListeningStatus
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -383,9 +386,18 @@ fun TriggerPhraseRoute(settings: PrivateSettingsStore, modifier: Modifier = Modi
     }
 }
 
-/** Requests permission only after a user's tap. It never starts recording or a background service. */
+/**
+ * Requests permission only after a user's tap. Listening starts only when the survivor turns on
+ * sound alerts here ([onListeningChange]), never on its own (backlog 11.2 - 11.4). Reachable only
+ * from the unlocked hidden app's Settings, never from the cover.
+ */
 @Composable
-fun MicrophoneSettingsScreen(onPermissionChanged: (Boolean) -> Unit = {}, modifier: Modifier = Modifier) {
+fun MicrophoneSettingsScreen(
+    onPermissionChanged: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier,
+    listening: ListeningStatus = ListeningStatus.Off,
+    onListeningChange: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun permissionGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -413,8 +425,40 @@ fun MicrophoneSettingsScreen(onPermissionChanged: (Boolean) -> Unit = {}, modifi
         Text(stringResource(if (granted) R.string.settings_mic_granted else R.string.settings_mic_missing), color = DealsGreen, modifier = Modifier.testTag("microphonePermissionState"))
         if (denied) ErrorText(R.string.settings_mic_denied)
         if (!granted) Button(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.fillMaxWidth().testTag("microphoneAllow")) { Text(stringResource(R.string.settings_mic_allow)) }
+        if (granted) SoundAlertsToggle(listening, onListeningChange)
         OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_mic_system_settings)) }
     }
+}
+
+@Composable
+private fun SoundAlertsToggle(listening: ListeningStatus, onListeningChange: (Boolean) -> Unit) {
+    val on = listening == ListeningStatus.Listening
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onListeningChange)
+            .testTag("soundAlertsToggle"),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_mic_listen), style = MaterialTheme.typography.titleSmall, color = DealsText)
+            Text(stringResource(R.string.settings_mic_listen_detail), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        }
+        // The row handles the toggle, so the switch itself is not separately focusable.
+        Switch(checked = on, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp))
+    }
+    Text(
+        stringResource(
+            when (listening) {
+                ListeningStatus.Listening -> R.string.settings_mic_listen_on
+                ListeningStatus.Off -> R.string.settings_mic_listen_off
+                ListeningStatus.Unavailable -> R.string.settings_mic_listen_unavailable
+            },
+        ),
+        color = if (listening == ListeningStatus.Unavailable) MaterialTheme.colorScheme.error else DealsGreen,
+        modifier = Modifier.testTag("soundAlertsStatus"),
+    )
 }
 
 @Composable

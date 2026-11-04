@@ -186,7 +186,8 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
 
 /**
  * Marks an alert resolved (backlog 35.3). Admins with a second factor only. If it was
- * the survivor's active alert, the survivor's status goes back to safe. Audited.
+ * the survivor's active alert, the survivor's status goes back to safe, unless another of their
+ * alerts is still active, which then becomes the active one. Audited.
  * Resolving an already-resolved alert is a no-op success.
  */
 export const resolveAlert = onCall(async (request): Promise<{ alertId: string; status: "resolved" }> => {
@@ -209,12 +210,23 @@ export const resolveAlert = onCall(async (request): Promise<{ alertId: string; s
       ? db.collection(USER_STATUS).doc(survivorUid)
       : null;
     const status = statusRef ? await tx.get(statusRef) : null;
+    // Each alert overwrites activeAlertId, so other alerts may still be active. The survivor
+    // only becomes safe once none is left; otherwise the status points at a remaining one.
+    const othersActive = statusRef
+      ? (await tx.get(
+        db.collection(ALERTS).where("survivorUid", "==", survivorUid).where("status", "==", "active"),
+      )).docs.filter((doc) => doc.id !== alertId)
+      : [];
 
     const now = FieldValue.serverTimestamp();
     tx.delete(alertRef.collection("medical").doc("info"));
     tx.update(alertRef, { status: "resolved", resolvedAt: now, resolvedBy: actorUid });
     if (statusRef && status?.exists && status.get("activeAlertId") === alertId) {
-      tx.update(statusRef, { status: "safe", activeAlertId: null, updatedAt: now });
+      if (othersActive.length > 0) {
+        tx.update(statusRef, { status: "in_danger", activeAlertId: othersActive[0].id, updatedAt: now });
+      } else {
+        tx.update(statusRef, { status: "safe", activeAlertId: null, updatedAt: now });
+      }
     }
     tx.create(db.collection(AUDIT_LOG).doc(), {
       action: "resolveAlert",

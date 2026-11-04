@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
+import ca.weeklydeals.app.data.sound.ListeningStatus
 
 private enum class SettingsPage { Home, History, Language, Theme, Trigger, Microphone, Erase }
 
@@ -24,6 +25,8 @@ fun PrivateSettingsNavigation(
     onChangePin: () -> Unit,
     onAlertCode: () -> Unit,
     modifier: Modifier = Modifier,
+    soundListening: ListeningStatus = ListeningStatus.Off,
+    onSoundListeningChange: (Boolean) -> Unit = {},
 ) {
     var page by remember { mutableStateOf(SettingsPage.Home) }
     BackHandler(page != SettingsPage.Home) { page = SettingsPage.Home }
@@ -40,7 +43,11 @@ fun PrivateSettingsNavigation(
             SettingsPage.Language -> HiddenLanguageRoute(settings, Modifier.weight(1f))
             SettingsPage.Theme -> HiddenThemeRoute(settings, Modifier.weight(1f))
             SettingsPage.Trigger -> TriggerPhraseRoute(settings, Modifier.weight(1f))
-            SettingsPage.Microphone -> MicrophoneSettingsScreen(modifier = Modifier.weight(1f))
+            SettingsPage.Microphone -> MicrophoneSettingsScreen(
+                modifier = Modifier.weight(1f),
+                listening = soundListening,
+                onListeningChange = onSoundListeningChange,
+            )
             SettingsPage.Erase -> EraseDataRoute(verifyPin, eraseData, onErased, Modifier.weight(1f))
         }
     }

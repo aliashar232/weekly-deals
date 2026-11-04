@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only requested after the user taps Allow in microphone settings or a mic button; permission does not start recording. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Sound detection (backlog 11.2 - 11.4) listens in a microphone foreground service that the
+         survivor turns on from private Settings; its ongoing notification uses cover wording. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Foreground location only, asked for on first use of the location screen (backlog 3.1). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -47,6 +51,11 @@
         <receiver
             android:name=".data.notifications.SoundAlertCancelReceiver"
             android:exported="false" />
+        <!-- Emergency sound listening (11.2 - 11.4); never sticky, never started in the background. -->
+        <service
+            android:name=".data.sound.SoundAlertService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <!-- No push token until someone signs in; PushRegistration requests it then. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"

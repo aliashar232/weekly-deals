@@ -92,6 +92,8 @@ import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.settings.PrivateSettingsState
 import ca.weeklydeals.app.data.settings.HiddenAppLanguage
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.sound.ListeningStatus
+import ca.weeklydeals.app.data.sound.SoundAlertService
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.ui.alerts.AlertCountdownScreen
 import ca.weeklydeals.app.ui.help.HelpChatScreen
@@ -206,6 +208,10 @@ class MainActivity : ComponentActivity() {
                         eraseLocalData = container::eraseLocalData,
                         soundAlertState = container.soundAlertState,
                         onCancelSoundAlert = { container.cancelSoundAlert() },
+                        soundListening = container.soundListening,
+                        onSoundListeningChange = { on ->
+                            if (on) SoundAlertService.start(this) else SoundAlertService.stop(this)
+                        },
                         getResourceRepository = { container.resourceRepository },
                         getProfileRepository = { container.profileRepository },
                         getDocumentRepository = { container.documentRepository },
@@ -317,6 +323,9 @@ fun WeeklyDealsApp(
     eraseLocalData: suspend () -> Boolean = { false },
     soundAlertState: StateFlow<SoundAlertState>? = null,
     onCancelSoundAlert: () -> Unit = {},
+    /** Sound detection (11.2): whether it listens, and the private Settings switch that turns it on or off. */
+    soundListening: StateFlow<ListeningStatus>? = null,
+    onSoundListeningChange: (Boolean) -> Unit = {},
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
     getDocumentRepository: () -> DocumentRepository? = { null },
@@ -350,6 +359,7 @@ fun WeeklyDealsApp(
             })
     }
     val alertState = soundAlertState?.collectAsStateWithLifecycle()?.value ?: SoundAlertState.Idle
+    val listeningStatus = soundListening?.collectAsStateWithLifecycle()?.value ?: ListeningStatus.Off
     LaunchedEffect(privateSettings) {
         try { privateSettings?.load() }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -1189,6 +1199,8 @@ fun WeeklyDealsApp(
                             onChangePin = change,
                             onAlertCode = alert,
                             modifier = modifier,
+                            soundListening = listeningStatus,
+                            onSoundListeningChange = onSoundListeningChange,
                         )
                         }
                     }) else null,

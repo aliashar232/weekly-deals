@@ -79,6 +79,11 @@ android {
         buildConfig = true
     }
 
+    // MediaPipe memory-maps assets/yamnet.tflite (backlog 11.2), which needs it stored uncompressed.
+    androidResources {
+        noCompress += "tflite"
+    }
+
     lint {
         // Spanish covers settings only until backlog 19.2; other screens fall back to English on purpose.
         warning += "MissingTranslation"
@@ -149,6 +154,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.play.services.location)
     implementation(libs.maps.compose)
+    implementation(libs.mediapipe.tasks.audio)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)

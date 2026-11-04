@@ -62,6 +62,7 @@ import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.sound.ListeningStatus
 import ca.weeklydeals.app.data.sound.SoundAlertCountdown
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.data.speech.AndroidSpeechDictation
@@ -77,6 +78,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -315,6 +319,16 @@ class AppContainer(private val context: Context) {
     fun cancelSoundAlert(): Boolean = soundAlert.cancel()
 
     val soundAlertState get() = soundAlert.state
+
+    private val _soundListening = MutableStateFlow(ListeningStatus.Off)
+
+    /** Whether [SoundAlertService] is listening (11.2); private Settings shows it. */
+    val soundListening: StateFlow<ListeningStatus> = _soundListening.asStateFlow()
+
+    /** Only [SoundAlertService] reports its status here. */
+    fun setSoundListening(status: ListeningStatus) {
+        _soundListening.value = status
+    }
 
     /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */
     private val pendingAttempts: PendingAttempts by lazy {

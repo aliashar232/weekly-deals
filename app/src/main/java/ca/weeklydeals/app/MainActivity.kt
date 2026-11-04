@@ -249,6 +249,13 @@ class MainActivity : ComponentActivity() {
                                 getAlertCanceller = { container.alertCanceller },
                             )
                         },
+                        nearbyServicesContent = { modifier ->
+                            ca.weeklydeals.app.ui.nearby.NearbyServicesRoute(
+                                getLocationRepository = { container.locationRepository },
+                                getNearbyServices = { container.nearbyServices },
+                                modifier = modifier,
+                            )
+                        },
                         adminContent = { authState, onExit, onOpenSupportInbox ->
                             AdminRoute(
                                 authState = authState,
@@ -359,6 +366,8 @@ fun WeeklyDealsApp(
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
     shareLocationContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Nearby hospitals and police (#48), from the dashboard and the Safety Plan. */
+    nearbyServicesContent: (@Composable (Modifier) -> Unit)? = null,
     /** The admin dashboard (35.x); the third argument opens the support inbox (#34). */
     adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
@@ -1367,6 +1376,7 @@ fun WeeklyDealsApp(
                         }
                     },
                     shareLocationContent = shareLocationContent,
+                    nearbyServicesContent = nearbyServicesContent,
                     changePinContent = changePin?.let { change ->
                         { modifier ->
                             ChangePinRoute(

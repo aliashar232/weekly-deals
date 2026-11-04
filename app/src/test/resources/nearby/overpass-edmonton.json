@@ -1,0 +1,107 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.5 1bd436f1",
+  "osm3s": {
+    "timestamp_osm_base": "2026-11-03T17:41:12Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 1530118210,
+      "lat": 53.5444821,
+      "lon": -113.4886412,
+      "tags": {
+        "amenity": "police",
+        "name": "Downtown Division Police Station",
+        "operator": "Edmonton Police Service",
+        "addr:housenumber": "9620",
+        "addr:street": "103A Avenue NW",
+        "addr:city": "Edmonton",
+        "addr:postcode": "T5H 0H7",
+        "phone": "+1 780-555-0142;+1 780-555-0143",
+        "wheelchair": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 23849571,
+      "center": {
+        "lat": 53.5603318,
+        "lon": -113.4963279
+      },
+      "nodes": [258219321, 258219322, 258219323, 258219321],
+      "tags": {
+        "amenity": "hospital",
+        "building": "hospital",
+        "emergency": "yes",
+        "healthcare": "hospital",
+        "name": "Royal Alexandra Hospital",
+        "addr:housenumber": "10240",
+        "addr:street": "Kingsway NW",
+        "addr:city": "Edmonton",
+        "contact:phone": "+1 780-555-0100",
+        "website": "https://www.albertahealthservices.ca/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4411002233,
+      "lat": 53.5602001,
+      "lon": -113.4961002,
+      "tags": {
+        "amenity": "hospital",
+        "name": "Royal Alexandra Hospital"
+      }
+    },
+    {
+      "type": "relation",
+      "id": 9184320,
+      "center": {
+        "lat": 53.5205843,
+        "lon": -113.5243710
+      },
+      "members": [],
+      "tags": {
+        "type": "multipolygon",
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "University of Alberta Hospital",
+        "addr:full": "8440 112 Street NW, Edmonton, AB T6G 2B7"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7700112233,
+      "lat": 53.5711,
+      "lon": -113.4599,
+      "tags": {
+        "amenity": "police"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7700112234,
+      "lat": 53.5,
+      "lon": -113.5,
+      "tags": {
+        "amenity": "clinic",
+        "name": "Walk-in Clinic"
+      }
+    },
+    {
+      "type": "way",
+      "id": 99887766,
+      "tags": {
+        "amenity": "hospital",
+        "name": "No Centre Hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 123,
+      "lat": 53.51,
+      "lon": -113.51
+    }
+  ]
+}

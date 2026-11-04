@@ -59,6 +59,15 @@ android {
         // Without it the map renders blank and the dashboard falls back to plain coordinates.
         manifestPlaceholders["MAPS_API_KEY"] =
             localProperties.getProperty("maps.apiKey") ?: providers.environmentVariable("MAPS_API_KEY").orNull ?: ""
+
+        // Optional Google Places key for Nearby services (#48), from the ignored local.properties
+        // (`places.apiKey=...`) or PLACES_API_KEY, never from the repository. Empty by default:
+        // the app then uses OpenStreetMap's keyless Overpass API. See docs/saad/48.1-cloud-safeguards.md.
+        buildConfigField(
+            "String",
+            "PLACES_API_KEY",
+            quoted(localProperties.getProperty("places.apiKey") ?: providers.environmentVariable("PLACES_API_KEY").orNull ?: ""),
+        )
     }
 
     buildTypes {

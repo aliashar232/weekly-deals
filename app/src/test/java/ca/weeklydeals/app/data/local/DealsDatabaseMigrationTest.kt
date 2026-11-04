@@ -6,6 +6,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import ca.weeklydeals.app.data.local.entity.LastLocationEntity
+import ca.weeklydeals.app.data.local.entity.NearbyPlaceEntity
+import ca.weeklydeals.app.data.nearby.NearbyCategory
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.first
@@ -121,7 +123,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -168,6 +170,37 @@ class DealsDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 7 to 8 SQL matches the exported version 8 schema`() {
+        val expected = schema(8).entity("nearby_places").getString("createSql")
+            .replace("\${TABLE_NAME}", "nearby_places")
+        val recorder = RecordingDatabase()
+        DealsDatabase.MIGRATION_7_8.migrate(recorder.proxy)
+        assertEquals(listOf(expected), recorder.statements)
+    }
+
+    @Test fun version7KeepsTheSafetyPlanAndStartsWithNoSavedNearbySearch() = runTest {
+        createDatabase(7) { db ->
+            db.execSQL(
+                "INSERT INTO safety_plan (id, safePlace, supportPeople, transport, dependents, notes, checkedItems, " +
+                    "warningSigns, copingSteps, services, saferSteps, reasons, lastStep, completed) " +
+                    "VALUES ('me', 'Test destination', '', '', '', '', '', '', '', 'Test service', '', '', 4, 1)",
+            )
+        }
+        assertMigratedToCurrent { db ->
+            val plan = db.preparationDao.plan()!!
+            assertEquals("Test service", plan.services)
+            assertEquals(4, plan.lastStep)
+            assertEquals(emptyList<Any>(), db.nearbyPlaceDao.getAll())
+            val row = NearbyPlaceEntity(
+                id = "osm:node/1", category = NearbyCategory.POLICE, name = null, address = null, phone = "780-555-0142",
+                latitude = 53.55, longitude = -113.49, position = 0, fetchedAt = 42L, source = "OpenStreetMap",
+            )
+            db.nearbyPlaceDao.replaceAll(listOf(row))
+            assertEquals(listOf(row), db.nearbyPlaceDao.getAll())
+        }
+    }
+
     private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
         val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
             .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
@@ -175,7 +208,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(7, db.openHelper.writableDatabase.version)
+            assertEquals(8, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 

@@ -57,8 +57,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.MedicalInfoEntity::class,
         ca.weeklydeals.app.data.local.entity.SafetyPlanEntity::class,
         ca.weeklydeals.app.data.local.entity.SafetyPlanContactEntity::class,
+        ca.weeklydeals.app.data.local.entity.NearbyPlaceEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -75,6 +76,7 @@ abstract class DealsDatabase : RoomDatabase() {
     abstract val unlockAttemptDao: UnlockAttemptDao
     abstract val documentKeysetDao: DocumentKeysetDao
     abstract val lastLocationDao: LastLocationDao
+    abstract val nearbyPlaceDao: ca.weeklydeals.app.data.local.dao.NearbyPlaceDao
 
     companion object {
         /** Version 2 adds the documents `sensitive` flag and `deleted_conversations` (#20, #24). */
@@ -148,8 +150,21 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 8 caches the last Nearby services search (backlog 48.4); it starts empty. */
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `nearby_places` (`id` TEXT NOT NULL, `category` TEXT NOT NULL, " +
+                        "`name` TEXT, `address` TEXT, `phone` TEXT, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, " +
+                        "`position` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+        )
 
         /**
          * Overwrites deleted rows instead of leaving them in free pages, where anyone with the

@@ -34,10 +34,26 @@ export function requireSignedIn(request: CallableRequest): string {
   return uid;
 }
 
-export function requireRole(request: CallableRequest, role: "survivor" | "trusted"): string {
+/**
+ * The caller's survivor/trusted role. Sign-up in the app stores it in users/{uid} and never calls
+ * completeSignUp, so app-created accounts have no role claim; a stored role also overrides a stale
+ * claim. The token is only the fallback for accounts without a users doc. Matches documents.ts and
+ * medical.ts. Admin checks stay on the claim and second factor (see [requireAdmin]).
+ */
+export async function accountRole(request: CallableRequest): Promise<unknown> {
   const uid = requireSignedIn(request);
-  if (request.auth?.token.role !== role) {
-    throw new HttpsError("permission-denied", "Not allowed.");
+  const user = await getFirestore().collection("users").doc(uid).get();
+  return user.exists ? user.get("role") : request.auth?.token.role;
+}
+
+export async function requireRole(
+  request: CallableRequest,
+  role: "survivor" | "trusted",
+  message = "Not allowed.",
+): Promise<string> {
+  const uid = requireSignedIn(request);
+  if (await accountRole(request) !== role) {
+    throw new HttpsError("permission-denied", message);
   }
   return uid;
 }

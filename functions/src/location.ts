@@ -80,7 +80,7 @@ function liveLocationDoc(location: Location, viewers: string[]) {
  * recomputed from accepted pairings, so a removed contact loses access on the next update.
  */
 export const updateLiveLocation = onCall(async (request): Promise<{ viewerCount: number }> => {
-  const uid = requireRole(request, "survivor");
+  const uid = await requireRole(request, "survivor");
   const location = requireLocation(request.data);
 
   const db = getFirestore();
@@ -107,7 +107,7 @@ function touchLastSeen(tx: Transaction, statusRef: DocumentReference, exists: bo
 
 /** Stops sharing: deletes liveLocations/{uid}, so nobody can read the last position. */
 export const stopLiveLocation = onCall(async (request): Promise<{ stopped: true }> => {
-  const uid = requireRole(request, "survivor");
+  const uid = await requireRole(request, "survivor");
   await getFirestore().collection(LIVE_LOCATIONS).doc(uid).delete();
   return { stopped: true };
 });

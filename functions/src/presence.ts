@@ -1,5 +1,6 @@
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
+import { requireRole } from "./auth";
 
 /**
  * Last-seen sharing (#10, design doc 3.2.5). presence/{survivorUid} holds
@@ -8,13 +9,8 @@ import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
  */
 const PRESENCE = "presence";
 
-function requireSurvivor(request: CallableRequest): string {
-  const uid = request.auth?.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Sign-in required.");
-  if (request.auth?.token.role !== "survivor") {
-    throw new HttpsError("permission-denied", "A survivor account is required.");
-  }
-  return uid;
+function requireSurvivor(request: CallableRequest): Promise<string> {
+  return requireRole(request, "survivor", "A survivor account is required.");
 }
 
 /** The survivor's last-seen time in epoch ms, or null unless they share it and one is recorded. */
@@ -27,7 +23,7 @@ export async function sharedLastSeenAt(survivorUid: string): Promise<number | nu
 
 /** Reads (no `enabled`) or changes the caller's last-seen sharing choice. */
 export const lastSeenSharing = onCall(async (request): Promise<{ enabled: boolean }> => {
-  const uid = requireSurvivor(request);
+  const uid = await requireSurvivor(request);
   const data: unknown = request.data;
   const enabled = typeof data === "object" && data !== null ? (data as Record<string, unknown>).enabled : undefined;
   const ref = getFirestore().collection(PRESENCE).doc(uid);
@@ -49,7 +45,7 @@ export const lastSeenSharing = onCall(async (request): Promise<{ enabled: boolea
 
 /** Records "last seen now" after a survivor unlock, only while sharing is on. */
 export const recordLastSeen = onCall(async (request): Promise<{ recorded: boolean }> => {
-  const uid = requireSurvivor(request);
+  const uid = await requireSurvivor(request);
   const db = getFirestore();
   const ref = db.collection(PRESENCE).doc(uid);
   // A transaction, so a time can never be written after a concurrent switch-off.

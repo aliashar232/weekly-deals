@@ -7,4 +7,5 @@
     <string name="private_cleanup_title">App cleanup</string>
     <string name="private_cleanup_failed">Some app settings could not be cleared. Try the cleanup again.</string>
     <string name="private_cleanup_retry">Try again</string>
+    <string name="private_cloud_cleanup_failed">This phone was cleared, but your online account data could not be removed. When you are connected, sign in again and repeat the cleanup.</string>
 </resources>

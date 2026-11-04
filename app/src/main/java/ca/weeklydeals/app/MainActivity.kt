@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.core.AutoLock
+import ca.weeklydeals.app.core.eraseCloudThenLocal
 import ca.weeklydeals.app.core.runLocalErase
 import ca.weeklydeals.app.core.runPrivateUnlock
 import ca.weeklydeals.app.core.ReportTyping
@@ -208,6 +209,7 @@ class MainActivity : ComponentActivity() {
                         getPrivateSettingsStore = { container.privateSettingsStore },
                         verifyPrivacyPin = container::verifyPrivacyPin,
                         eraseLocalData = container::eraseLocalData,
+                        eraseCloudData = container::eraseCloudData,
                         soundAlertState = container.soundAlertState,
                         onCancelSoundAlert = { container.cancelSoundAlert() },
                         soundListening = container.soundListening,
@@ -337,6 +339,7 @@ fun WeeklyDealsApp(
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
     verifyPrivacyPin: suspend (String) -> Boolean = { false },
     eraseLocalData: suspend () -> Boolean = { false },
+    eraseCloudData: suspend () -> Boolean = { true },
     soundAlertState: StateFlow<SoundAlertState>? = null,
     onCancelSoundAlert: () -> Unit = {},
     /** Sound detection (11.2): whether it listens, and the private Settings switch that turns it on or off. */
@@ -393,6 +396,7 @@ fun WeeklyDealsApp(
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
+    var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
     var submittedQuery by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(CoverTab.Home) }
@@ -961,6 +965,16 @@ fun WeeklyDealsApp(
             }) { Text(stringResource(R.string.private_cleanup_retry)) } },
         )
     }
+    // After the phone dialog, so a retryable phone cleanup is offered first. Signed out by now, so
+    // the cloud erase cannot be retried here: the text says to sign in again and repeat it (13.3).
+    if (screen == Screen.Cover && cloudEraseFailed && !eraseCleanupFailed) {
+        AlertDialog(
+            onDismissRequest = { cloudEraseFailed = false },
+            title = { Text(stringResource(R.string.private_cleanup_title)) },
+            text = { Text(stringResource(R.string.private_cloud_cleanup_failed)) },
+            confirmButton = { TextButton(onClick = { cloudEraseFailed = false }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
     if (showNotificationOffer) {
         val answer = { allow: Boolean ->
             showNotificationOffer = false
@@ -1218,7 +1232,9 @@ fun WeeklyDealsApp(
                             history = getUnlockHistoryRepository(),
                             verifyPin = verifyPrivacyPin,
                             eraseData = {
-                                runLocalErase(eraseLocalData) { success ->
+                                runLocalErase({
+                                    eraseCloudThenLocal(eraseCloudData, eraseLocalData) { cloudEraseFailed = !it }
+                                }) { success ->
                                     eraseCleanupFailed = !success
                                     exitToCover()
                                     authViewModel.signOut()

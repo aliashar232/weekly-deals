@@ -14,12 +14,12 @@
     <string name="settings_microphone">Acceso al micrófono</string>
     <string name="settings_microphone_detail">Revisa el permiso y el uso en segundo plano</string>
     <string name="settings_erase">Borrar mis datos</string>
-    <string name="settings_erase_detail">Elimina los datos privados de este teléfono</string>
+    <string name="settings_erase_detail">Elimina para siempre tus datos privados de este teléfono y en línea</string>
     <string name="settings_erase_intro">Se eliminarán permanentemente los datos privados de este teléfono, incluidas notas, fotos, mensajes, documentos, ajustes y el PIN de privacidad. Se cerrará tu sesión y volverás a Weekly Deals.</string>
-    <string name="settings_erase_cloud_notice">Esta acción solo borra este teléfono. No elimina tu cuenta de Firebase, los datos en la nube ni las copias que tenga otra persona.</string>
+    <string name="settings_erase_cloud_notice">También se eliminan tus datos guardados en línea: ubicación compartida, estado, perfil y documentos compartidos, vínculos con contactos de confianza y sus chats. Las alertas que enviaste y los registros de casos de apoyo se conservan como prueba, y no se eliminan las copias que ya tenga otra persona. Tu cuenta se conserva, así que puedes volver a iniciar sesión. Si no tienes conexión, solo se borra este teléfono y se te avisará.</string>
     <string name="settings_erase_confirm">Entiendo que esta acción no se puede deshacer.</string>
     <string name="settings_erase_pin">PIN de privacidad actual</string>
-    <string name="settings_erase_action">Borrar los datos de este teléfono</string>
+    <string name="settings_erase_action">Borrar mis datos</string>
     <string name="settings_pin_format">Introduce tu PIN actual de seis dígitos.</string>
     <string name="settings_pin_wrong">El PIN no es correcto. No se ha borrado nada.</string>
     <string name="settings_pin_failed">No se pudo verificar el PIN. No se ha borrado nada. Inténtalo de nuevo.</string>

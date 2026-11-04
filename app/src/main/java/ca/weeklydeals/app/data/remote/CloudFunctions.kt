@@ -34,4 +34,7 @@ object CloudFunctions {
 
     /** `{ amountCents, clientTxId }`, survivor only; sandbox test funds, idempotent per clientTxId (46.2). */
     const val ADD_SANDBOX_FUNDS = "addSandboxFunds"
+
+    /** `{ deleteAccount? }`, survivor only; deletes the caller's cloud data, keeping evidence (13.3). */
+    const val ERASE_MY_CLOUD_DATA = "eraseMyCloudData"
 }

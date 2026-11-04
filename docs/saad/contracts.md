@@ -54,6 +54,7 @@ This covers backlog stories 3 (Location) and 35 (Admin Dashboard), plus the cont
 | `setRole({uid, role})` | admin | `role` is `survivor`, `trusted` or `admin`. Admins can't change their own role. Sets the custom claim, mirrors it to `users/{uid}.role` and writes the audit log. `setAdminRole` stays as a wrapper. |
 | `assignSupportStaff({survivorUid, staffUid})` | admin | `staffUid` must be an admin with a staff profile. Writes `userStatus.assignedStaffUid` and the audit log. |
 | `upsertStaffProfile({displayName, title, phone, email})` | admin | Writes `staffProfiles/{callerUid}`. |
+| `eraseMyCloudData({deleteAccount?})` | survivor | Deletes the caller's cloud data (13.3) and keeps alerts, the audit log and support-case records as evidence (needs team agreement). Writes the audit log. See `functions/README.md`. |
 
 ### Return values and errors (as built)
 - **`updateLiveLocation`:** returns `{viewerCount}`.

@@ -89,7 +89,7 @@ class FirebaseMessageDataSourceTest {
         coVerify(exactly = 0) { repository.receiveRemote(any(), any(), any(), any(), any()) }
     }
 
-    @Test fun expiryIsEncryptedWithTheMessageRatherThanWrittenAsPublicMetadata() = runTest {
+    @Test fun expiryIsEncryptedWithTheMessageAndOnlyItsTimestampIsWrittenForTheServer() = runTest {
         val source = source()
         val plaintext = slot<String>()
         coEvery { cipher.encrypt("chosen-conversation", capture(plaintext)) } returns "encrypted-expiring-body"
@@ -101,11 +101,24 @@ class FirebaseMessageDataSourceTest {
         val ciphertext = source.encrypt("chosen-conversation", MessageEntity(
             "message-id", "chosen-conversation", true, "Private text", 1_000L, expiresAt = 5_000L,
         ))
-        source.write("chosen-conversation", "message-id", ciphertext)
+        source.write("chosen-conversation", "message-id", ciphertext, expiresAt = 5_000L)
 
         assertEquals(EncryptedMessagePayload("Private text", 5_000L), EncryptedMessagePayload.decode(plaintext.captured))
-        assertEquals(setOf("senderUid", "body", "sentAt"), payload.captured.keys)
+        assertEquals(setOf("senderUid", "body", "sentAt", "expiresAt"), payload.captured.keys)
         assertEquals("encrypted-expiring-body", payload.captured["body"])
+        assertEquals(Timestamp(Date(5_000L)), payload.captured["expiresAt"])
+    }
+
+    @Test fun aMessageWithoutATimerHasNoServerExpiry() = runTest {
+        val source = source()
+        val document = mockk<DocumentReference>()
+        val payload = slot<Map<String, Any>>()
+        every { messages.document("message-id") } returns document
+        every { document.set(capture(payload)) } returns Tasks.forResult(null)
+
+        source.write("chosen-conversation", "message-id", "encrypted-body")
+
+        assertEquals(setOf("senderUid", "body", "sentAt"), payload.captured.keys)
     }
 
     @Test fun listenerPassesDecryptedExpiryToTheRepositoryOnEveryReplay() {

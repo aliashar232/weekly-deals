@@ -90,6 +90,14 @@ class OutboxQueueTest {
     }
 
     @Test
+    fun `a disappearing message is stored with its expiry`() = runBlocking {
+        assertTrue(queue.queueMessage("message-1", "conversation-1", "Q2lwaGVy", expiresAt = 5_000L))
+
+        val item = dao.get("message-1")!!
+        assertEquals(MessagePayload("survivor-uid", "conversation-1", "Q2lwaGVy", 5_000L), MessagePayload.fromJson(item.payloadJson))
+    }
+
+    @Test
     fun `awaitOutcome reports delivered once the item leaves the outbox`() = runBlocking {
         queue.queue("alert-1", reading)
 

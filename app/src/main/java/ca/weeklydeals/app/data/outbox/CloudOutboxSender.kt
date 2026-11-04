@@ -18,7 +18,8 @@ import org.json.JSONException
  * - SOS calls `sendDistressAlert` with the client ID as `clientAlertId`; the server ignores repeats.
  * - MESSAGE writes the ciphertext with the client ID as its Firestore document ID. Messages are
  *   append-only, so a repeat is refused; when that happens, a message already on the server
- *   from the same account counts as delivered.
+ *   from the same account counts as delivered. A disappearing message (#18) carries the same
+ *   `expiresAt` on every attempt; one whose time ran out while queued is not sent at all.
  *
  * Network trouble, timeouts and server errors retry with the worker's backoff. A refusal the
  * server will repeat (bad request, no permission, signed out) marks the item FAILED; it is shown
@@ -35,6 +36,7 @@ class CloudOutboxSender(
     private val messages: () -> EncryptedMessageWriter?,
     private val timeoutMillis: Long = TIMEOUT_MS,
     private val satellite: () -> SosChannel? = { null },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : OutboxSender {
 
     override suspend fun send(item: OutboxItem): SendResult =
@@ -82,8 +84,13 @@ class CloudOutboxSender(
     private suspend fun sendMessage(item: OutboxItem): SendResult {
         val payload = MessagePayload.fromJson(item.payloadJson)
         accountCheck(payload.senderUid)?.let { return it }
+        // Expired while waiting for a connection: the phones delete it and would discard a late
+        // copy, and the rules refuse a past expiry, so there is nothing left to deliver.
+        if (payload.expiresAt != null && payload.expiresAt <= clock()) return SendResult.Ok
         val writer = messages() ?: return SendResult.Retry
-        val result = attempt { writer.write(payload.remoteConversationId, item.clientId, payload.ciphertext) }
+        val result = attempt {
+            writer.write(payload.remoteConversationId, item.clientId, payload.ciphertext, payload.expiresAt)
+        }
         if (result != SendResult.Rejected) return result
         // A lost response or an earlier timed-out write may have delivered it already.
         return try {

@@ -84,24 +84,35 @@ data class SatelliteSosPayload(val senderUid: String, val sos: CompactSos) {
  * A queued chat message. [ciphertext] is already encrypted with the conversation key, so the
  * outbox, which a PIN does not protect, never holds readable message text (design doc 3.3.4).
  * The item's client ID is the message ID and the Firestore document ID.
+ * [expiresAt] (epoch millis) is set only for a disappearing message; it is fixed when queued,
+ * so every retry writes the same expiry (backlog 18.2).
  */
-data class MessagePayload(val senderUid: String, val remoteConversationId: String, val ciphertext: String) {
+data class MessagePayload(
+    val senderUid: String,
+    val remoteConversationId: String,
+    val ciphertext: String,
+    val expiresAt: Long? = null,
+) {
 
     fun toJson(): String = JSONObject().apply {
         put(SENDER_UID, senderUid)
         put(CONVERSATION, remoteConversationId)
         put(CIPHERTEXT, ciphertext)
+        expiresAt?.let { put(EXPIRES_AT, it) }
     }.toString()
 
     companion object {
         private const val SENDER_UID = "senderUid"
         private const val CONVERSATION = "remoteConversationId"
         private const val CIPHERTEXT = "ciphertext"
+        private const val EXPIRES_AT = "expiresAt"
 
         /** Throws [org.json.JSONException] for a payload this version cannot read. */
         fun fromJson(json: String): MessagePayload {
             val obj = JSONObject(json)
-            return MessagePayload(obj.getString(SENDER_UID), obj.getString(CONVERSATION), obj.getString(CIPHERTEXT))
+            // Items queued before 18.2 have no expiry field; they are sent as ordinary messages.
+            val expiresAt = if (obj.has(EXPIRES_AT)) obj.getLong(EXPIRES_AT) else null
+            return MessagePayload(obj.getString(SENDER_UID), obj.getString(CONVERSATION), obj.getString(CIPHERTEXT), expiresAt)
         }
     }
 }

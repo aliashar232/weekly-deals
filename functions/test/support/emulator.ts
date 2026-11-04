@@ -50,6 +50,12 @@ export async function getClaims(uid: string): Promise<Record<string, unknown> | 
   return user.customAttributes ? JSON.parse(user.customAttributes) : undefined;
 }
 
+/** Whether the Auth emulator still has an account with this uid. */
+export async function accountExists(uid: string): Promise<boolean> {
+  const result = await authAdminRequest("accounts:lookup", { localId: [uid] });
+  return Array.isArray(result.users) && result.users.length > 0;
+}
+
 export interface Client {
   app: FirebaseApp;
   auth: Auth;

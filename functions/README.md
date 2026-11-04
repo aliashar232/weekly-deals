@@ -111,6 +111,26 @@ All of these documents are written only by these callables; the rules deny every
 | `upsertStaffProfile({ displayName, title, phone, email })` | Admins | Replaces `staffProfiles/{callerUid}`. `displayName` is required (1-100 characters); `title` up to 100, `phone` up to 32, `email` up to 254 and must look like an email. | `unauthenticated`, `permission-denied`, `invalid-argument` |
 | `assignSupportStaff({ survivorUid, staffUid })` | Admins | The survivor's `users` doc must have role `survivor`; the staff member's must have role `admin` and a `staffProfiles` doc. Sets `userStatus/{survivorUid}.assignedStaffUid` and writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found`, `failed-precondition` |
 
+## Erase my cloud data (backlog 13.3)
+
+Settings → Erase my data calls this before the phone wipe (13.2), while the survivor is still signed in. Code and the authoritative list: `src/erase.ts`.
+
+| Callable | Who may call | Effect | Errors |
+| --- | --- | --- | --- |
+| `eraseMyCloudData({ deleteAccount? })` | Survivors (role from `users/{uid}`, else the legacy claim). An account with neither, i.e. a retry after `users/{uid}` was already erased, is also accepted and can only erase what is keyed to its own uid. | Deletes the caller's data listed below with the Admin SDK and writes an `auditLog` entry `{ action: "eraseCloudData", actorUid, at }` (no other data). `deleteAccount` (default `false`) also deletes the Firebase Auth account, which signs it out everywhere and can never be undone; the app sends `false`, so a survivor whose erase failed offline can sign in and repeat it. Idempotent: a retry deletes whatever is left. Returns `{ erased: true, accountDeleted }`. | `unauthenticated`, `permission-denied`, `invalid-argument` (non-boolean `deleteAccount`) |
+
+**Deleted:** `users/{uid}` with `devices` and `inbox`; `liveLocations/{uid}`, `userStatus/{uid}`, `presence/{uid}`, `sharedProfiles/{uid}`, `pairingRateLimits/{uid}`; `sharedDocs` where `ownerUid == uid` and every Storage object under `shared/{uid}/`; `conversations` the caller is a member of, with their `messages`; `pairings` and `invites` where `survivorUid == uid`.
+
+**Kept: needs team agreement (conflict 7).** Nothing in these is stripped or anonymised yet.
+
+| Kept | Why |
+| --- | --- |
+| `alerts/{id}`, and an active alert's `medical/info` until `resolveAlert` deletes it | Evidence that an alert was raised, when and to whom. |
+| `auditLog` | Staff accountability; entries hold uids and actions, never message text or coordinates. |
+| `supportCases/{id}` with `messages`, `caseLinks/{id}`, `supportCaseNumbers`, `documentCaseInvites` | Support-staff case records. `caseLinks` still joins a case to the uid, and a case can hold a `displayName`. |
+
+Open points for the team: the rules call an archived chat evidence, but the trusted-contact chats are deleted here as the backlog item asks; documents shared with a support case are deleted too, so staff lose access to them; a trusted contact's own `inbox` entries for a deleted chat are their data and are left alone.
+
 ## Demo seed (emulators only)
 
 `scripts/seedDemo.ts` prepares the local emulators for the admin dashboard demo. It refuses to run unless `FIREBASE_AUTH_EMULATOR_HOST` and `FIRESTORE_EMULATOR_HOST` point at localhost, the project id starts with `demo-`, and `GOOGLE_APPLICATION_CREDENTIALS` is unset.

@@ -30,4 +30,32 @@ class LocalEraseOperationTest {
         job.cancelAndJoin()
         assertEquals(listOf(false), results)
     }
+
+    @Test fun cloudIsErasedBeforeThePhone() = runTest {
+        val order = mutableListOf<String>()
+        val cloud = mutableListOf<Boolean>()
+        assertTrue(eraseCloudThenLocal({ order += "cloud"; true }, { order += "local"; true }, cloud::add))
+        assertEquals(listOf("cloud", "local"), order)
+        assertEquals(listOf(true), cloud)
+    }
+
+    @Test fun failedCloudEraseStillWipesThePhoneAndIsReported() = runTest {
+        val cloud = mutableListOf<Boolean>()
+        var localErased = false
+        assertTrue(eraseCloudThenLocal({ false }, { localErased = true; true }, cloud::add))
+        assertTrue(localErased)
+        assertEquals(listOf(false), cloud)
+    }
+
+    @Test fun throwingCloudEraseStillWipesThePhone() = runTest {
+        val cloud = mutableListOf<Boolean>()
+        var localErased = false
+        assertTrue(eraseCloudThenLocal({ error("offline") }, { localErased = true; true }, cloud::add))
+        assertTrue(localErased)
+        assertEquals(listOf(false), cloud)
+    }
+
+    @Test fun phoneFailureIsReturnedWhateverTheCloudDid() = runTest {
+        assertFalse(eraseCloudThenLocal({ true }, { false }) { })
+    }
 }

@@ -22,4 +22,7 @@ object CloudFunctions {
 
     /** `{ displayName, title, phone, email }`, admin only, for the caller's own profile (35.4). */
     const val UPSERT_STAFF_PROFILE = "upsertStaffProfile"
+
+    /** `{ deleteAccount? }`, survivor only; deletes the caller's cloud data, keeping evidence (13.3). */
+    const val ERASE_MY_CLOUD_DATA = "eraseMyCloudData"
 }

@@ -38,7 +38,9 @@ import ca.weeklydeals.app.data.outbox.OutboxScheduler
 import ca.weeklydeals.app.data.outbox.OutboxSender
 import ca.weeklydeals.app.data.outbox.entity.OutboxKind
 import ca.weeklydeals.app.data.remote.AndroidConversationMessageCipher
+import ca.weeklydeals.app.data.remote.CloudDataEraser
 import ca.weeklydeals.app.data.remote.FirebaseCallableInvoker
+import ca.weeklydeals.app.data.remote.FirebaseCloudDataEraser
 import ca.weeklydeals.app.data.remote.FirebaseInboxDataSource
 import ca.weeklydeals.app.data.remote.FirebaseLastSeenSharing
 import ca.weeklydeals.app.data.remote.FirebaseLiveLocationDataSource
@@ -219,6 +221,11 @@ class AppContainer(private val context: Context) {
 
     /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
     val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
+
+    /** Deletes the survivor's cloud data through Cloud Functions (13.3); null without Firebase. */
+    private val cloudDataEraser: CloudDataEraser? by lazy {
+        callableInvoker?.let { FirebaseCloudDataEraser(it) { currentUid() != null } }
+    }
 
     /** The signed-in account, stored with each outbox item (22.3); null without Firebase or signed out. */
     private fun currentUid(): String? = firebaseClients?.auth?.currentUser?.uid
@@ -438,6 +445,13 @@ class AppContainer(private val context: Context) {
         passcodeGate.reset(newPin, ::eraseSurvivorStore)
         return true
     }
+
+    /**
+     * Data Erase in the cloud (13.3): call before [eraseLocalData], while still signed in. True when
+     * the cloud data is gone or there is none to erase (no Firebase, signed out); false when it could
+     * not be deleted, e.g. offline. Never throws, and gives up after the callable timeout.
+     */
+    suspend fun eraseCloudData(): Boolean = cloudDataEraser?.erase() ?: true
 
     /**
      * Data Erase on the phone (13.2): everything [LocalDataEraser] lists, then sign-out. The app

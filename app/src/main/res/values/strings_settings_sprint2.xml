@@ -14,12 +14,12 @@
     <string name="settings_microphone">Microphone access</string>
     <string name="settings_microphone_detail">Review microphone permission and background use</string>
     <string name="settings_erase">Erase my data</string>
-    <string name="settings_erase_detail">Permanently clear private data from this phone</string>
+    <string name="settings_erase_detail">Permanently clear your private data from this phone and online</string>
     <string name="settings_erase_intro">This permanently removes private data stored on this phone, including notes, photos, messages, documents, settings, and the Privacy PIN. You will be signed out and returned to Weekly Deals.</string>
-    <string name="settings_erase_cloud_notice">This action clears this phone only. It does not delete your Firebase account, cloud data, or copies already held by another person.</string>
+    <string name="settings_erase_cloud_notice">Your data stored online is deleted too: shared location, status, shared profile and documents, trusted-contact links and their chats. Alerts you sent and support-case records are kept as evidence, and copies already held by another person are not deleted. Your account is kept, so you can sign in again. If you are offline, only this phone is cleared and you will be told.</string>
     <string name="settings_erase_confirm">I understand that this cannot be undone.</string>
     <string name="settings_erase_pin">Current Privacy PIN</string>
-    <string name="settings_erase_action">Erase data from this phone</string>
+    <string name="settings_erase_action">Erase my data</string>
     <string name="settings_pin_format">Enter your current six-digit PIN.</string>
     <string name="settings_pin_wrong">That PIN is incorrect. Nothing was erased.</string>
     <string name="settings_pin_failed">Your PIN could not be verified. Nothing was erased. Try again.</string>

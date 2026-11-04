@@ -367,6 +367,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Sandbox wallet ledger (backlog 46.2). Only the survivor who owns it reads it, and only the
+    // addSandboxFunds function writes it, so no client can set its own balance. Admins cannot read it.
+    match /wallets/{uid} {
+      allow read: if isUser(uid) && documentRole('survivor');
+      allow write: if false;
+
+      match /transactions/{txId} {
+        allow read: if isUser(uid) && documentRole('survivor');
+        allow write: if false;
+      }
+    }
+
     // Case-number uniqueness reservations are written only by Cloud Functions (design doc 3.3.3.d, backlog #34).
     match /supportCaseNumbers/{number} {
       allow read, write: if false;

@@ -70,6 +70,14 @@ A case is `supportCases/{caseId}` `{ caseNumber, status, displayName, createdAt,
 | `sendSupportMessage({ caseId, clientMessageId, text, anonymous, displayName? })` | Signed-in survivors | With `caseId: null`, opens a case with a random `CASE-XXXXXX` number. `displayName` is required when `anonymous` is false and is cleared by an anonymous send. Retrying the same `clientMessageId` never duplicates. Someone else's `caseId` gives `not-found`. Returns `{ caseId, caseNumber }`. |
 | `replySupportMessage({ caseId, clientMessageId, text })` | Admins only | Adds a staff message, writes an `auditLog` entry (no text) and notifies the survivor like a chat message ("New deal found!"). |
 
+## Sandbox wallet (46.2)
+
+Test funds only: no card, bank or payment provider is involved and nothing sends a notification or receipt. `wallets/{uid}` `{ balanceCents, currency, updatedAt }` and `wallets/{uid}/transactions/{txId}` `{ amountCents, type: "sandbox_topup", createdAt, clientTxId }` are readable only by the owning survivor (not admins), and no client can write them. The app reads them directly, so there is no `getWallet` callable.
+
+| Callable | Who may call | Result |
+| --- | --- | --- |
+| `addSandboxFunds({ amountCents, clientTxId })` | Signed-in survivors (role from `users/{uid}`, claim as fallback) | Adds 1 to 50,000 cents ($500) while the balance stays at most 1,000,000 cents ($10,000), updating the balance and adding a transaction in one transaction. Retrying the same `clientTxId` credits nothing more; reusing it for another amount gives `already-exists`. Returns `{ txId, balanceCents, credited }`. |
+
 Firebase Auth is the account store. `users/{uid}` is only the server-written role mirror; adding more Firestore user fields does not make an Auth account available in another Firebase project. The manual emulator command now imports/exports local test accounts so they survive normal emulator restarts. Accounts created in the Auth emulator are separate from production accounts.
 
 ## Encrypted documents and support-case pairing (Story 20)

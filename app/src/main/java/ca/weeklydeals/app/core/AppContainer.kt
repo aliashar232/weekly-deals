@@ -57,6 +57,7 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.crypto.KeystoreWrapKeyProvider
 import ca.weeklydeals.app.data.repository.ContactRepository
@@ -77,6 +78,7 @@ import ca.weeklydeals.app.data.support.SupportStaffGateway
 import ca.weeklydeals.app.data.trusted.LastSeenSharingGateway
 import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
 import ca.weeklydeals.app.data.trusted.TrustedVaultKeyStore
+import ca.weeklydeals.app.ui.wallet.WalletGateway
 import java.io.File
 import java.util.Arrays
 import kotlinx.coroutines.CoroutineScope
@@ -228,6 +230,15 @@ class AppContainer(private val context: Context) {
 
     /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
     val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
+
+    /**
+     * The sandbox wallet ledger (backlog 46.2); null without Firebase, when the wallet screen keeps
+     * its in-memory sandbox. Created only by the unlocked dashboard, so it is read only after unlock.
+     */
+    val walletGateway: WalletGateway?
+        get() = firebaseClients?.let { clients ->
+            callableInvoker?.let { FirestoreWalletGateway(clients.firestore, clients.auth, it) }
+        }
 
     /** The signed-in account, stored with each outbox item (22.3); null without Firebase or signed out. */
     private fun currentUid(): String? = firebaseClients?.auth?.currentUser?.uid

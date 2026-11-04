@@ -23,3 +23,4 @@ export { publishSharedProfile, listSharedProfiles } from "./profiles";
 export { replySupportMessage, sendSupportMessage } from "./support";
 export { lastSeenSharing, recordLastSeen } from "./presence";
 export { createDocumentCaseInvite, acceptDocumentCaseInvite, listDocumentCases, publishSharedDocument, revokeSharedDocument } from "./documents";
+export { addSandboxFunds } from "./wallet";

@@ -315,6 +315,13 @@ class AppContainer(private val context: Context) {
     /** Called by the sound detector (11.2) when it hears a gunshot, glass breaking or a crash. */
     fun onEmergencySoundDetected(): Boolean = soundAlert.onSoundDetected()
 
+    /**
+     * Called when the survivor's trigger phrase is heard (39.3). It starts the same cancellable
+     * countdown as a sound (39.4), so a false trigger can be cancelled with "Not interested", and a
+     * sound and the phrase heard together start one countdown.
+     */
+    fun onVoiceTriggerDetected(): Boolean = soundAlert.onSoundDetected()
+
     /** "Not interested" on the countdown notification. */
     fun cancelSoundAlert(): Boolean = soundAlert.cancel()
 
@@ -328,6 +335,16 @@ class AppContainer(private val context: Context) {
     /** Only [SoundAlertService] reports its status here. */
     fun setSoundListening(status: ListeningStatus) {
         _soundListening.value = status
+    }
+
+    private val _phraseListening = MutableStateFlow(ListeningStatus.Off)
+
+    /** Whether [SoundAlertService] is listening for the trigger phrase (39.3); private Settings shows it. */
+    val phraseListening: StateFlow<ListeningStatus> = _phraseListening.asStateFlow()
+
+    /** Only [SoundAlertService] reports its status here. */
+    fun setPhraseListening(status: ListeningStatus) {
+        _phraseListening.value = status
     }
 
     /** Times of wrong codes, queued by [passcodeGate] until [unlock] records them (#17). */

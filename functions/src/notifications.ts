@@ -63,6 +63,28 @@ export async function addAlertInboxEntry(
   }
 }
 
+/**
+ * Tells the survivor that [trustedUid] has seen their alert (44.1/45.2). The app shows it as
+ * "<name> has seen your alert" in the hidden Updates list, finding the name from the pairing's
+ * conversation id. One entry per contact and alert, so a retry adds nothing.
+ */
+export async function addAlertAcknowledgedEntry(survivorUid: string, alertId: string, trustedUid: string): Promise<boolean> {
+  const ref = getFirestore().collection(USERS).doc(survivorUid).collection(INBOX).doc(`alert_${alertId}_ack_${trustedUid}`);
+  try {
+    await ref.create({
+      type: NotificationType.ALERT_ACKNOWLEDGED,
+      alertId,
+      conversationId: `${survivorUid}:${trustedUid}`,
+      createdAt: FieldValue.serverTimestamp(),
+      read: false,
+    });
+    return true;
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 6) return false; // ALREADY_EXISTS: a retry
+    throw error;
+  }
+}
+
 /** Sends a data-only push of [type] to every device of [uids] and removes dead tokens. */
 export async function pushTo(uids: string[], type: string): Promise<void> {
   // FCM is not emulated; the local emulator suite has no device to deliver to.

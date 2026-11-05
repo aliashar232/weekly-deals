@@ -46,14 +46,14 @@ function personalPaths(uid: string, trustedUid: string): string[] {
     `users/${uid}`, `users/${uid}/devices/device-1`, `users/${uid}/inbox/entry-1`,
     `liveLocations/${uid}`, `userStatus/${uid}`, `presence/${uid}`, `sharedProfiles/${uid}`, `pairingRateLimits/${uid}`,
     `sharedDocs/doc-${uid}`, `pairings/${chat}`, `conversations/${chat}`, `conversations/${chat}/messages/m1`,
-    `invites/invite-${uid}`, `wallets/${uid}`, `wallets/${uid}/transactions/t1`,
+    `invites/invite-${uid}`, `wallets/${uid}`, `wallets/${uid}/transactions/t1`, `escalationOrders/${uid}`,
   ];
 }
 
 /** Records kept as evidence (conflict 7), all about [uid]. */
 function evidencePaths(uid: string): string[] {
   return [
-    `alerts/alert-${uid}`, `alerts/alert-${uid}/medical/info`, `auditLog/staff-entry-${uid}`,
+    `alerts/alert-${uid}`, `alerts/alert-${uid}/medical/info`, `alertEscalations/alert-${uid}`, `auditLog/staff-entry-${uid}`,
     `supportCases/case-${uid}`, `supportCases/case-${uid}/messages/s1`, `caseLinks/case-${uid}`,
     `supportCaseNumbers/CASE-${uid.slice(0, 6)}`, `documentCaseInvites/invite-hash-${uid}`,
   ];
@@ -77,11 +77,13 @@ async function seed(uid: string, trustedUid: string): Promise<void> {
     db.doc(`conversations/${chat}/messages/m1`).set({ senderUid: uid, body: "RklDVElPTkFM", sentAt: now }),
     db.doc(`invites/invite-${uid}`).set({ survivorUid: uid, trustedUid: "", status: "pending" }),
     db.doc(`wallets/${uid}`).set({ balanceCents: 500, currency: "CAD", updatedAt: now }),
+    db.doc(`escalationOrders/${uid}`).set({ order: [trustedUid], updatedAt: now }),
     db.doc(`wallets/${uid}/transactions/t1`).set({ amountCents: 500, type: "sandbox_topup", createdAt: now, clientTxId: "client-tx-1" }),
     // The trusted contact's own inbox entry for that chat is their data, not the survivor's.
     db.doc(`users/${trustedUid}/inbox/${chat}_m1`).set({ type: "NEW_MESSAGE", conversationId: chat, read: false }),
     db.doc(`alerts/alert-${uid}`).set({ survivorUid: uid, status: "active", recipientUids: [trustedUid] }),
     db.doc(`alerts/alert-${uid}/medical/info`).set({ allergies: "FICTIONAL" }),
+    db.doc(`alertEscalations/alert-${uid}`).set({ survivorUid: uid, queue: ["trusted-next"], nextEscalationAt: now }),
     db.doc(`auditLog/staff-entry-${uid}`).set({ action: "assignSupportStaff", actorUid: "staff-1", targetUid: uid }),
     db.doc(`supportCases/case-${uid}`).set({ caseNumber: "CASE-1", status: "open" }),
     db.doc(`supportCases/case-${uid}/messages/s1`).set({ body: "FICTIONAL", fromStaff: false }),

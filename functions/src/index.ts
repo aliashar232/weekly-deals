@@ -26,3 +26,4 @@ export { lastSeenSharing, recordLastSeen } from "./presence";
 export { createDocumentCaseInvite, acceptDocumentCaseInvite, listDocumentCases, publishSharedDocument, revokeSharedDocument } from "./documents";
 export { addSandboxFunds } from "./wallet";
 export { eraseMyCloudData } from "./erase";
+export { acknowledgeAlert, escalateAlerts, setEscalationOrder } from "./escalation";

@@ -37,4 +37,10 @@ object CloudFunctions {
 
     /** `{ deleteAccount? }`, survivor only; deletes the caller's cloud data, keeping evidence (13.3). */
     const val ERASE_MY_CLOUD_DATA = "eraseMyCloudData"
+
+    /** `{ order }`, survivor only; the paired contacts' uids, most important first (45.2). */
+    const val SET_ESCALATION_ORDER = "setEscalationOrder"
+
+    /** `{ alertId }`, trusted only, for an alert the caller received (44.1/45.2). */
+    const val ACKNOWLEDGE_ALERT = "acknowledgeAlert"
 }

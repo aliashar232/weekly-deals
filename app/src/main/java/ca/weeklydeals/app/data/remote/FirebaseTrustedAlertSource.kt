@@ -11,7 +11,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.tasks.await
 
-/** Recipient-scoped reads. Story 44.1 supplies [acknowledger] when its server endpoint exists. */
+/**
+ * Recipient-scoped reads. [acknowledger] is [callableAlertAcknowledger] when Cloud Functions are
+ * available; without them acknowledging reports Unavailable.
+ */
 class FirebaseTrustedAlertSource(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth,
@@ -44,6 +47,16 @@ class FirebaseTrustedAlertSource(
         require(alertId.isNotBlank() && '/' !in alertId)
         return acknowledger(alertId)
     }
+}
+
+/**
+ * Acknowledges through the `acknowledgeAlert` callable (44.1/45.2): the server records the time,
+ * stops escalating to further contacts and tells the survivor. A failure is thrown, so the screen
+ * shows an error rather than a false "acknowledged".
+ */
+fun callableAlertAcknowledger(invoker: CallableInvoker): suspend (String) -> AlertAcknowledgementResult = { alertId ->
+    invoker.call(CloudFunctions.ACKNOWLEDGE_ALERT, mapOf("alertId" to alertId))
+    AlertAcknowledgementResult.Acknowledged
 }
 
 /** The server allows 100 characters; anything longer is cut rather than trusted. */

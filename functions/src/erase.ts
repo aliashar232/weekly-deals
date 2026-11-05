@@ -12,6 +12,7 @@ import { requireAlertSurvivor } from "./medical";
  * DELETED (everything keyed by, or owned by, the caller):
  * - users/{uid} with its devices (push tokens) and inbox subcollections
  * - liveLocations/{uid}, userStatus/{uid}, presence/{uid}, sharedProfiles/{uid}, pairingRateLimits/{uid}
+ * - escalationOrders/{uid}, the ranked contact list (45.2)
  * - wallets/{uid} with its transactions (the 46.2 sandbox ledger: test money, not evidence)
  * - sharedDocs where ownerUid == uid, and every Storage object under shared/{uid}/
  * - conversations the caller is a member of, with their messages (trusted-contact chats)
@@ -25,6 +26,9 @@ import { requireAlertSurvivor } from "./medical";
  * - supportCases/{id} with their messages, caseLinks/{id}, supportCaseNumbers and
  *   documentCaseInvites: support-staff case records. caseLinks still joins a case to the uid.
  * Nothing in them is stripped or anonymised yet; if the team agrees, that belongs here.
+ * - alertEscalations/{alertId}: an alert that is still open keeps escalating to the next contact.
+ *   Erase may be forced on the survivor, so it must not quietly stop help that is on its way; the
+ *   entry deletes itself when escalation ends.
  * Other people's data is never touched, e.g. a trusted contact's inbox entries for a deleted chat.
  *
  * Idempotent: every step deletes what is still there, so a retry after a failure (or a timeout on
@@ -39,7 +43,7 @@ const PAIRINGS = "pairings";
 const INVITES = "invites";
 /** Single documents whose id is the caller's uid. */
 const WALLETS = "wallets";
-const PER_USER_DOCS = ["liveLocations", "userStatus", "presence", "sharedProfiles", "pairingRateLimits"];
+const PER_USER_DOCS = ["liveLocations", "userStatus", "presence", "sharedProfiles", "pairingRateLimits", "escalationOrders"];
 const BATCH_LIMIT = 500;
 
 /**

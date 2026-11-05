@@ -465,9 +465,15 @@ fun WeeklyDealsApp(
     // Sign-in and the signed-in check below may both route; only one may open the store.
     val routingLock = remember { Mutex() }
     var searchGeneration by remember { mutableLongStateOf(0L) }
+    var pendingPinSearch by remember { mutableStateOf<Long?>(null) }
+
+    fun invalidateCoverSearch() {
+        searchGeneration++
+        pendingPinSearch = null
+    }
 
     fun exitToCover() {
-        searchGeneration++
+        invalidateCoverSearch()
         // Admin sessions never linger on a phone that looks like a deals app: Back, backgrounding,
         // Quick Exit and sign-out from the admin dashboard or the support inbox all end the
         // admin's sign-in, not only the database lock (backlog 35.5).
@@ -538,10 +544,15 @@ fun WeeklyDealsApp(
      */
     fun onSearch() {
         val input = query.trim()
+        // The PIN is cleared immediately. A repeated arrow/IME submission of that empty
+        // field must not invalidate the valid unlock that is still opening the store.
+        if (input.isEmpty() && pendingPinSearch != null) return
         val generation = ++searchGeneration
+        val pinSearch = PasscodeGate.CODE.matches(input)
+        pendingPinSearch = if (pinSearch) generation else null
         fun isCurrentSearch() = generation == searchGeneration && screen == Screen.Cover &&
             lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        if (PasscodeGate.CODE.matches(input)) query = ""
+        if (pinSearch) query = ""
         scope.launch {
             val result = passcodeGate?.submit(input)
                 ?: if (PasscodeGate.CODE.matches(input)) GateResult.Rejected else GateResult.Search(input)
@@ -583,6 +594,9 @@ fun WeeklyDealsApp(
                     }
                 }
             }
+        }.invokeOnCompletion {
+            // A stale completion must not clear a newer request's duplicate-submit guard.
+            if (pendingPinSearch == generation) pendingPinSearch = null
         }
     }
 
@@ -909,7 +923,7 @@ fun WeeklyDealsApp(
     }
     DisposableEffect(Unit) {
         registerBackgroundExit {
-            if (screen != Screen.Cover) exitToCover() else searchGeneration++
+            if (screen != Screen.Cover) exitToCover() else invalidateCoverSearch()
         }
         onDispose { registerBackgroundExit(null) }
     }
@@ -996,18 +1010,22 @@ fun WeeklyDealsApp(
             when (screen) {
                 Screen.Cover -> CoverScreen(
                     onClearSearch = {
+                        invalidateCoverSearch()
                         query = ""
                         submittedQuery = ""
                     },
                     query = query,
                     submittedQuery = submittedQuery,
-                    onQueryChange = { query = it },
+                    onQueryChange = {
+                        if (it != query && pendingPinSearch != null) invalidateCoverSearch()
+                        query = it
+                    },
                     onSearch = ::onSearch,
                     tab = tab,
-                    onTabChange = { tab = it; query = ""; submittedQuery = "" },
+                    onTabChange = { invalidateCoverSearch(); tab = it; query = ""; submittedQuery = "" },
                     savedIds = saved,
                     onToggleSaved = { id -> saved = if (id in saved) saved - id else saved + id },
-                    onOpenAccount = { screen = Screen.CreateAccount },
+                    onOpenAccount = { invalidateCoverSearch(); screen = Screen.CreateAccount },
                     signedIn = signedIn,
                     onSignOut = authViewModel::signOut,
                     onResetPin = if (resetPin != null) ({ screen = Screen.ResetPin }) else null,

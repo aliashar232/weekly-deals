@@ -27,7 +27,7 @@ data class TrustedContactPairing(
 )
 
 /**
- * Spark-compatible Firestore pairing. Contact names, phone numbers and email stay on device.
+ * Firestore-only pairing. Contact names, phone numbers and email stay on device.
  * Last-seen (#10) lives in server-only `presence` documents, so a trusted account reads it through
  * the `listTrustedContactPairings` callable when [functions] is available.
  */
@@ -252,7 +252,8 @@ class FirebasePairingDataSource(
 
     /**
      * Pairing id to the survivor's shared last-seen time. Without a reachable Functions backend
-     * (e.g. a Spark-only project) nothing is shown as last seen; pairing itself keeps working.
+     * (e.g. a project without Functions deployed) nothing is shown as last seen; pairing itself
+     * keeps working.
      */
     private suspend fun partnerLastSeenTimes(): Map<String, Long> {
         val callable = functions?.getHttpsCallable(LIST_PAIRINGS) ?: return emptyMap()

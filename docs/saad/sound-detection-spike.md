@@ -9,7 +9,7 @@
 | **YAMNet + MediaPipe Audio Classifier** (chosen) | Pre-trained on AudioSet: 521 classes, including "Gunshot, gunfire", "Shatter", "Glass", "Smash, crash" and "Breaking". The model is a 4 MB float32 `.tflite` with its label list embedded. MediaPipe handles input formatting, and a category allowlist keeps the output to our classes. Free and offline. |
 | YAMNet through plain TensorFlow Lite / LiteRT | Same model. We would write our own input and label handling, and gain nothing for that work. |
 | A custom model (for example, fine-tuned on gunshot data) | Better accuracy is possible, but it needs a labelled dataset and training time this sprint doesn't have. Revisit if real-world false alarms are a problem. |
-| Cloud classification (send audio to a server) | Rejected. It uploads audio from a survivor's home, needs a network connection exactly when one may be missing, and costs money (we are on the Spark plan). |
+| Cloud classification (send audio to a server) | Rejected. It uploads audio from a survivor's home, needs a network connection exactly when one may be missing, and costs money for every request. |
 | Loudness threshold only (no ML) | Rejected. A dropped pan, a slammed door and music all trigger it. |
 
 ## How the model is used (`app/src/main/java/ca/weeklydeals/app/data/sound/`)

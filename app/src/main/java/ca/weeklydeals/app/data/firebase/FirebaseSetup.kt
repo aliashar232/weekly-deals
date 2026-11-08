@@ -77,7 +77,7 @@ object FirebaseSetup {
         return FirebaseClients(auth, firestore, messaging, functions, storage)
     }
 
-    /** A Spark client without a document bucket must still be able to authenticate and pair. */
+    /** A client without a document bucket must still be able to authenticate and pair. */
     internal fun documentStorage(app: FirebaseApp): FirebaseStorage? =
         app.options.storageBucket?.takeIf(String::isNotBlank)?.let { FirebaseStorage.getInstance(app) }
 

@@ -2,6 +2,7 @@ package ca.weeklydeals.app.data.settings
 
 import ca.weeklydeals.app.data.crypto.WrapKeyProvider
 import ca.weeklydeals.app.data.crypto.writeAtomically
+import ca.weeklydeals.app.data.satellite.CompactSos
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -43,9 +44,15 @@ data class PrivateSettingsState(
     val language: HiddenAppLanguage = HiddenAppLanguage.DEVICE,
     val triggerPhrase: String = "",
     val theme: HiddenAppTheme = HiddenAppTheme.SYSTEM,
+    /** The compact satellite SOS message (47.3); empty means [CompactSos.DEFAULT_MESSAGE]. */
+    val sosMessage: String = "",
 )
 
-/** Device-only preferences. The phrase is encrypted under a device-bound Android Keystore key. */
+/**
+ * Device-only preferences, encrypted under a device-bound Android Keystore key. Unlike the
+ * PIN-protected database they can be read while the app is locked, which the voice trigger and
+ * an SOS from the cover (alert code, sound countdown) need.
+ */
 class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKeyProvider) {
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(PrivateSettingsState())
@@ -66,6 +73,21 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
     }
 
     suspend fun clearTriggerPhrase() = update { copy(triggerPhrase = "") }
+
+    /** Saves the satellite SOS message after [CompactSos.normaliseMessage]; throws if it can't be sent. */
+    suspend fun setSosMessage(message: String) {
+        val normal = CompactSos.normaliseMessage(message)
+        require(CompactSos.isValidMessage(normal)) { "Message must fit the compact SOS" }
+        update { copy(sosMessage = normal) }
+    }
+
+    /**
+     * The saved satellite SOS message, read from the file rather than [state], so it works while
+     * locked before any screen has called [load]. Null when none is saved.
+     */
+    suspend fun sosMessage(): String? = mutex.withLock {
+        withContext(Dispatchers.IO) { read().sosMessage.ifEmpty { null } }
+    }
 
     /** Call after local erasure/sign-out so an old account's phrase is not kept in memory. */
     fun forgetInMemory() {
@@ -88,7 +110,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         return DataInputStream(bytes.inputStream()).use { input ->
             check(input.readInt() == MAGIC)
             val version = input.readUnsignedByte()
-            check(version == LEGACY_VERSION || version == VERSION)
+            check(version in LEGACY_VERSION..VERSION)
             val ivSize = input.readUnsignedByte()
             check(ivSize == 12)
             val iv = ByteArray(ivSize).also(input::readFully)
@@ -100,10 +122,12 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                 DataInputStream(plaintext.inputStream()).use { data ->
                     val language = HiddenAppLanguage.fromTag(data.readUTF())
                     val phrase = data.readUTF()
-                    val theme = if (version == VERSION) HiddenAppTheme.fromTag(data.readUTF()) else HiddenAppTheme.SYSTEM
-                    PrivateSettingsState(language, phrase, theme).also {
+                    val theme = if (version >= THEME_VERSION) HiddenAppTheme.fromTag(data.readUTF()) else HiddenAppTheme.SYSTEM
+                    val sosMessage = if (version >= VERSION) data.readUTF() else ""
+                    PrivateSettingsState(language, phrase, theme, sosMessage).also {
                         check(data.available() == 0)
                         check(it.triggerPhrase.isEmpty() || isValidTriggerPhrase(it.triggerPhrase))
+                        check(it.sosMessage.isEmpty() || CompactSos.isValidMessage(it.sosMessage))
                     }
                 }
             } finally {
@@ -118,6 +142,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                 it.writeUTF(state.language.languageTag)
                 it.writeUTF(state.triggerPhrase)
                 it.writeUTF(state.theme.tag)
+                it.writeUTF(state.sosMessage)
             }
         }.toByteArray()
         try {
@@ -144,7 +169,10 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         const val KEY_ALIAS = "deals_private_settings"
         private const val MAGIC = 0x44505354
         private const val LEGACY_VERSION = 1
-        private const val VERSION = 2
+        /** Version 2 added the theme. */
+        private const val THEME_VERSION = 2
+        /** Version 3 added the satellite SOS message (47.3). */
+        private const val VERSION = 3
 
         fun normaliseTriggerPhrase(phrase: String): String = phrase.trim().replace(Regex("\\s+"), " ")
 

@@ -70,4 +70,17 @@
     <string name="settings_theme_system">Follow phone setting</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_sos_message">Satellite SOS message</string>
+    <string name="settings_sos_message_detail">What your SOS says when there is no cell network</string>
+    <string name="settings_sos_message_intro">When your phone has no cell network, an emergency alert also sends a short SOS with your location over a backup channel. Choose what it says. Your trusted contacts see it on the alert.</string>
+    <string name="settings_sos_message_simulated">The backup channel is a demo stand-in, not a real satellite link. Your message is saved encrypted on this phone and is only sent with an alert.</string>
+    <string name="settings_sos_message_current">Right now your SOS says: \"%1$s\"</string>
+    <string name="settings_sos_message_preset_help">SOS - I need help.</string>
+    <string name="settings_sos_message_preset_call">I can\'t talk. Please call 911 for me.</string>
+    <string name="settings_sos_message_preset_come">I\'m not safe. Please come to my location.</string>
+    <string name="settings_sos_message_preset_check">Please check on me. Don\'t call my phone.</string>
+    <string name="settings_sos_message_custom">Write my own</string>
+    <string name="settings_sos_message_custom_label">Your message</string>
+    <string name="settings_sos_message_count" translatable="false">%1$d / %2$d</string>
+    <string name="settings_sos_message_invalid">Use up to 100 letters, numbers and spaces, and only these marks: . , ! ? \' ( ) : -</string>
 </resources>

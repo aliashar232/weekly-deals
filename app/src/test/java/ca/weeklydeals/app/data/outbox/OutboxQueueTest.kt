@@ -149,7 +149,7 @@ class OutboxQueueTest {
         assertEquals(OutboxKind.SATELLITE_SOS, copy.kind)
         assertEquals(5_000L, copy.nextAttemptAt)
         val payload = SatelliteSosPayload.fromJson(copy.payloadJson)
-        assertEquals(SatelliteSosPayload("survivor-uid", CompactSos(alertId, 53.5461, -113.4938, "SOS")), payload)
+        assertEquals(SatelliteSosPayload("survivor-uid", CompactSos(alertId, 53.5461, -113.4938, CompactSos.DEFAULT_MESSAGE)), payload)
         // Medical details stay with the full SOS only.
         assertFalse(copy.payloadJson.contains("Test note"))
         assertTrue(satelliteQueue.viaSatellite(alertId))
@@ -183,6 +183,43 @@ class OutboxQueueTest {
         satelliteQueue.queue(alertId, reading)
 
         assertEquals(listOf(OutboxKind.SOS, OutboxKind.SATELLITE_SOS, OutboxKind.MESSAGE), dao.nextBatch(10_000L).map { it.kind })
+    }
+
+    // 47.3: the survivor's message in the compact copy
+
+    private suspend fun satelliteMessageSent(): String? =
+        SatelliteSosPayload.fromJson(dao.get(OutboxQueue.satelliteClientId(alertId))!!.payloadJson).sos.message
+
+    private fun queueWithMessage(message: suspend () -> String?) =
+        OutboxQueue({ dao }, { uid }, { scheduled++ }, needsSatellite = { noCellNetwork }, satelliteMessage = message)
+
+    @Test
+    fun `the compact copy carries the survivor's chosen message`() = runBlocking {
+        assertTrue(queueWithMessage { "I can't talk. Please call 911 for me." }.queue(alertId, reading))
+
+        assertEquals("I can't talk. Please call 911 for me.", satelliteMessageSent())
+    }
+
+    @Test
+    fun `an unset, unsendable or unreadable message falls back to the default and the SOS still goes`() = runBlocking {
+        val sources: List<suspend () -> String?> = listOf({ null }, { "say \"hi\"" }, { throw IllegalStateException("corrupt") })
+        sources.forEach { source ->
+            dao.clear()
+            assertTrue(queueWithMessage(source).queue(alertId, reading))
+
+            assertEquals(OutboxKind.SOS, dao.get(alertId)!!.kind)
+            assertEquals(CompactSos.DEFAULT_MESSAGE, satelliteMessageSent())
+        }
+    }
+
+    @Test
+    fun `the message is not read when no satellite copy is needed`() = runBlocking {
+        noCellNetwork = false
+        var reads = 0
+
+        assertTrue(queueWithMessage { reads++; "SOS" }.queue(alertId, reading))
+
+        assertEquals(0, reads)
     }
 
     @Test

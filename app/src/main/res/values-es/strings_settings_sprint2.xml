@@ -70,4 +70,16 @@
     <string name="settings_theme_system">Usar ajuste del teléfono</string>
     <string name="settings_theme_light">Claro</string>
     <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_sos_message">Mensaje SOS por satélite</string>
+    <string name="settings_sos_message_detail">Lo que dice tu SOS cuando no hay red móvil</string>
+    <string name="settings_sos_message_intro">Cuando tu teléfono no tiene red móvil, una alerta de emergencia también envía un SOS corto con tu ubicación por un canal de respaldo. Elige lo que dice. Tus contactos de confianza lo ven en la alerta.</string>
+    <string name="settings_sos_message_simulated">El canal de respaldo es una simulación de demostración, no un enlace satelital real. Tu mensaje se guarda cifrado en este teléfono y solo se envía con una alerta.</string>
+    <string name="settings_sos_message_current">Ahora tu SOS dice: \"%1$s\"</string>
+    <string name="settings_sos_message_preset_help">SOS - Necesito ayuda.</string>
+    <string name="settings_sos_message_preset_call">No puedo hablar. Por favor, llama al 911 por mí.</string>
+    <string name="settings_sos_message_preset_come">No estoy a salvo. Por favor, ven a donde estoy.</string>
+    <string name="settings_sos_message_preset_check">Por favor, comprueba cómo estoy. No me llames.</string>
+    <string name="settings_sos_message_custom">Escribir mi propio mensaje</string>
+    <string name="settings_sos_message_custom_label">Tu mensaje</string>
+    <string name="settings_sos_message_invalid">Usa hasta 100 letras, números y espacios, y solo estos signos: . , ! ? \' ( ) : -. Los acentos se quitan al guardar.</string>
 </resources>

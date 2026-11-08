@@ -9,6 +9,7 @@ import javax.crypto.KeyGenerator
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -95,19 +96,74 @@ class PrivateSettingsStoreTest {
         assertFalse(HiddenAppTheme.LIGHT.isDark(phoneIsDark = true))
     }
 
-    /** The version 1 format, frozen here so a later format change cannot strand old files. */
-    private fun writeLegacyFile(language: String, phrase: String) {
+    // 47.3: the satellite SOS message
+
+    @Test fun `the SOS message survives reopening, keeps the other settings and is not stored in plain text`() = runTest {
+        val first = store()
+        first.setLanguage(HiddenAppLanguage.SPANISH)
+        first.setTriggerPhrase("blue sky")
+        first.setTheme(HiddenAppTheme.DARK)
+        first.setSosMessage("Please check on me. Don't call my phone.")
+        val second = store()
+        second.load()
+        assertEquals(
+            PrivateSettingsState(HiddenAppLanguage.SPANISH, "blue sky", HiddenAppTheme.DARK, "Please check on me. Don't call my phone."),
+            second.state.value,
+        )
+        assertFalse(file().readBytes().toString(Charsets.ISO_8859_1).contains("check on me"))
+    }
+
+    @Test fun `the SOS message is read from the file without loading first`() = runTest {
+        assertNull(store().sosMessage())
+        store().setSosMessage("I'm not safe. Please come to my location.")
+
+        val locked = store()
+        assertEquals("I'm not safe. Please come to my location.", locked.sosMessage())
+        assertEquals("", locked.state.value.sosMessage)
+    }
+
+    @Test fun `the SOS message is normalised, and one that can't be sent never replaces the saved one`() = runTest {
+        val first = store()
+        first.setSosMessage("  Ven  pronto,   por favor.  Estoy en  mi  casa ")
+        assertEquals("Ven pronto, por favor. Estoy en mi casa", first.state.value.sosMessage)
+        first.setSosMessage("Llama al 911 por mí")
+        assertEquals("Llama al 911 por mi", first.state.value.sosMessage)
+
+        listOf("", "   ", "say \"hi\"", "S".repeat(101)).forEach {
+            assertTrue(runCatching { first.setSosMessage(it) }.isFailure)
+        }
+        assertEquals("Llama al 911 por mi", store().sosMessage())
+    }
+
+    @Test fun `a file saved before the SOS message keeps its settings and has no message`() = runTest {
+        writeLegacyFile("es", "purple umbrella", theme = "dark")
+        val opened = store()
+        opened.load()
+        assertEquals(PrivateSettingsState(HiddenAppLanguage.SPANISH, "purple umbrella", HiddenAppTheme.DARK, ""), opened.state.value)
+        assertNull(opened.sosMessage())
+        opened.setSosMessage("SOS - I need help.")
+        val reopened = store()
+        reopened.load()
+        assertEquals(PrivateSettingsState(HiddenAppLanguage.SPANISH, "purple umbrella", HiddenAppTheme.DARK, "SOS - I need help."), reopened.state.value)
+    }
+
+    /**
+     * The version 1 format, or version 2 with a [theme], frozen here so a later format change
+     * cannot strand old files.
+     */
+    private fun writeLegacyFile(language: String, phrase: String, theme: String? = null) {
         val secret = ByteArrayOutputStream().also { bytes ->
             DataOutputStream(bytes).use {
                 it.writeUTF(language)
                 it.writeUTF(phrase)
+                theme?.let(it::writeUTF)
             }
         }.toByteArray()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
         val ciphertext = cipher.doFinal(secret)
         DataOutputStream(file().outputStream()).use {
             it.writeInt(0x44505354)
-            it.writeByte(1)
+            it.writeByte(if (theme == null) 1 else 2)
             it.writeByte(cipher.iv.size)
             it.write(cipher.iv)
             it.write(ciphertext)

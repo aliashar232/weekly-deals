@@ -22,8 +22,45 @@ class CompactSosTest {
     fun `from a reading keeps the id, rounds to five decimals and drops accuracy and time`() {
         val sos = CompactSos.from(id, LocationReading(53.546123456, -113.493849999, 12.0, 1_000L))
 
-        assertEquals(CompactSos(id, 53.54612, -113.49385, "SOS"), sos)
-        assertEquals(mapOf("clientAlertId" to id, "lat" to 53.54612, "lng" to -113.49385, "msg" to "SOS"), sos.toCallableData())
+        assertEquals(CompactSos(id, 53.54612, -113.49385, "SOS - I need help."), sos)
+        assertEquals(
+            mapOf("clientAlertId" to id, "lat" to 53.54612, "lng" to -113.49385, "msg" to "SOS - I need help."),
+            sos.toCallableData(),
+        )
+    }
+
+    // 47.3: the survivor's message
+
+    @Test
+    fun `a chosen message is carried as is`() {
+        val sos = CompactSos.from(id, null, "Please check on me. Don't call my phone.")
+
+        assertEquals("Please check on me. Don't call my phone.", sos.toCallableData()["msg"])
+    }
+
+    @Test
+    fun `every English preset is a valid message`() {
+        listOf(
+            CompactSos.DEFAULT_MESSAGE,
+            "I can't talk. Please call 911 for me.",
+            "I'm not safe. Please come to my location.",
+            "Please check on me. Don't call my phone.",
+        ).forEach { assertTrue(it, CompactSos.isValidMessage(it)) }
+    }
+
+    @Test
+    fun `normalising drops accents, straightens apostrophes and tidies spaces`() {
+        assertEquals("No puedo hablar. Llama al 911 por mi.", CompactSos.normaliseMessage("  No puedo   hablar.\nLlama al 911 por mí. "))
+        assertEquals("Ven pronto, Senora", CompactSos.normaliseMessage("Ven pronto, Señora"))
+        assertEquals("Don't call", CompactSos.normaliseMessage("Don’t call"))
+        assertTrue(CompactSos.isValidMessage(CompactSos.normaliseMessage("Por favor, comprueba cómo estoy.")))
+    }
+
+    @Test
+    fun `normalising cannot rescue quotes, emoji or an empty message`() {
+        listOf("say \"hi\"", "help 🙏", "   ").forEach {
+            assertFalse(it, CompactSos.isValidMessage(CompactSos.normaliseMessage(it)))
+        }
     }
 
     @Test

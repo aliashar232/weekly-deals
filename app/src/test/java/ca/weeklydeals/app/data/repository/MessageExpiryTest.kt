@@ -1,12 +1,16 @@
 package ca.weeklydeals.app.data.repository
 
+import android.database.SQLException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -107,5 +111,33 @@ class MessageExpiryTest {
         advance(1_000)
 
         assertEquals(listOf(1_000L), sweeps)
+    }
+
+    /** Like Room's flow when lock() closes the database while it re-reads the next expiry. */
+    private fun closedMidQuery(error: Exception) = flow<Long?> {
+        emit(60_000L)
+        throw error
+    }
+
+    @Test
+    fun `a database closed while re-reading the next expiry ends the watcher without crashing`() = runTest {
+        val closed = IllegalStateException("Cannot perform this operation because the connection pool has been closed.")
+        // Started in the test's own scope: an uncaught error here would fail the test, as it crashed the app.
+        val job = MessageExpiry(closedMidQuery(closed), { 0 }, clock = { testScheduler.currentTime }).start(this)
+
+        job.join()
+
+        assertTrue(job.isCompleted)
+        assertFalse(job.isCancelled)
+    }
+
+    @Test
+    fun `an SQLCipher error while re-reading the next expiry also ends the watcher quietly`() = runTest {
+        val job = MessageExpiry(closedMidQuery(SQLException("closed")), { 0 }, clock = { testScheduler.currentTime })
+            .start(this)
+
+        job.join()
+
+        assertFalse(job.isCancelled)
     }
 }

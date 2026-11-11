@@ -161,7 +161,9 @@ class MockupFlowTest {
         }
         search("#482913")
         ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("Notes & incidents").performScrollTo().performClick()
+        // The tile list is lazy, so scroll it until the tile exists (#38/#41 added tiles above it).
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
+        ui.onNodeWithText("Notes & incidents").performClick()
         ui.waitUntil(5_000) { ui.onAllNodesWithTag("notesLoading").fetchSemanticsNodes().isEmpty() }
         ui.onNodeWithTag("newIncidentReport").performScrollTo().performClick()
         ui.onNodeWithTag("journalTitle").performTextInput("Demo security event")
@@ -176,7 +178,9 @@ class MockupFlowTest {
         }
         search("#482913")
         ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("Notes & incidents").performScrollTo().performClick()
+        // The tile list is lazy, so scroll it until the tile exists (#38/#41 added tiles above it).
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
+        ui.onNodeWithText("Notes & incidents").performClick()
         ui.onNodeWithTag("journalFilterIncidents").performScrollTo().performClick()
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Demo security event").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Demo security event").performScrollTo().assertIsDisplayed()

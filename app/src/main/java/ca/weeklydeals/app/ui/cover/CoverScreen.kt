@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -35,13 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.ui.components.DealsIcon
 import ca.weeklydeals.app.ui.components.DealsSymbol
+import ca.weeklydeals.app.data.cart.CartRepository
 import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.deals.GroceryDeal as GroceryProduct
 import ca.weeklydeals.app.ui.theme.*
 
 enum class CoverTab(val label: String, val symbol: DealsSymbol) {
     Home("Home", DealsSymbol.Home), Deals("Deals", DealsSymbol.Deals),
-    Saved("Saved", DealsSymbol.Heart), Settings("Settings", DealsSymbol.Settings)
+    Saved("Saved", DealsSymbol.Heart), Cart("Cart", DealsSymbol.Cart), Settings("Settings", DealsSymbol.Settings)
 }
 
 val demoProducts = DemoDeals.products
@@ -75,8 +77,17 @@ fun CoverScreen(
     onRetry: () -> Unit = {},
     onClearSearch: () -> Unit = {},
     products: List<GroceryProduct> = demoProducts,
+    cartQuantities: Map<String, Int> = emptyMap(),
+    onAddToCart: (String) -> Unit = {},
+    onDecreaseInCart: (String) -> Unit = {},
+    onRemoveFromCart: (String) -> Unit = {},
 ) {
     var category by remember { mutableStateOf("All") }
+    // Only lines whose product is still in the catalogue are shown or counted (backlog #54).
+    val cartLines = cartQuantities.mapNotNull { (asin, quantity) ->
+        products.firstOrNull { it.asin == asin }?.let { it to quantity }
+    }
+    val cartCount = cartLines.sumOf { (_, quantity) -> quantity }
     val keyboard = LocalSoftwareKeyboardController.current
     val filtered = products.filter { product ->
         val inTab = when (tab) {
@@ -97,9 +108,23 @@ fun CoverScreen(
                         NavigationBarItem(
                             selected = tab == item,
                             onClick = { category = "All"; onTabChange(item) },
-                            modifier = Modifier.testTag("coverTab${item.name}"),
+                            // The bar hides its icons from TalkBack, so the cart count is read from the tab itself.
+                            modifier = Modifier.testTag("coverTab${item.name}").semantics {
+                                if (item == CoverTab.Cart && cartCount > 0) {
+                                    stateDescription = if (cartCount == 1) "1 item in cart" else "$cartCount items in cart"
+                                }
+                            },
                             icon = {
-                                DealsIcon(item.symbol, if (tab == item) DealsGreen else DealsMuted, Modifier.size(22.dp))
+                                val icon = @Composable {
+                                    DealsIcon(item.symbol, if (tab == item) DealsGreen else DealsMuted, Modifier.size(22.dp))
+                                }
+                                if (item == CoverTab.Cart && cartCount > 0) {
+                                    BadgedBox(
+                                        badge = { Badge(containerColor = DealsGreen) { Text("$cartCount", color = Color.White) } },
+                                    ) { icon() }
+                                } else {
+                                    icon()
+                                }
                             },
                             label = { Text(item.label, fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
@@ -138,6 +163,16 @@ fun CoverScreen(
                         onOpenAccount = onOpenAccount,
                         onSignOut = onSignOut,
                         onResetPin = onResetPin,
+                    )
+                }
+            } else if (tab == CoverTab.Cart) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    CoverCartContent(
+                        lines = cartLines,
+                        onIncrease = onAddToCart,
+                        onDecrease = onDecreaseInCart,
+                        onRemove = onRemoveFromCart,
+                        onBrowse = { category = "All"; onTabChange(CoverTab.Home) },
                     )
                 }
             } else {
@@ -203,7 +238,7 @@ fun CoverScreen(
                             CoverTab.Home -> "This week's picks"
                             CoverTab.Deals -> "Exclusive deals"
                             CoverTab.Saved -> "Saved deals"
-                            CoverTab.Settings -> "Deals"
+                            CoverTab.Cart, CoverTab.Settings -> "Deals"
                         },
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -247,7 +282,9 @@ fun CoverScreen(
                             ) {
                                 items(filtered, key = { it.id }) { product ->
                                     ProductRow(product, product.id in savedIds,
-                                        onToggleSaved = { onToggleSaved(product.id) })
+                                        onToggleSaved = { onToggleSaved(product.id) },
+                                        inCart = cartQuantities[product.asin] ?: 0,
+                                        onAddToCart = { onAddToCart(product.asin) })
                                 }
                             }
                         }
@@ -287,6 +324,7 @@ fun CoverScreen(
 @Composable
 private fun ProductRow(
     product: GroceryProduct, saved: Boolean, onToggleSaved: () -> Unit,
+    inCart: Int, onAddToCart: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("dealCard_${product.id}"),
@@ -344,14 +382,32 @@ private fun ProductRow(
                     Spacer(Modifier.height(6.dp))
                     Text(product.description, color = DealsMuted, fontSize = 12.sp, maxLines = 2)
                 }
-                Spacer(Modifier.height(10.dp))
-                // No typed prices: they go stale, and the live price is on Amazon (backlog #53).
-                Text(
-                    "See today's price",
-                    color = DealsGreen,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // No typed prices: they go stale, and the live price is on Amazon (backlog #53).
+                    Text(
+                        "See today's price",
+                        color = DealsGreen,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val atLimit = inCart >= CartRepository.MAX_QUANTITY
+                    OutlinedButton(
+                        onClick = onAddToCart,
+                        enabled = !atLimit,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, DealsGreen.copy(alpha = .5f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DealsGreen),
+                        modifier = Modifier.heightIn(min = 36.dp).testTag("addToCart_${product.id}").semantics {
+                            contentDescription = if (inCart == 0) "Add ${product.name} to cart"
+                            else "Add another ${product.name} to cart, $inCart in cart"
+                        },
+                    ) {
+                        Text(if (inCart == 0) "Add to cart" else "In cart · $inCart", fontSize = 12.sp, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -437,6 +493,7 @@ private fun CoverMockup(
     signedIn: Boolean = false,
     uiState: CoverUiState = CoverUiState(),
     products: List<GroceryProduct> = demoProducts,
+    cartQuantities: Map<String, Int> = emptyMap(),
 ) {
     WeeklyDealsTheme {
         CoverScreen(
@@ -455,9 +512,22 @@ private fun CoverMockup(
             onRetry = {},
             onClearSearch = {},
             products = products,
+            cartQuantities = cartQuantities,
         )
     }
 }
+
+@Preview(name = "Cart - empty", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CartEmptyPreview() = CoverMockup(tab = CoverTab.Cart)
+
+@Preview(name = "Cart - two products", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun CartPreview() = CoverMockup(tab = CoverTab.Cart, cartQuantities = mapOf("B0BS1QCFHX" to 1, "B08D6J85L8" to 3))
+
+@Preview(name = "Home - items in cart", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun HomeWithCartPreview() = CoverMockup(cartQuantities = mapOf("B0BS1QCFHX" to 2))
 
 @Preview(name = "Home - weekly picks", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
 @Composable

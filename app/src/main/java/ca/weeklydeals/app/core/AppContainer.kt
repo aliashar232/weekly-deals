@@ -15,6 +15,9 @@ import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
 import ca.weeklydeals.app.data.crypto.PinOwner
+import ca.weeklydeals.app.data.cart.CartRepository
+import ca.weeklydeals.app.data.cart.CoverDatabase
+import ca.weeklydeals.app.data.cart.RoomCartRepository
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
@@ -117,6 +120,11 @@ class AppContainer(private val context: Context) {
                 context.getSharedPreferences(DEAL_CACHE_PREFS, Context.MODE_PRIVATE),
             ),
         )
+    }
+
+    /** The cover app's cart, in its own unencrypted store so it works before unlock (backlog #54). */
+    val cartRepository: CartRepository by lazy {
+        RoomCartRepository(CoverDatabase.open(context).cartDao)
     }
 
     private val authRepository: AuthRepository by lazy {

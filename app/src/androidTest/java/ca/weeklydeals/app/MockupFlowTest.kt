@@ -11,7 +11,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
+import ca.weeklydeals.app.data.cart.CartLine
+import ca.weeklydeals.app.data.cart.CartRepository
 import ca.weeklydeals.app.data.crypto.KeyManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.local.DealsDatabase
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,9 +41,25 @@ class MockupFlowTest {
         ui.activityRule.scenario.onActivity { activity ->
             (activity.application as WeeklyDealsApplication).container.authManager.signOut()
         }
+        // The cover cart is on disk too (#54); start every test with it empty.
+        runBlocking { cart().clear() }
         ui.waitUntil(5_000) {
             ui.onAllNodesWithText("Login / Sign up").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun waitForCartCount(state: String) {
+        val matcher = hasTestTag("coverTabCart") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+        ui.waitUntil(5_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun cart(): CartRepository {
+        lateinit var repository: CartRepository
+        ui.activityRule.scenario.onActivity { activity ->
+            repository = (activity.application as WeeklyDealsApplication).container.cartRepository
+        }
+        return repository
     }
 
     @Test fun searchRejectsWrongPinAndExitClearsPrivateNavigation() {
@@ -96,9 +117,33 @@ class MockupFlowTest {
         ui.onNodeWithTag("authBusy").assertDoesNotExist()
     }
 
+    // Backlog #54: add, change and remove cart items; the cart lives in its own store on disk.
+    @Test fun cartAddsChangesAndRemovesItems() {
+        val diapers = "Pampers Swaddlers Diapers"
+        ui.onNodeWithTag("cartEmpty").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Add $diapers to cart").performScrollTo().performClick()
+        waitForCartCount("1 item in cart")
+        ui.onNodeWithContentDescription("Add another $diapers to cart, 1 in cart").performClick()
+        waitForCartCount("2 items in cart")
+        screenshot("05-cart-badge")
+
+        ui.onNodeWithTag("coverTabCart").performClick()
+        ui.onNodeWithTag("cartLine_B0CSDVLYVS").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Quantity 2").assertIsDisplayed()
+        ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
+        screenshot("06-cart")
+        // Saved to the cover database, not just held on screen.
+        assertEquals(listOf(CartLine("B0CSDVLYVS", 2)), runBlocking { cart().lines.first() })
+
+        ui.onNodeWithContentDescription("Remove one $diapers").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithContentDescription("Quantity 1").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("Remove $diapers from cart").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("cartEmpty").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Browse deals").performClick()
+        ui.onNodeWithText("This week's picks").assertIsDisplayed()
+    }
+
     @Test fun savedDealsAndSettingsNavigationRespondToChanges() {
-        ui.onNodeWithText("Cart").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Add Pampers Swaddlers Diapers to shopping list").assertDoesNotExist()
         ui.onNodeWithContentDescription("Save Pampers Swaddlers Diapers").performClick()
         ui.onNodeWithText("Saved").performClick()
         ui.onNodeWithText("Pampers Swaddlers Diapers").assertIsDisplayed()

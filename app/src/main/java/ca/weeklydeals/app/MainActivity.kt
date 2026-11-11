@@ -56,6 +56,7 @@ import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.cart.CartRepository
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.remote.ProfileSharing
@@ -80,6 +81,7 @@ import ca.weeklydeals.app.ui.components.LocalDictation
 import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.admin.AdminRoute
 import ca.weeklydeals.app.ui.location.ShareLocationRoute
+import ca.weeklydeals.app.ui.cover.CartViewModel
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.cover.CoverStatus
@@ -204,6 +206,7 @@ class MainActivity : ComponentActivity() {
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
+                        getCartRepository = { container.cartRepository },
                         getNoteRepository = { container.noteRepository },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
@@ -334,6 +337,7 @@ fun WeeklyDealsApp(
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
+    getCartRepository: () -> CartRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
@@ -455,6 +459,10 @@ fun WeeklyDealsApp(
     }
 
     LaunchedEffect(dealRepository) { refreshDeals() }
+    // The cover cart (backlog #54); without a repository (previews, some tests) it stays empty.
+    val cartRepository = remember { getCartRepository() }
+    val cartViewModel = cartRepository?.let { repository -> viewModel { CartViewModel(repository) } }
+    val cartQuantities = cartViewModel?.quantities?.collectAsStateWithLifecycle()?.value ?: emptyMap()
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
@@ -1032,6 +1040,10 @@ fun WeeklyDealsApp(
                     uiState = dealsUiState,
                     onRetry = ::refreshDeals,
                     products = dealProducts,
+                    cartQuantities = cartQuantities,
+                    onAddToCart = { asin -> cartViewModel?.add(asin) },
+                    onDecreaseInCart = { asin -> cartViewModel?.decrease(asin) },
+                    onRemoveFromCart = { asin -> cartViewModel?.remove(asin) },
                 )
                 Screen.ResetPin -> Column(Modifier.fillMaxSize()) {
                     TextButton(

@@ -16,7 +16,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class DealsSymbol {
-    Search, Arrow, Exit, Home, Deals, Heart, Settings, All, Produce, Dairy, Bakery, Holiday, Baby, Electronics, Mic, Stop,
+    Search, Arrow, Exit, Home, Deals, Heart, Cart, Settings, All, Produce, Dairy, Bakery, Holiday, Baby, Electronics,
+    Mic, Stop,
 }
 
 /** Small, code-native icons keep the prototype independent of an external icon pack. */
@@ -106,6 +107,15 @@ fun DealsIcon(symbol: DealsSymbol, tint: Color, modifier: Modifier = Modifier) {
                 DealsSymbol.Bakery -> {
                     drawRoundRect(tint, Offset(3f, 7f), Size(18f, 14f), CornerRadius(4f), style = outline)
                     line(7f, 4f, 9f, 9f); line(12f, 4f, 14f, 9f); line(17f, 4f, 19f, 9f)
+                }
+                DealsSymbol.Cart -> {
+                    line(2f, 4f, 5f, 4f)
+                    val basket = Path().apply {
+                        moveTo(5f, 4f); lineTo(7.5f, 15f); lineTo(18.5f, 15f); lineTo(21f, 7f); lineTo(6f, 7f)
+                    }
+                    drawPath(basket, tint, style = outline)
+                    drawCircle(tint, 1.6f, Offset(9f, 19.5f))
+                    drawCircle(tint, 1.6f, Offset(17f, 19.5f))
                 }
                 // Category icons for the Amazon.ca catalogue (backlog #53).
                 DealsSymbol.Holiday -> {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,8 +50,9 @@ import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 
 /**
- * The cover app's cart (backlog #54, design doc 3.3.1.a as proposed). Checkout on Amazon.ca
- * arrives with #55; until then the cart only collects products.
+ * The cover app's cart (backlog #54, design doc 3.3.1.a as proposed). Checkout hands the whole
+ * cart to Amazon.ca in the private browser (#55); each item can also open its own Amazon page,
+ * the fallback if the cart link ever stops working.
  */
 @Composable
 internal fun CoverCartContent(
@@ -59,6 +61,8 @@ internal fun CoverCartContent(
     onDecrease: (String) -> Unit,
     onRemove: (String) -> Unit,
     onBrowse: () -> Unit,
+    onCheckout: () -> Unit = {},
+    onViewProduct: (String) -> Unit = {},
 ) {
     if (lines.isEmpty()) {
         Column(
@@ -106,9 +110,23 @@ internal fun CoverCartContent(
                     onIncrease = { onIncrease(product.asin) },
                     onDecrease = { onDecrease(product.asin) },
                     onRemove = { onRemove(product.asin) },
+                    onView = { onViewProduct(product.asin) },
                 )
             }
         }
+        Button(
+            onClick = onCheckout,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("checkoutButton"),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
+        ) { Text("Check out on Amazon", fontWeight = FontWeight.SemiBold) }
+        Text(
+            "You'll sign in to Amazon.ca to see today's prices and pay.",
+            color = DealsMuted,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+        )
     }
 }
 
@@ -119,6 +137,7 @@ private fun CartLineRow(
     onIncrease: () -> Unit,
     onDecrease: () -> Unit,
     onRemove: () -> Unit,
+    onView: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("cartLine_${product.asin}"),
@@ -139,6 +158,15 @@ private fun CartLineRow(
                 if (product.unit.isNotBlank()) {
                     Text(product.unit, color = DealsMuted, fontSize = 12.sp, maxLines = 1)
                 }
+                Text(
+                    "View on Amazon",
+                    color = DealsGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 2.dp)
+                        .clickable(role = Role.Button, onClick = onView)
+                        .semantics { contentDescription = "View ${product.name} on Amazon" },
+                )
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StepButton("−", "Remove one ${product.name}", enabled = true, onClick = onDecrease)

@@ -16,6 +16,7 @@ import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
 import ca.weeklydeals.app.data.crypto.PinOwner
 import ca.weeklydeals.app.data.cart.CartRepository
+import ca.weeklydeals.app.data.cart.CheckoutSession
 import ca.weeklydeals.app.data.cart.CoverDatabase
 import ca.weeklydeals.app.data.cart.RoomCartRepository
 import ca.weeklydeals.app.data.deals.DealRepository
@@ -125,6 +126,13 @@ class AppContainer(private val context: Context) {
     /** The cover app's cart, in its own unencrypted store so it works before unlock (backlog #54). */
     val cartRepository: CartRepository by lazy {
         RoomCartRepository(CoverDatabase.open(context).cartDao)
+    }
+
+    /** Wipes what the private checkout browser stored (backlog #55). */
+    val checkoutSession: CheckoutSession by lazy {
+        CheckoutSession(context.getSharedPreferences(CheckoutSession.PREFS, Context.MODE_PRIVATE)) {
+            CheckoutSession.wipeWebViewData(context)
+        }
     }
 
     private val authRepository: AuthRepository by lazy {

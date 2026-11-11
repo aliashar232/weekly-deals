@@ -2,6 +2,7 @@ package ca.weeklydeals.app
 
 import android.graphics.Bitmap
 import android.view.WindowManager
+import android.webkit.CookieManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -141,6 +142,34 @@ class MockupFlowTest {
         ui.waitUntil(5_000) { ui.onAllNodesWithTag("cartEmpty").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Browse deals").performClick()
         ui.onNodeWithText("This week's picks").assertIsDisplayed()
+    }
+
+    // Backlog #55: checkout opens the private browser, and Close wipes the Amazon session.
+    @Test fun checkoutOpensPrivateBrowserAndCloseWipesSession() {
+        val diapers = "Pampers Swaddlers Diapers"
+        ui.onNodeWithContentDescription("Add $diapers to cart").performScrollTo().performClick()
+        waitForCartCount("1 item in cart")
+        ui.onNodeWithTag("coverTabCart").performClick()
+        ui.onNodeWithTag("checkoutButton").performClick()
+        ui.onNodeWithTag("checkoutScreen").assertIsDisplayed()
+        ui.onNodeWithTag("checkoutBrowser").assertIsDisplayed()
+        ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
+        // A cookie stands in for an Amazon sign-in.
+        ui.activityRule.scenario.onActivity {
+            CookieManager.getInstance().setCookie("https://www.amazon.ca", "test-session=1")
+            CookieManager.getInstance().flush()
+        }
+
+        ui.onNodeWithTag("checkoutClose").performClick()
+
+        ui.onNodeWithTag("cartLine_B0CSDVLYVS").assertIsDisplayed()
+        ui.waitUntil(5_000) { amazonCookies().isNullOrEmpty() }
+    }
+
+    private fun amazonCookies(): String? {
+        var cookies: String? = null
+        ui.activityRule.scenario.onActivity { cookies = CookieManager.getInstance().getCookie("https://www.amazon.ca") }
+        return cookies
     }
 
     @Test fun savedDealsAndSettingsNavigationRespondToChanges() {

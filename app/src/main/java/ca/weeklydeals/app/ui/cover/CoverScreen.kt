@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.weeklydeals.app.ui.components.DealsIcon
 import ca.weeklydeals.app.ui.components.DealsSymbol
+import ca.weeklydeals.app.data.cart.CartLine
 import ca.weeklydeals.app.data.cart.CartRepository
 import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.deals.GroceryDeal as GroceryProduct
@@ -81,6 +82,8 @@ fun CoverScreen(
     onAddToCart: (String) -> Unit = {},
     onDecreaseInCart: (String) -> Unit = {},
     onRemoveFromCart: (String) -> Unit = {},
+    onCheckout: (List<CartLine>) -> Unit = {},
+    onViewProduct: (String) -> Unit = {},
 ) {
     var category by remember { mutableStateOf("All") }
     // Only lines whose product is still in the catalogue are shown or counted (backlog #54).
@@ -173,6 +176,8 @@ fun CoverScreen(
                         onDecrease = onDecreaseInCart,
                         onRemove = onRemoveFromCart,
                         onBrowse = { category = "All"; onTabChange(CoverTab.Home) },
+                        onCheckout = { onCheckout(cartLines.map { (product, quantity) -> CartLine(product.asin, quantity) }) },
+                        onViewProduct = onViewProduct,
                     )
                 }
             } else {

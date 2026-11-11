@@ -43,9 +43,9 @@ class MockupFlowTest {
 
     @Test fun searchRejectsWrongPinAndExitClearsPrivateNavigation() {
         screenshot("01-cover")
-        search("milk")
-        ui.onNodeWithText("Whole Milk").assertIsDisplayed()
-        ui.onNodeWithText("Strawberries").assertDoesNotExist()
+        search("headphones")
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertIsDisplayed()
+        ui.onNodeWithText("Pampers Swaddlers Diapers").assertDoesNotExist()
         search("#111111")
         // The gate decides off the main thread, which Compose's idle check does not track.
         ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("No deals found").fetchSemanticsNodes().isNotEmpty() }
@@ -65,7 +65,7 @@ class MockupFlowTest {
         screenshot("04-dashboard")
         ui.onNodeWithText("Quick Exit").performClick()
         ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
-        // Only the typed text: the field's Text also carries the "Search groceries..." placeholder.
+        // Only the typed text: the field's Text also carries the "Search deals..." placeholder.
         ui.onNodeWithTag("grocerySearch")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         ui.onNodeWithText("Your space").assertDoesNotExist()
@@ -98,16 +98,16 @@ class MockupFlowTest {
 
     @Test fun savedDealsAndSettingsNavigationRespondToChanges() {
         ui.onNodeWithText("Cart").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Add Strawberries to shopping list").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Save Strawberries").performClick()
+        ui.onNodeWithContentDescription("Add Pampers Swaddlers Diapers to shopping list").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Save Pampers Swaddlers Diapers").performClick()
         ui.onNodeWithText("Saved").performClick()
-        ui.onNodeWithText("Strawberries").assertIsDisplayed()
-        ui.onNodeWithText("Whole Milk").assertDoesNotExist()
+        ui.onNodeWithText("Pampers Swaddlers Diapers").assertIsDisplayed()
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertDoesNotExist()
         ui.onNodeWithTag("coverTabSettings").performClick()
         ui.onNodeWithText("Version 0.1").assertIsDisplayed()
         ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
         ui.onNodeWithTag("coverTabHome").performClick()
-        ui.onNodeWithText("Whole Milk").assertIsDisplayed()
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertIsDisplayed()
     }
 
     @Test fun securityIncidentSurvivesQuickExitAndUnlock() {

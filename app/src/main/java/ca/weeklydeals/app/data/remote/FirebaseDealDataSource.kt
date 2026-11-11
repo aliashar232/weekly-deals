@@ -10,17 +10,21 @@ import kotlinx.coroutines.tasks.await
 /** Reads only the public catalogue from `deals`; there are no client-side writes. */
 class FirebaseDealDataSource(private val firestore: FirebaseFirestore) : DealSource {
     override suspend fun fetch(): List<GroceryDeal> =
-        firestore.collection(COLLECTION).get(Source.SERVER).await().documents.mapNotNull { document ->
-            val value = document.toObject(DealDto::class.java) ?: return@mapNotNull null
-            GroceryDeal(
-                id = document.id,
-                name = value.name,
-                unit = value.unit,
-                category = value.category,
-                priceCents = value.priceCents,
-                originalPriceCents = value.originalPriceCents,
-            )
-        }
+        firestore.collection(COLLECTION).get(Source.SERVER).await().documents
+            .mapNotNull { document ->
+                val value = document.toObject(DealDto::class.java) ?: return@mapNotNull null
+                value.sortOrder to GroceryDeal(
+                    id = document.id,
+                    asin = value.asin,
+                    name = value.name,
+                    unit = value.unit,
+                    category = value.category,
+                    description = value.description,
+                )
+            }
+            // Sorted here rather than with orderBy, which would drop documents missing sortOrder.
+            .sortedBy { (sortOrder, _) -> sortOrder }
+            .map { (_, deal) -> deal }
 
     private companion object {
         const val COLLECTION = "deals"

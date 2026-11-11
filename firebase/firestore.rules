@@ -398,10 +398,24 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Grocery offers are public cover content; client writes remain disabled.
+    // A hand-picked Amazon.ca product, stored under its ASIN, with no price (backlog #53).
+    function validDeal(dealId, deal) {
+      return deal.keys().hasOnly(['asin', 'name', 'unit', 'category', 'description', 'sortOrder', 'updatedAt'])
+        && deal.keys().hasAll(['asin', 'name', 'unit', 'category', 'description', 'sortOrder', 'updatedAt'])
+        && deal.asin is string && deal.asin.matches('^[A-Z0-9]{10}$') && deal.asin == dealId
+        && deal.name is string && deal.name.size() > 0 && deal.name.size() <= 120
+        && deal.unit is string && deal.unit.size() <= 60
+        && deal.category is string && deal.category.size() > 0 && deal.category.size() <= 30
+        && deal.description is string && deal.description.size() <= 300
+        && deal.sortOrder is int
+        && deal.updatedAt == request.time;
+    }
+
+    // The cover catalogue is public; only admins edit it (design doc 3.3.3.d, backlog #53).
     match /deals/{dealId} {
       allow read: if true;
-      allow write: if false;
+      allow create, update: if isAdmin() && validDeal(dealId, request.resource.data);
+      allow delete: if isAdmin();
     }
 
     // Default support resources are server-owned; any signed-in user reads (design doc 3.3.3.d).

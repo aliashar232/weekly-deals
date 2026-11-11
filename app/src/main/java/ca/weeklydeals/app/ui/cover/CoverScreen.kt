@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,7 +38,6 @@ import ca.weeklydeals.app.ui.components.DealsSymbol
 import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.deals.GroceryDeal as GroceryProduct
 import ca.weeklydeals.app.ui.theme.*
-import kotlin.math.roundToInt
 
 enum class CoverTab(val label: String, val symbol: DealsSymbol) {
     Home("Home", DealsSymbol.Home), Deals("Deals", DealsSymbol.Deals),
@@ -48,7 +46,16 @@ enum class CoverTab(val label: String, val symbol: DealsSymbol) {
 
 val demoProducts = DemoDeals.products
 
-private fun money(cents: Int) = "$${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
+/** Generic category icons stand in for product photos; Amazon's photos are not used (backlog #53). */
+internal fun categorySymbol(category: String): DealsSymbol = when (category) {
+    "Produce" -> DealsSymbol.Produce
+    "Dairy" -> DealsSymbol.Dairy
+    "Bakery" -> DealsSymbol.Bakery
+    "Holiday" -> DealsSymbol.Holiday
+    "Baby" -> DealsSymbol.Baby
+    "Electronics" -> DealsSymbol.Electronics
+    else -> DealsSymbol.Deals
+}
 
 @Composable
 fun CoverScreen(
@@ -144,14 +151,14 @@ fun CoverScreen(
                         value = query,
                         onValueChange = onQueryChange,
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp).testTag("grocerySearch")
-                            .semantics { contentDescription = "Search groceries" },
+                            .semantics { contentDescription = "Search deals" },
                         singleLine = true,
                         textStyle = TextStyle(color = DealsText, fontSize = 14.sp),
                         cursorBrush = SolidColor(DealsGreen),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
                         decorationBox = { input ->
-                            Box { if (query.isEmpty()) Text("Search groceries...", color = DealsMuted, fontSize = 14.sp); input() }
+                            Box { if (query.isEmpty()) Text("Search deals...", color = DealsMuted, fontSize = 14.sp); input() }
                         },
                     )
                     IconButton(onClick = { keyboard?.hide(); onSearch() },
@@ -166,11 +173,9 @@ fun CoverScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(listOf("All", "Produce", "Dairy", "Bakery")) { label ->
-                        val symbol = when (label) {
-                            "Produce" -> DealsSymbol.Produce; "Dairy" -> DealsSymbol.Dairy
-                            "Bakery" -> DealsSymbol.Bakery; else -> DealsSymbol.All
-                        }
+                    // Chips follow the catalogue, so a category added in Firestore needs no app update.
+                    items(listOf("All") + products.map { it.category }.distinct()) { label ->
+                        val symbol = if (label == "All") DealsSymbol.All else categorySymbol(label)
                         FilterChip(
                             selected = category == label,
                             onClick = { category = label },
@@ -283,12 +288,6 @@ fun CoverScreen(
 private fun ProductRow(
     product: GroceryProduct, saved: Boolean, onToggleSaved: () -> Unit,
 ) {
-    val savingsPercent = if (product.originalPriceCents > 0) {
-        ((product.originalPriceCents - product.priceCents) * 100f / product.originalPriceCents)
-            .roundToInt().coerceAtLeast(0)
-    } else {
-        0
-    }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("dealCard_${product.id}"),
         shape = RoundedCornerShape(14.dp),
@@ -303,22 +302,9 @@ private fun ProductRow(
                 Modifier.size(width = 112.dp, height = 116.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFFF4F6F2)),
+                contentAlignment = Alignment.Center,
             ) {
-                ProductArtwork(product.id, Modifier.fillMaxSize().padding(8.dp))
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                    shape = CircleShape,
-                    color = DealsSoftGreen,
-                ) {
-                    Text(
-                        "SAVE $savingsPercent%",
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                        color = DealsGreen,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                }
+                DealsIcon(categorySymbol(product.category), DealsGreen, Modifier.size(52.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -354,23 +340,18 @@ private fun ProductRow(
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        money(product.priceCents),
-                        color = DealsGreen,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        money(product.originalPriceCents),
-                        color = DealsMuted,
-                        fontSize = 12.sp,
-                        textDecoration = TextDecoration.LineThrough,
-                        modifier = Modifier.padding(bottom = 2.dp),
-                    )
+                if (product.description.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(product.description, color = DealsMuted, fontSize = 12.sp, maxLines = 2)
                 }
+                Spacer(Modifier.height(10.dp))
+                // No typed prices: they go stale, and the live price is on Amazon (backlog #53).
+                Text(
+                    "See today's price",
+                    color = DealsGreen,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
             }
         }
     }
@@ -492,7 +473,7 @@ private fun SavedEmptyPreview() = CoverMockup(tab = CoverTab.Saved)
 
 @Preview(name = "Saved - selected deals", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
 @Composable
-private fun SavedDealsPreview() = CoverMockup(tab = CoverTab.Saved, savedIds = setOf("strawberries", "milk"))
+private fun SavedDealsPreview() = CoverMockup(tab = CoverTab.Saved, savedIds = setOf("B0BS1QCFHX", "B0CSDVLYVS"))
 
 @Preview(name = "Settings - signed out", group = "Cover app", showBackground = true, widthDp = 393, heightDp = 852)
 @Composable

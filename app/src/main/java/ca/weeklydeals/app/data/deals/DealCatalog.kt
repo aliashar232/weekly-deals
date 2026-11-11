@@ -2,13 +2,17 @@ package ca.weeklydeals.app.data.deals
 
 import kotlinx.coroutines.CancellationException
 
+/**
+ * One hand-picked Amazon.ca product in the cover catalogue (backlog #53). It carries no price:
+ * a typed price goes stale, so the card says "See today's price" and Amazon shows the live one.
+ */
 data class GroceryDeal(
     val id: String,
+    val asin: String,
     val name: String,
     val unit: String,
     val category: String,
-    val priceCents: Int,
-    val originalPriceCents: Int,
+    val description: String,
 )
 
 enum class DealOrigin(val label: String) {
@@ -28,11 +32,38 @@ interface DealCache {
     fun write(deals: List<GroceryDeal>)
 }
 
+/** Amazon product IDs are 10 upper-case letters or digits. */
+private val ASIN = Regex("^[A-Z0-9]{10}$")
+
+fun isValidAsin(asin: String): Boolean = ASIN.matches(asin)
+
+/** Bundled copy of the starter catalogue, so the cover stays real with no backend and no cache. */
 object DemoDeals {
     val products: List<GroceryDeal> = listOf(
-        GroceryDeal("strawberries", "Strawberries", "1 lb container", "Produce", 299, 449),
-        GroceryDeal("milk", "Whole Milk", "1 gallon", "Dairy", 349, 499),
-        GroceryDeal("bread", "Whole Grain Bread", "24 oz", "Bakery", 219, 349),
+        GroceryDeal(
+            id = "B0BS1QCFHX",
+            asin = "B0BS1QCFHX",
+            name = "Sony WH-CH720N Headphones",
+            unit = "Wireless, noise cancelling",
+            category = "Electronics",
+            description = "Lightweight over-ear headphones with noise cancelling and a built-in microphone.",
+        ),
+        GroceryDeal(
+            id = "B0CSDVLYVS",
+            asin = "B0CSDVLYVS",
+            name = "Pampers Swaddlers Diapers",
+            unit = "Choose size and count",
+            category = "Baby",
+            description = "Soft diapers for newborns and babies. Pick the size and pack count on Amazon.",
+        ),
+        GroceryDeal(
+            id = "B08D6J85L8",
+            asin = "B08D6J85L8",
+            name = "Tcamp Multicolour Christmas Lights",
+            unit = "Waterproof, connectable",
+            category = "Holiday",
+            description = "Colourful string lights for the tree, windows or porch. Link several strings together.",
+        ),
     )
 }
 
@@ -64,8 +95,7 @@ class DealRepository(
 
     private fun List<GroceryDeal>.validated(): List<GroceryDeal> =
         distinctBy(GroceryDeal::id).filter { deal ->
-            deal.id.isNotBlank() && deal.name.isNotBlank() && deal.unit.isNotBlank() &&
-                deal.category.isNotBlank() && deal.priceCents >= 0 &&
-                deal.originalPriceCents >= deal.priceCents
+            deal.id.isNotBlank() && isValidAsin(deal.asin) && deal.name.isNotBlank() &&
+                deal.category.isNotBlank()
         }
 }

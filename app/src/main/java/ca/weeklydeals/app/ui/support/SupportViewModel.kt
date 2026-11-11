@@ -69,10 +69,18 @@ class SupportViewModel(
             thread = opened
             caseId = opened.remoteId
             opened.remoteId?.let { listen(it) }
-            messages.observeMessages(opened.id).collect { stored ->
-                mutableState.update { state ->
-                    state.copy(messages = stored.map { it.toUiModel() }, isLoading = false)
+            try {
+                messages.observeMessages(opened.id).collect { stored ->
+                    mutableState.update { state ->
+                        state.copy(messages = stored.map { it.toUiModel() }, isLoading = false)
+                    }
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Quick Exit closes the database while this may still be reading it ("Database is
+                // closed"); uncaught, that crashed the app. Show the usual message instead.
+                mutableState.update { it.copy(isLoading = false, errorMessage = OPEN_ERROR) }
             }
         }
     }

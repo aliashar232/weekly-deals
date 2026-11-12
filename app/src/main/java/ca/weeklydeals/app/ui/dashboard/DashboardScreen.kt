@@ -99,6 +99,7 @@ private enum class DashboardDestination(
     ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
+    AlertReceipts(R.string.alert_receipts_title),
     Medical(R.string.preparation_medical_title),
     SafetyPlan(R.string.preparation_plan_title),
 }
@@ -110,6 +111,7 @@ private data class DashboardFeature(
 )
 
 private val dashboardFeatures = listOf(
+    DashboardFeature(R.string.alert_receipts_title, DashboardIcon.Messages, DashboardDestination.AlertReceipts),
     DashboardFeature(R.string.preparation_medical_title, DashboardIcon.Notes, DashboardDestination.Medical),
     DashboardFeature(R.string.preparation_plan_title, DashboardIcon.Notes, DashboardDestination.SafetyPlan),
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
@@ -129,6 +131,7 @@ private val dashboardFeatures = listOf(
 fun DashboardScreen(
     onQuickExit: () -> Unit,
     startInDocuments: Boolean = false,
+    alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
     startInSafetyPlan: Boolean = false,
     safetyPlanLinks: ca.weeklydeals.app.ui.preparation.SafetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(),
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
@@ -164,6 +167,7 @@ fun DashboardScreen(
     onAcceptTrustedContactInvite: (String) -> Unit = {},
     onRefreshTrustedContactPairings: () -> Unit = {},
     chatState: ChatUiState = ChatUiState(),
+    voiceChatContext: ca.weeklydeals.app.data.voice.VoiceChatContext? = null,
     onSendChatMessage: (String) -> Unit = {},
     onSelectChatExpiry: (ChatExpiryOption) -> Unit = {},
     onSelectChatThread: (String) -> Unit = {},
@@ -320,6 +324,11 @@ fun DashboardScreen(
                     }
                 }
             }
+        } else if (destination == DashboardDestination.AlertReceipts) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.preparation_back)) }
+                alertReceiptsContent?.invoke(Modifier.weight(1f)) ?: Text("Alert acknowledgments unavailable.")
+            }
         } else if (destination == DashboardDestination.Documents) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
@@ -437,6 +446,7 @@ fun DashboardScreen(
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
                 }
                 ChatScreen(
+                    voiceContext = voiceChatContext,
                     state = chatState,
                     onSendMessage = onSendChatMessage,
                     onSelectExpiry = onSelectChatExpiry,

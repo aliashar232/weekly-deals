@@ -2,7 +2,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
 import { requireRole } from "./auth";
 
-const FIELDS = ["situationSummary", "documentsToGather", "medicalInfo"];
+const FIELDS = ["situationSummary", "documentsToGather", "medicalInfo", "emergencyAddress"];
 
 function requireProfileRole(request: CallableRequest, role: "survivor" | "trusted"): Promise<string> {
   return requireRole(request, role, "Account role cannot access this profile.");

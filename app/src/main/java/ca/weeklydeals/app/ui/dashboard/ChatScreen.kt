@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ data class ChatUiState(
 fun ChatScreen(
     state: ChatUiState,
     onSendMessage: (String) -> Unit,
+    voiceContext: ca.weeklydeals.app.data.voice.VoiceChatContext? = null,
     onSelectThread: (String) -> Unit = {},
     onRefreshPairings: () -> Unit = {},
     onOpenContacts: () -> Unit = {},
@@ -101,6 +103,7 @@ fun ChatScreen(
     onSelectExpiry: (ChatExpiryOption) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var voiceBusy by remember(state.selectedThreadId) { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     // A new id per thread: changing thread ends the dictation, so speech can't land in another chat.
     val dictationField = "chat_${state.selectedThreadId}"
@@ -116,7 +119,7 @@ fun ChatScreen(
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Button(onClick = onOpenArchive, modifier = Modifier.testTag("openArchives")) { Text(stringResource(R.string.chat_archives)) }
-            TextButton(onClick = onArchiveConversation, enabled = state.selectedThreadId != null && !state.isSending && !state.isRefreshingPairings,
+            TextButton(onClick = onArchiveConversation, enabled = state.selectedThreadId != null && !state.isSending && !voiceBusy && !state.isRefreshingPairings,
                 modifier = Modifier.testTag("archiveConversation")) { Text(stringResource(R.string.chat_archive_conversation)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,7 +147,7 @@ fun ChatScreen(
                 FilterChip(
                     selected = state.selectedExpiry == option,
                     onClick = { onSelectExpiry(option) },
-                    enabled = !state.isSending,
+                    enabled = !state.isSending && !voiceBusy,
                     label = { Text(stringResource(option.labelRes)) },
                     modifier = Modifier.testTag("chatExpiry_${option.name}"),
                 )
@@ -182,7 +185,7 @@ fun ChatScreen(
                     FilterChip(
                         selected = thread.id == state.selectedThreadId,
                         onClick = { draft = ""; onSelectThread(thread.id) },
-                        enabled = !state.isSending && !state.isRefreshingPairings,
+                        enabled = !state.isSending && !voiceBusy && !state.isRefreshingPairings,
                         label = { Text(thread.label) },
                         modifier = Modifier.testTag("chatThread_${thread.id}"),
                     )
@@ -240,11 +243,16 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(state.messages, key = ChatMessageUiModel::id) { message ->
-                    ChatMessageBubble(message)
+                    ChatMessageBubble(message, voiceContext.takeIf { !voiceBusy && !state.isSending })
                 }
             }
         }
 
+        key(state.selectedThreadId) {
+            ca.weeklydeals.app.ui.voice.VoiceComposer(voiceContext,
+                enabled = state.canSend && !state.isSending && !state.isRefreshingPairings,
+                dictating = dictating, onBusy = { voiceBusy = it })
+        }
         DictationStatus(dictationField, Modifier.padding(horizontal = 18.dp))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -254,11 +262,11 @@ fun ChatScreen(
                 value = draft,
                 onValueChange = { draft = it },
                 readOnly = dictating,
-                trailingIcon = dictationIcon(dictationField, draft, { draft = it }, enabled = !state.isSending),
+                trailingIcon = dictationIcon(dictationField, draft, { draft = it }, enabled = !state.isSending && !voiceBusy),
                 modifier = Modifier.weight(1f).testTag("chatMessageInput"),
                 placeholder = { Text(stringResource(R.string.chat_write_message)) },
                 maxLines = 4,
-                enabled = !state.isSending,
+                enabled = !state.isSending && !voiceBusy,
                 shape = RoundedCornerShape(16.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -270,7 +278,7 @@ fun ChatScreen(
                         draft = ""
                     }
                 },
-                enabled = draft.isNotBlank() && !dictating && !state.isSending && !state.isRefreshingPairings && state.canSend,
+                enabled = draft.isNotBlank() && !voiceBusy && !dictating && !state.isSending && !voiceBusy && !state.isRefreshingPairings && state.canSend,
                 modifier = Modifier.height(52.dp).testTag("chatSendButton"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
@@ -282,7 +290,7 @@ fun ChatScreen(
 }
 
 @Composable
-private fun ChatMessageBubble(message: ChatMessageUiModel) {
+private fun ChatMessageBubble(message: ChatMessageUiModel, voiceContext: ca.weeklydeals.app.data.voice.VoiceChatContext? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
@@ -299,7 +307,9 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
             border = androidx.compose.foundation.BorderStroke(1.dp, DealsBorder),
         ) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
-                Text(message.body, color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                if (message.body.startsWith(ca.weeklydeals.app.data.voice.VoiceEnvelope.PREFIX))
+                    ca.weeklydeals.app.ui.voice.VoiceMessageContent(message.body, message.id, message.outgoing, message.status, voiceContext)
+                else Text(message.body, color = DealsText, style = MaterialTheme.typography.bodyMedium)
                 if (message.expiresAt != null) {
                     Text(
                         stringResource(R.string.chat_expires_at, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(message.expiresAt))),
@@ -323,6 +333,7 @@ private fun ChatMessageBubble(message: ChatMessageUiModel) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             stringResource(when (message.status) {
+                                DeliveryStatus.UPLOADING -> R.string.voice_uploading
                                 DeliveryStatus.PENDING -> R.string.chat_saved_locally
                                 DeliveryStatus.SENT -> R.string.chat_sent
                                 DeliveryStatus.FAILED -> R.string.chat_not_sent

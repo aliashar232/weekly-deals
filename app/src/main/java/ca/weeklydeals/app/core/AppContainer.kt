@@ -189,6 +189,11 @@ class AppContainer(private val context: Context) {
         startPushRegistration()
         appScope.launch { registration.onNewToken(token) }
     }
+    val voiceMessagingService: ca.weeklydeals.app.data.voice.VoiceMessagingService?
+        get() = firebaseClients?.let { clients -> clients.storage?.let { storage ->
+            ca.weeklydeals.app.data.voice.VoiceMessagingService(storage, clients.auth, File(context.noBackupFilesDir, "voice_pending"))
+        } }
+
     val profileSharing: FirebaseProfileSharing?
         get() = firebaseClients?.let { FirebaseProfileSharing(it.firestore, it.auth) }
 
@@ -215,7 +220,11 @@ class AppContainer(private val context: Context) {
     val trustedDashboardGateway: TrustedDashboardGateway?
         get() = firebasePairingDataSource?.let { pairing ->
             profileSharing?.let { sharing -> FirebaseTrustedDashboardSource(pairing, sharing,
-                firebaseClients?.let { FirebaseTrustedAlertSource(it.firestore, it.auth) }) }
+                firebaseClients?.let { FirebaseTrustedAlertSource(it.firestore, it.auth) { id ->
+                    val data = FirebaseCallableInvoker(it.functions).call("acknowledgeAlert", mapOf("alertId" to id)) as? Map<*, *>
+                    if (data?.get("acknowledged") == true) ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Acknowledged
+                    else ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Unavailable
+                } }) }
         }
 
     /** The survivor's opt-in last-seen sharing (#31.3); off by default on the server. */

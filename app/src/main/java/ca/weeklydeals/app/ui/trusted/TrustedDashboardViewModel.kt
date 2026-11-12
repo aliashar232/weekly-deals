@@ -168,6 +168,7 @@ class TrustedDashboardViewModel(
 internal val SHARED_FIELD_LABELS = linkedMapOf(
     "situationSummary" to R.string.trusted_field_situation,
     "documentsToGather" to R.string.trusted_field_documents,
+    "emergencyAddress" to R.string.emergency_address,
     "medicalInfo" to R.string.trusted_field_medical,
 )
 

@@ -59,7 +59,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.SafetyPlanContactEntity::class,
         ca.weeklydeals.app.data.local.entity.NearbyPlaceEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -161,9 +161,27 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Both shipped v8 layouts converge here without replacing any existing rows. */
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_7_8.migrate(db)
+                val hasAddress = db.query("PRAGMA table_info(profile)").use { columns ->
+                    val nameIndex = columns.getColumnIndexOrThrow("name")
+                    var found = false
+                    while (columns.moveToNext()) {
+                        if (columns.getString(nameIndex) == "emergencyAddress") found = true
+                    }
+                    found
+                }
+                if (!hasAddress) {
+                    db.execSQL("ALTER TABLE profile ADD COLUMN emergencyAddress TEXT NOT NULL DEFAULT ''")
+                }
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
         )
 
         /**

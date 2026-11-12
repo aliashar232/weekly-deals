@@ -24,6 +24,21 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == ownerUid;
     }
 
+    // Voice audio is application-encrypted; keys exist only inside encrypted messages.
+    match /voiceNotes/{conversationId}/{senderUid}/{voiceId} {
+      function member() {
+        return request.auth != null && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.members;
+      }
+      allow read: if member();
+      allow create: if resource == null && member() && request.auth.uid == senderUid
+        && !firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.get('cloudErasePending', false)
+        && voiceId.matches('^[A-Za-z0-9_-]{8,80}$')
+        && request.resource.size >= 29 && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType == 'application/octet-stream';
+      allow update: if false;
+      allow delete: if member() && request.auth.uid == senderUid;
+    }
+
     // Default deny for everything not defined above.
     match /{allPaths=**} {
       allow read, write: if false;

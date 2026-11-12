@@ -11,4 +11,6 @@ data class ProfileEntity(
     val documentsToGather: String = "",
     val medicalInfo: String = "",
     val sharedFields: Set<String> = emptySet(),
+    @androidx.room.ColumnInfo(defaultValue = "''")
+    val emergencyAddress: String = "",
 )

@@ -21,6 +21,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -232,6 +233,17 @@ class SupportViewModelTest {
         store.clear()
 
         assertEquals(1, gateway.removed)
+    }
+
+    @Test
+    fun `a database closed by Quick Exit while reading messages shows an error instead of crashing`() = runTest {
+        // Room's flow fails like this when lock() closes the database mid-read.
+        every { messages.observeMessages(THREAD) } returns flow { throw IllegalStateException("Database is closed") }
+
+        val support = viewModel()
+
+        assertFalse(support.state.value.isLoading)
+        assertNotNull(support.state.value.errorMessage)
     }
 
     private companion object {

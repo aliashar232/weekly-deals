@@ -126,8 +126,8 @@ class CloudOutboxSender(
     companion object {
         const val TIMEOUT_MS = 15_000L
 
-        // NOT_FOUND is not here: for a callable it means the function is not deployed (the Spark
-        // plan), which deploying fixes, so an SOS keeps retrying instead of being given up.
+        // NOT_FOUND is not here: for a callable it means the function is not deployed on this
+        // project, which deploying fixes, so an SOS keeps retrying instead of being given up.
         private val PERMANENT_FUNCTIONS = setOf(
             FirebaseFunctionsException.Code.INVALID_ARGUMENT,
             FirebaseFunctionsException.Code.PERMISSION_DENIED,

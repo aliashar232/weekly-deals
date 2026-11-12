@@ -1,8 +1,10 @@
-# Optional backend: Cloud Functions and Security Rules
+# Backend: Cloud Functions and Security Rules
 
-This folder contains optional Cloud Functions (TypeScript, Node 22) and their tests. Security Rules live in `../firebase/`, and the emulator config is in `../firebase.json`. Everything runs locally against the Firebase Local Emulator Suite using the `demo-deals` project, which can never touch a real Firebase project.
+This folder contains the Cloud Functions (TypeScript, Node 22, region `northamerica-northeast1`) and their tests. Security Rules live in `../firebase/`, and the emulator config is in `../firebase.json`. The tests run locally against the Firebase Local Emulator Suite using the `demo-deals` project, which can never touch a real Firebase project.
 
-The Android app uses Firebase Authentication and Firestore directly for account roles, trusted-contact invites, pairings, encrypted messages, and selected profile sharing. Those flows remain Spark-compatible and do not call the legacy role/pairing/profile functions. Story 20's optional encrypted remote document sharing uses only its document callables and Storage; local private imports/previews do not need that service. Notifications retain their existing message trigger. A live deployment of these optional services requires the team's approved billing-enabled backend and Storage setup; this integration does not deploy services or change live configuration. Without a configured document bucket, authentication/pairing remain available and the document UI reports remote sharing as unavailable.
+The team project is on the Blaze plan, and these functions are deployed there with the Firestore rules and indexes (`firebase deploy --only functions,firestore:rules,firestore:indexes,storage --project <project-id>` from the repository root). Deploying Functions needs Blaze; a project on the free Spark plan can still take the rules and indexes.
+
+The Android app uses Firebase Authentication and Firestore directly for account roles, trusted-contact invites, pairings, encrypted messages, and selected profile sharing. Those flows need no Cloud Functions and do not call the legacy role/pairing/profile functions. SOS alerts, live location, support cases, admin operations, last-seen and data erasure call the deployed callables. Story 20's optional encrypted remote document sharing uses only its document callables and Storage; local private imports/previews do not need that service. Notifications retain their existing message trigger. The team project's Storage bucket is `com-example-myfirstapp-fb6da.firebasestorage.app` in `northamerica-northeast1`; deploy its rules with `firebase deploy --only storage`. Without a configured document bucket, authentication/pairing remain available and the document UI reports remote sharing as unavailable.
 
 ## Setup
 
@@ -28,7 +30,7 @@ The Android app uses Firebase Authentication and Firestore directly for account 
 
 ## Legacy callable account roles (design doc 3.2.4)
 
-These callable functions are retained for local emulator tests and a future billing-enabled deployment. The Spark app instead stores a self-selected `survivor` or `trusted` role in `users/{uid}`; Firestore rules prohibit clients from creating an `admin` role or changing a role later. No email or other personal data is stored in that document.
+These callable functions are deployed and covered by emulator tests. Admins call `setRole` from the app, but sign-up does not call `completeSignUp` yet; it instead stores a self-selected `survivor` or `trusted` role in `users/{uid}`; Firestore rules prohibit clients from creating an `admin` role or changing a role later. No email or other personal data is stored in that document.
 
 | Callable | Who may call | Errors |
 | --- | --- | --- |
@@ -36,11 +38,11 @@ These callable functions are retained for local emulator tests and a future bill
 | `setRole({ uid, role })` | Admins only (see [Admin access](#admin-access-and-mfa)). `role` is `"survivor"`, `"trusted"` or `"admin"`. An admin can't change their own role. Keeps the account's other claims, mirrors `users/{uid}.role` and writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `failed-precondition` (own role), `not-found` |
 | `setAdminRole({ uid })` | Admins only. Same as `setRole` with `role: "admin"`, kept for existing callers. Writes an `auditLog` entry. | `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found` |
 
-The callable flow above is not used by the Spark app.
+Because sign-up skips `completeSignUp`, survivor and trusted roles are not custom claims as design doc 3.2.4 describes; moving sign-up onto it is a separate story.
 
 ## Legacy callable trusted-contact flow and encrypted messages
 
-The callable flow below remains for local emulator tests and is not used by the Spark app. The app creates direct Firestore invites using a 20-character random code, stores only its SHA-256 hash, and uses Firestore rules to restrict redemption and pairing. Contact names, phone numbers, email addresses, and private notes stay in the phone's SQLCipher database. Firestore stores the opaque local contact id, Firebase UIDs, and public message keys only.
+The callable flow below is deployed and covered by emulator tests, but the app does not use it; only `listTrustedContactPairings` is called, for last-seen. The app creates direct Firestore invites using a 20-character random code, stores only its SHA-256 hash, and uses Firestore rules to restrict redemption and pairing. Contact names, phone numbers, email addresses, and private notes stay in the phone's SQLCipher database. Firestore stores the opaque local contact id, Firebase UIDs, and public message keys only.
 
 | Callable | Who may call | Result |
 | --- | --- | --- |

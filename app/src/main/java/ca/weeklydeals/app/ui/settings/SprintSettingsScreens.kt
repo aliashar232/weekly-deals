@@ -65,6 +65,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.local.entity.UnlockAttemptEntity
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.satellite.CompactSos
 import ca.weeklydeals.app.data.settings.HiddenAppLanguage
 import ca.weeklydeals.app.data.settings.HiddenAppTheme
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
@@ -123,6 +124,7 @@ internal fun hiddenAppConfiguration(deviceConfiguration: Configuration, language
 fun SprintSettingsScreen(
     onChangePin: () -> Unit,
     onAlertCode: () -> Unit,
+    onSosMessage: () -> Unit,
     onLoginHistory: () -> Unit,
     onLanguage: () -> Unit,
     onTheme: () -> Unit,
@@ -135,6 +137,7 @@ fun SprintSettingsScreen(
         Text(stringResource(R.string.settings_security_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
         SprintSettingsEntry(R.string.settings_change_pin, R.string.settings_change_pin_detail, "settingsChangePin", onChangePin)
         SprintSettingsEntry(R.string.settings_alert_code, R.string.settings_alert_code_detail, "settingsAlertCode", onAlertCode)
+        SprintSettingsEntry(R.string.settings_sos_message, R.string.settings_sos_message_detail, "settingsSosMessage", onSosMessage)
         SprintSettingsEntry(R.string.settings_history, R.string.settings_history_detail, "settingsLoginHistory", onLoginHistory)
         SprintSettingsEntry(R.string.settings_language, R.string.settings_language_detail, "settingsLanguage", onLanguage)
         SprintSettingsEntry(R.string.settings_theme, R.string.settings_theme_detail, "settingsTheme", onTheme)
@@ -398,6 +401,143 @@ fun TriggerPhraseRoute(
             PhraseListeningToggle(phraseListeningUi(savedPhrase, micGranted, listening), onListeningChange)
         }
     }
+}
+
+/**
+ * The short message in the compact satellite SOS (47.3, design doc 3.2.5.a.i): a preset or the
+ * survivor's own words. It is chosen ahead of time because an SOS from the cover (alert code,
+ * sound countdown) has no screen to ask on.
+ */
+@Composable
+fun SosMessageRoute(settings: PrivateSettingsStore, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    val savedMessage = settings.state.collectAsStateWithLifecycle().value.sosMessage
+    val presets = SOS_MESSAGE_PRESETS.map { stringResource(it) }
+    val customChoice = presets.size
+    var choice by remember { mutableStateOf<Int?>(null) }
+    var custom by remember { mutableStateOf("") }
+    var ready by remember(settings) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var invalid by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(settings, retry) {
+        failed = false
+        try {
+            settings.load()
+            val selection = sosMessageSelection(settings.state.value.sosMessage, presets)
+            choice = selection.choice
+            custom = selection.custom
+            ready = true
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
+    }
+    fun select(option: Int) {
+        choice = option
+        saved = false
+        invalid = false
+    }
+    fun save() {
+        if (busy) return
+        val message = sosMessageToSave(choice, presets, custom)
+        invalid = message == null
+        if (message == null) return
+        scope.launch {
+            busy = true
+            failed = false
+            saved = false
+            try {
+                settings.setSosMessage(message)
+                if (choice == customChoice) custom = settings.state.value.sosMessage
+                saved = true
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true } finally { busy = false }
+        }
+    }
+    SettingsColumn(modifier) {
+        Text(stringResource(R.string.settings_sos_message_intro), color = DealsText)
+        Text(stringResource(R.string.settings_sos_message_simulated), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        if (!ready && failed) {
+            ErrorText(R.string.settings_load_error)
+            OutlinedButton(onClick = { retry++ }) { Text(stringResource(R.string.settings_retry)) }
+        } else if (!ready) CircularProgressIndicator() else {
+            Text(
+                stringResource(R.string.settings_sos_message_current, savedMessage.ifEmpty { CompactSos.DEFAULT_MESSAGE }),
+                color = DealsGreen,
+                modifier = Modifier.testTag("sosMessageCurrent"),
+            )
+            presets.forEachIndexed { index, preset ->
+                SosMessageOption(preset, choice == index, !busy, "sosMessagePreset$index") { select(index) }
+            }
+            SosMessageOption(stringResource(R.string.settings_sos_message_custom), choice == customChoice, !busy, "sosMessageCustomChoice") {
+                select(customChoice)
+            }
+            if (choice == customChoice) {
+                OutlinedTextField(
+                    value = custom,
+                    onValueChange = { custom = it.take(CompactSos.MAX_MESSAGE_CHARS); saved = false; invalid = false },
+                    label = { Text(stringResource(R.string.settings_sos_message_custom_label)) },
+                    supportingText = { Text(stringResource(R.string.settings_sos_message_count, custom.length, CompactSos.MAX_MESSAGE_CHARS)) },
+                    maxLines = 3,
+                    enabled = !busy,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth().testTag("sosMessageCustom"),
+                )
+            }
+            if (invalid) ErrorText(R.string.settings_sos_message_invalid)
+            if (failed) ErrorText(R.string.settings_save_error)
+            if (saved) Text(stringResource(R.string.settings_saved), color = DealsGreen, modifier = Modifier.testTag("sosMessageSaved"))
+            Button(onClick = ::save, enabled = !busy && choice != null, modifier = Modifier.fillMaxWidth().testTag("sosMessageSave")) {
+                Text(stringResource(R.string.settings_save))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SosMessageOption(label: String, selected: Boolean, enabled: Boolean, tag: String, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.RadioButton, onClick = onSelect).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect, enabled = enabled)
+        Text(label, Modifier.weight(1f))
+    }
+}
+
+/** The preset satellite SOS messages (47.3), shown in the hidden app's language. */
+internal val SOS_MESSAGE_PRESETS = listOf(
+    R.string.settings_sos_message_preset_help,
+    R.string.settings_sos_message_preset_call,
+    R.string.settings_sos_message_preset_come,
+    R.string.settings_sos_message_preset_check,
+)
+
+/** [choice] is a preset's index, `presets.size` for "Write my own", or null for nothing selected. */
+internal data class SosMessageSelection(val choice: Int?, val custom: String)
+
+/**
+ * What the screen selects for the [saved] message: its preset, or "Write my own" holding it. With
+ * nothing saved, the default is selected when it is one of the [presets] (always in English).
+ * Presets are compared as sent, so "mí" in a Spanish preset matches a saved "mi".
+ */
+internal fun sosMessageSelection(saved: String, presets: List<String>): SosMessageSelection {
+    val current = saved.ifEmpty { CompactSos.DEFAULT_MESSAGE }
+    val preset = presets.map(CompactSos::normaliseMessage).indexOf(current)
+    return when {
+        preset >= 0 -> SosMessageSelection(preset, "")
+        saved.isNotEmpty() -> SosMessageSelection(presets.size, saved)
+        else -> SosMessageSelection(null, "")
+    }
+}
+
+/** The message to save for [choice] (see [SosMessageSelection]), or null if it can't be sent. */
+internal fun sosMessageToSave(choice: Int?, presets: List<String>, custom: String): String? {
+    val message = when (choice) {
+        null -> return null
+        presets.size -> custom
+        else -> presets.getOrNull(choice) ?: return null
+    }
+    return CompactSos.normaliseMessage(message).takeIf(CompactSos::isValidMessage)
 }
 
 /** What the "Listen for my phrase" switch shows (39.3); pure, so its states are unit tested. */

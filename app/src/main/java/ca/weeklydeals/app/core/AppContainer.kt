@@ -268,7 +268,8 @@ class AppContainer(private val context: Context) {
     val outboxQueue: OutboxQueue by lazy {
         OutboxQueue({ outboxDatabase.outboxDao }, ::currentUid, OutboxScheduler(context)::enqueue,
             medicalForAlert = { preparation?.medicalForAlert() },
-            needsSatellite = { networkCheck.current().needsSatellite })
+            needsSatellite = { networkCheck.current().needsSatellite },
+            satelliteMessage = { privateSettingsStore.sosMessage() })
     }
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */

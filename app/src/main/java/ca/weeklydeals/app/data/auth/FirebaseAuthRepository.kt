@@ -21,10 +21,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AuthRepository] backed by Firebase Authentication and Firestore. A plain sign-up saves its
- * role in users/{uid} directly, which works on Firebase's free Spark plan without Cloud Functions.
+ * role in users/{uid} directly, without calling Cloud Functions.
  * Logs only the operation and error type, never emails, passwords, invite codes or messages.
  *
- * A trusted sign-up with an invite code (#10) redeems the Spark-compatible Firestore invite,
+ * A trusted sign-up with an invite code (#10) redeems the Firestore-only invite,
  * creates the role, and creates the pairing and conversation in one atomic batch. The pairing
  * source is injected so account creation stays independent of Firebase implementation details.
  */

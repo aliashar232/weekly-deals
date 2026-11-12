@@ -27,9 +27,13 @@ import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.KeyGenerator
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNoException
@@ -53,6 +57,8 @@ class ScreenPrivacyTest {
     private val models = ViewModelStore()
     private lateinit var fixtureDir: File
     private lateinit var recordingDir: File
+    @Volatile private var openStore: () -> Unit = {}
+    @Volatile private var closeStore: () -> Unit = {}
 
     @Before fun prepareIsolatedFictionalApp() {
         fixtureDir = Files.createTempDirectory(context.cacheDir.toPath(), "screen-privacy-").toFile()
@@ -70,7 +76,8 @@ class ScreenPrivacyTest {
                 WeeklyDealsApp(
                     authViewModel = auth,
                     passcodeGate = gate,
-                    onUnlock = {},
+                    onUnlock = { openStore() },
+                    onLock = { closeStore() },
                     onPrivacyChanged = { secure ->
                         if (secure) ui.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         else ui.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -91,6 +98,57 @@ class ScreenPrivacyTest {
             check(recordingDir.canonicalFile.parentFile == (context.externalCacheDir ?: context.cacheDir).canonicalFile)
             check(recordingDir.name.startsWith("screen-privacy-video-"))
             recordingDir.deleteRecursively()
+        }
+    }
+
+    @Test fun repeatedSearchWhilePinUnlockIsOpeningDoesNotDiscardTheUnlock() {
+        val opening = CountDownLatch(1)
+        val finishOpening = CountDownLatch(1)
+        val opens = AtomicInteger()
+        openStore = {
+            opens.incrementAndGet()
+            opening.countDown()
+            check(finishOpening.await(30, TimeUnit.SECONDS)) { "Test did not release its fictional store" }
+        }
+        try {
+            ui.onNodeWithTag("grocerySearch").performTextReplacement("#$TEST_PIN")
+            ui.onNodeWithTag("submitSearch").performClick()
+            assertTrue("The fictional store should start opening", opening.await(30, TimeUnit.SECONDS))
+            // The PIN is deliberately cleared from the cover immediately. A second tap submits
+            // an empty field; it must not invalidate the correct unlock already in progress.
+            ui.onNodeWithTag("submitSearch").performClick()
+            finishOpening.countDown()
+            ui.waitUntil(15_000) { ui.onAllNodesWithTag("quickExitButton").fetchSemanticsNodes().isNotEmpty() }
+            ui.waitForIdle()
+            assertEquals(1, opens.get())
+            assertSecureFlag(expected = true)
+        } finally {
+            finishOpening.countDown()
+        }
+    }
+
+    @Test fun editingSearchWhilePinUnlockIsOpeningKeepsTheCoverAndClosesTheStore() {
+        val opening = CountDownLatch(1)
+        val finishOpening = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        openStore = {
+            opening.countDown()
+            check(finishOpening.await(30, TimeUnit.SECONDS)) { "Test did not release its fictional store" }
+        }
+        closeStore = { closed.countDown() }
+        try {
+            ui.onNodeWithTag("grocerySearch").performTextReplacement("#$TEST_PIN")
+            ui.onNodeWithTag("submitSearch").performClick()
+            assertTrue("The fictional store should start opening", opening.await(30, TimeUnit.SECONDS))
+            ui.onNodeWithTag("grocerySearch").performTextReplacement("milk")
+            finishOpening.countDown()
+            assertTrue("Editing the search must close the stale opening", closed.await(15, TimeUnit.SECONDS))
+            ui.waitForIdle()
+            ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
+            assertTrue(ui.onAllNodesWithTag("quickExitButton").fetchSemanticsNodes().isEmpty())
+            assertSecureFlag(expected = false)
+        } finally {
+            finishOpening.countDown()
         }
     }
 

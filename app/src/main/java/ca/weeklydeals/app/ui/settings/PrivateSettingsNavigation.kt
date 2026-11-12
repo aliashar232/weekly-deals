@@ -13,7 +13,7 @@ import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.sound.ListeningStatus
 
-private enum class SettingsPage { Home, History, Language, Theme, Trigger, Microphone, Erase }
+private enum class SettingsPage { Home, SosMessage, History, Language, Theme, Trigger, Microphone, Erase }
 
 @Composable
 fun PrivateSettingsNavigation(
@@ -37,9 +37,10 @@ fun PrivateSettingsNavigation(
             Text(stringResource(R.string.private_back_settings))
         }
         when (page) {
-            SettingsPage.Home -> SprintSettingsScreen(onChangePin, onAlertCode,
+            SettingsPage.Home -> SprintSettingsScreen(onChangePin, onAlertCode, { page = SettingsPage.SosMessage },
                 { page = SettingsPage.History }, { page = SettingsPage.Language }, { page = SettingsPage.Theme },
                 { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f))
+            SettingsPage.SosMessage -> SosMessageRoute(settings, Modifier.weight(1f))
             SettingsPage.History -> if (history != null) LoginHistoryRoute(history, Modifier.weight(1f))
                 else Text(stringResource(R.string.private_history_unavailable))
             SettingsPage.Language -> HiddenLanguageRoute(settings, Modifier.weight(1f))

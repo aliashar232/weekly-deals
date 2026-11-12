@@ -67,7 +67,17 @@ $sprintAdb = 'C:\Users\Ashar\AppData\Local\Android\Sdk\platform-tools\adb.exe'
 & $sprintAdb -s emulator-5554 shell am instrument -w -r -e class ca.weeklydeals.app.ScreenPrivacyTest ca.weeklydeals.app.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-The direct run must discover three tests and report each outcome. Replace the SDK path and device serial for another laptop. On this laptop the final output is saved outside the repository at `C:\Users\Ashar\.codex\visualizations\2026\09\30\01a0f0eb-e87b-78a0-8f42-250181e1b23c\sprint2-api36-native-final.txt`. A native recording is copied through the shell's binary output into an app-owned fixture file before decoding; temporary files are removed afterward.
+The current direct run discovers five tests, including two PIN-submit regressions added on November 3. Report each outcome; the earlier API 36 run above covered the original three tests. Replace the SDK path and device serial for another laptop. On this laptop the final output is saved outside the repository at `C:\Users\Ashar\.codex\visualizations\2026\09\30\01a0f0eb-e87b-78a0-8f42-250181e1b23c\sprint2-api36-native-final.txt`. A native recording is copied through the shell's binary output into an app-owned fixture file before decoding; temporary files are removed afterward.
+
+## PIN retry correction — November 3, 2026
+
+A second Search/IME submission could cancel an accepted PIN while the private store was opening: the PIN field had already been cleared, so the second submission became an empty grocery search and invalidated the first request. Duplicate empty submissions are now ignored while that PIN request is pending. Editing the search, changing tabs, opening the account screen or backgrounding still invalidates a stale request.
+
+- The duplicate-submit regression failed against the original behavior and passed with the fix.
+- The separate edit-during-unlock regression passed: the store closes and the cover stays visible.
+- Focused unit verification passed: 22 PIN gate tests, 5 unlock-operation tests and 11 database migration tests (38 total).
+- The full five-test native class on the current API 37 emulator reported 3 passes, 1 skipped recording check and 1 failed cover-screenshot check. A separate capture of the actual public cover was also entirely black despite no secure window flag. These capture results are not counted as privacy verification; the earlier API 36 results are historical and remain separate.
+- The app was updated in place on the connected emulator. The existing PIN and user records were not reset.
 
 ## Physical casting demonstration
 

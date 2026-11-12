@@ -24,7 +24,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * [needsSatellite] says whether the phone has no cell network right now (47.2). If so, an SOS
  * also queues a compact copy for the simulated satellite channel under the same `clientAlertId`;
- * the server merges both into one alert.
+ * the server merges both into one alert. [satelliteMessage] is the survivor's chosen short message
+ * for that copy (47.3), read only when a copy is queued.
  */
 class OutboxQueue(
     private val outbox: () -> OutboxDao,
@@ -33,6 +34,7 @@ class OutboxQueue(
     private val clock: () -> Long = System::currentTimeMillis,
     private val medicalForAlert: suspend () -> Map<String, String>? = { null },
     private val needsSatellite: () -> Boolean = { false },
+    private val satelliteMessage: suspend () -> String? = { null },
 ) : SosQueue {
 
     /** Alerts that also went to the simulated satellite channel in this process, for the screen. */
@@ -55,7 +57,7 @@ class OutboxQueue(
     private suspend fun queueSatelliteCopy(uid: String, clientAlertId: String, reading: LocationReading?) {
         try {
             if (!needsSatellite()) return
-            val payload = SatelliteSosPayload(uid, CompactSos.from(clientAlertId, reading))
+            val payload = SatelliteSosPayload(uid, CompactSos.from(clientAlertId, reading, satelliteMessageOrDefault()))
             upsert(satelliteClientId(clientAlertId), OutboxKind.SATELLITE_SOS, payload.toJson())
             satelliteAlerts += clientAlertId
         } catch (e: CancellationException) {
@@ -64,6 +66,16 @@ class OutboxQueue(
             // The full SOS still goes out over any connection.
         }
     }
+
+    /** The chosen message, or the default when none is saved or it can't be read or sent. */
+    private suspend fun satelliteMessageOrDefault(): String =
+        try {
+            satelliteMessage()?.takeIf(CompactSos::isValidMessage) ?: CompactSos.DEFAULT_MESSAGE
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CompactSos.DEFAULT_MESSAGE
+        }
 
     override suspend fun awaitOutcome(clientAlertId: String, timeoutMillis: Long): SosOutcome =
         withTimeoutOrNull(timeoutMillis) {

@@ -1,6 +1,7 @@
 package ca.weeklydeals.app.data.repository
 
 import android.database.SQLException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,17 +29,28 @@ class MessageExpiry(
 
     /** Waits for each expiry in turn and deletes it, until the returned job is cancelled. */
     fun start(scope: CoroutineScope): Job = scope.launch {
-        nextExpiry.collectLatest { next ->
-            if (next == null) return@collectLatest
-            delay((next - clock()).coerceAtLeast(0L))
-            try {
-                // Deleting changes the table, so the flow emits the following expiry.
-                deleteExpired(clock())
-            } catch (e: IllegalStateException) {
-                // lock() closed the database; the next unlock sweeps again.
-            } catch (e: SQLException) {
-                // Same as above, raised by SQLCipher.
+        try {
+            nextExpiry.collectLatest { next ->
+                if (next == null) return@collectLatest
+                delay((next - clock()).coerceAtLeast(0L))
+                try {
+                    // Deleting changes the table, so the flow emits the following expiry.
+                    deleteExpired(clock())
+                } catch (e: IllegalStateException) {
+                    // lock() closed the database; the next unlock sweeps again.
+                } catch (e: SQLException) {
+                    // Same as above, raised by SQLCipher.
+                }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: IllegalStateException) {
+            // lock() cancels this job and then closes the database at once (Quick Exit). Room may
+            // still be re-reading the next expiry at that moment and fail with "connection pool
+            // has been closed"; uncaught, that crashed the whole app. The watcher simply stops,
+            // and the next unlock sweeps again.
+        } catch (e: SQLException) {
+            // Same as above, raised by SQLCipher.
         }
     }
 }

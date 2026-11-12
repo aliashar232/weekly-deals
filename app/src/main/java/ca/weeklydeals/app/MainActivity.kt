@@ -1350,7 +1350,7 @@ fun WeeklyDealsApp(
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
                             } catch (error: CancellationException) { throw error }
                             catch (_: Exception) {
-                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = "Contact order could not be saved. Try again.")
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Dynamic("Contact order could not be saved. Try again."))
                             }
                         }
                     },

@@ -3,6 +3,8 @@ package ca.weeklydeals.app
 import android.app.Application
 import androidx.work.Configuration
 import ca.weeklydeals.app.core.AppContainer
+import ca.weeklydeals.app.data.fakecall.AndroidFakeCallAlarms
+import ca.weeklydeals.app.data.fakecall.FakeCallScheduler
 import ca.weeklydeals.app.data.outbox.OutboxScheduler
 import ca.weeklydeals.app.data.outbox.OutboxWorker
 
@@ -16,6 +18,9 @@ import ca.weeklydeals.app.data.outbox.OutboxWorker
  */
 class WeeklyDealsApplication : Application(), Configuration.Provider {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    /** The fake-call scheduler (63.1). Kept apart from the container: it needs no unlocked database. */
+    val fakeCallScheduler: FakeCallScheduler by lazy { FakeCallScheduler(AndroidFakeCallAlarms(this)) }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

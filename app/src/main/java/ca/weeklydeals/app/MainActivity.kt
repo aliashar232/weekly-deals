@@ -100,6 +100,10 @@ import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.ui.alerts.AlertCountdownScreen
 import ca.weeklydeals.app.ui.help.HelpChatScreen
 import ca.weeklydeals.app.ui.help.HelpChatViewModel
+import ca.weeklydeals.app.data.fakecall.FakeCallScheduler
+import ca.weeklydeals.app.ui.fakecall.FakeCallRoute
+import ca.weeklydeals.app.ui.fakecall.FakeCallViewModel
+import ca.weeklydeals.app.ui.fakecall.canUseFullScreenCalls
 import ca.weeklydeals.app.ui.wallet.WalletScreen
 import ca.weeklydeals.app.ui.wallet.WalletViewModel
 import ca.weeklydeals.app.ui.wallet.InMemorySandboxWalletGateway
@@ -236,6 +240,7 @@ class MainActivity : ComponentActivity() {
                         getTrustedDashboardGateway = { container.trustedDashboardGateway },
                         getLastSeenSharing = { container.lastSeenSharing },
                         getWalletGateway = { container.walletGateway },
+                        getFakeCallScheduler = { (application as WeeklyDealsApplication).fakeCallScheduler },
                         onUnlockTrustedVault = container::unlockTrustedVault,
                         offerNotifications = notificationOffer::shouldOffer,
                         onNotificationOfferAnswered = { allow ->
@@ -365,6 +370,8 @@ fun WeeklyDealsApp(
     getLastSeenSharing: () -> LastSeenSharingGateway? = { null },
     /** The Firestore wallet ledger (46.2); null keeps the in-memory sandbox (previews, no Firebase). */
     getWalletGateway: () -> WalletGateway? = { null },
+    /** Schedules the fake incoming call (63.1); needs no unlocked database. */
+    getFakeCallScheduler: () -> FakeCallScheduler? = { null },
     onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
@@ -1174,6 +1181,20 @@ fun WeeklyDealsApp(
                         WalletViewModel(walletGateway ?: InMemorySandboxWalletGateway())
                     }
                     val walletState by wallet.state.collectAsStateWithLifecycle()
+                    val fakeCallScheduler = remember { getFakeCallScheduler() }
+                    val fakeCallContext = LocalContext.current.applicationContext
+                    val fakeCall = if (fakeCallScheduler != null) {
+                        viewModel<FakeCallViewModel>(viewModelStoreOwner = journalOwner) {
+                            FakeCallViewModel(
+                                scheduler = fakeCallScheduler,
+                                canUseFullScreenIntent = fakeCallContext::canUseFullScreenCalls,
+                                notificationsEnabled = {
+                                    fakeCallContext.getSystemService(android.app.NotificationManager::class.java)
+                                        ?.areNotificationsEnabled() != false
+                                },
+                            )
+                        }
+                    } else null
                     DashboardScreen(
                     startInDocuments = pendingDocumentUri != null,
                     startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,
@@ -1242,6 +1263,7 @@ fun WeeklyDealsApp(
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
                     helpContent = { modifier -> HelpChatScreen(helpState, help::send, help::retry, modifier) },
+                    fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, modifier ->
                         CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {

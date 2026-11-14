@@ -84,11 +84,13 @@ service cloud.firestore {
 
     function validSharedFields(fields) {
       return fields is map
-        && fields.keys().hasOnly(['situationSummary', 'documentsToGather', 'medicalInfo'])
+        && fields.keys().hasOnly(['situationSummary', 'documentsToGather', 'medicalInfo', 'emergencyAddress'])
         && (!('situationSummary' in fields.keys())
           || (fields.situationSummary is string && fields.situationSummary.size() <= 4000))
         && (!('documentsToGather' in fields.keys())
           || (fields.documentsToGather is string && fields.documentsToGather.size() <= 4000))
+        && (!('emergencyAddress' in fields.keys())
+          || (fields.emergencyAddress is string && fields.emergencyAddress.size() <= 4000))
         && (!('medicalInfo' in fields.keys())
           || (fields.medicalInfo is string && fields.medicalInfo.size() <= 4000));
     }
@@ -192,6 +194,7 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isMember(conversationId);
         allow create: if isMember(conversationId)
+          && !get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('cloudErasePending', false)
           && request.resource.data.keys().hasOnly(['senderUid', 'body', 'sentAt', 'expiresAt'])
           && request.resource.data.keys().hasAll(['senderUid', 'body', 'sentAt'])
           && request.resource.data.senderUid == request.auth.uid

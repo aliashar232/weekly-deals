@@ -93,4 +93,16 @@ class ProfileContactRepositoryTest {
         }
         assertEquals("+442079460123", ContactRepository.normalizePhone("+44 20 7946 0123"))
     }
+
+    @Test fun emergencyAddressRemainsPrivateUntilSelectedAndIsRemovedOnUnshare() = runTest {
+        val repository = ProfileRepository(db.profileDao)
+        val private = repository.update("summary", "documents", "medical", emergencyAddress = "Test address")
+        assertEquals("Test address", private.emergencyAddress)
+        assertFalse(repository.sharedProjection(private).containsKey("emergencyAddress"))
+        val shared = repository.update("summary", "documents", "medical", setOf("emergencyAddress"), emergencyAddress = "Updated address")
+        assertEquals(mapOf("emergencyAddress" to "Updated address"), repository.sharedProjection(shared))
+        repository.share("emergencyAddress", false)
+        assertTrue(repository.sharedProjection(repository.get()!!).isEmpty())
+        assertEquals("Updated address", repository.get()!!.emergencyAddress)
+    }
 }

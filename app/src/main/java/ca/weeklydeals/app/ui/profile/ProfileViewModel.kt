@@ -73,7 +73,7 @@ class ProfileViewModel(
             mutableState.update { it.copy(busy = true, message = null, error = null) }
             try {
                 val saved = repository.update(profile.situationSummary, profile.documentsToGather,
-                    profile.medicalInfo, profile.sharedFields)
+                    profile.medicalInfo, profile.sharedFields, emergencyAddress = profile.emergencyAddress)
                 mutableState.update { it.copy(profile = saved, pendingPublish = true, message = UiText.Resource(R.string.hidden_saved_on_this_device_eca2)) }
                 publish(saved)
             } catch (error: CancellationException) {

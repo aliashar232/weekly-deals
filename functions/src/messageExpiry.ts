@@ -1,5 +1,7 @@
 import { DocumentReference, getFirestore, QueryDocumentSnapshot, Timestamp } from "firebase-admin/firestore";
 
+import { deleteMessageAudio } from "./voiceCleanup";
+
 const CONVERSATIONS = "conversations";
 const MESSAGES = "messages";
 const USERS = "users";
@@ -19,7 +21,7 @@ const MAX_BATCH_WRITES = 500;
  * field is the plain copy of the expiry that is also encrypted in the body for the phones.
  *
  * The `messages` collection group also holds support case messages; only those under
- * `conversations/` are deleted. Bodies are never read: the query returns only `expiresAt`.
+ * `conversations/` are deleted. Bodies are never read: the query returns only expiry and sender metadata.
  * The TTL policy on the same field (firestore.indexes.json) is a backstop, but Firestore TTL
  * can lag a day and is not emulated, hence this sweep.
  */
@@ -34,7 +36,7 @@ export async function deleteExpiredMessages(now: Date = new Date()): Promise<num
     let query = db.collectionGroup(MESSAGES)
       .where("expiresAt", "<=", cutoff)
       .orderBy("expiresAt")
-      .select("expiresAt")
+      .select("expiresAt", "senderUid")
       .limit(PAGE_SIZE);
     if (after) query = query.startAfter(after);
     const page = await query.get();
@@ -45,6 +47,7 @@ export async function deleteExpiredMessages(now: Date = new Date()): Promise<num
     for (const message of page.docs) {
       const conversation = message.ref.parent.parent;
       if (!conversation || conversation.parent.id !== CONVERSATIONS || conversation.parent.parent !== null) continue;
+      await deleteMessageAudio(conversation.id, message.id, message.get("senderUid"));
       // Inbox entry IDs come from the message (notifications.addInboxEntry). They go before the
       // message, so a sweep cut short never leaves an entry whose message is already gone.
       for (const uid of await membersOf(conversation, membersByConversation)) {

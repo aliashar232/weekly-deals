@@ -20,7 +20,7 @@ const FUNCTIONS_PORT = Number(process.env.FUNCTIONS_PORT ?? 15001);
 /** Admin SDK Firestore, for checking and seeding data behind the functions. */
 export function adminDb() {
   if (getAdminApps().length === 0) {
-    initializeAdminApp({ projectId: PROJECT_ID });
+    initializeAdminApp({ projectId: PROJECT_ID, storageBucket: `${PROJECT_ID}.appspot.com` });
   }
   return getAdminFirestore();
 }

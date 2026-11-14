@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Help content for the offline guide (16.2). Describe only features that work. -->
+    <string name="help_reply_emergency">If you are in danger now, call 911. This guide cannot contact anyone for you.</string>
+    <string name="help_reply_sos">Type your emergency alert code in the cover search to send an alert. The app stays closed. If you have no connection, the alert is queued and sent when you reconnect.</string>
+    <string name="help_reply_alert_code">Open Settings, then Emergency alert code, to set, change or turn off your code. It looks like your PIN but must be different.</string>
+    <string name="help_reply_cancel">When a countdown appears before an alert, tap the large Cancel button to stop it.</string>
+    <string name="help_reply_location">Open Share location to choose whether paired trusted contacts can see where you are.</string>
+    <string name="help_reply_medical">Open Medical Info to save allergies, conditions and medications on this phone. They are shared only if you turn on attaching them to alerts, and only while an alert is active.</string>
+    <string name="help_reply_contacts">Open Trusted contacts to add, edit or remove people. Use Move up and Move down to set who comes first.</string>
+    <string name="help_reply_documents">Open Documents to keep files encrypted on this phone. Nothing is shared unless you choose to share a document, and you can stop sharing it.</string>
+    <string name="help_reply_safety_plan">Open Safety Plan for seven short steps, including a go-bag checklist. Answers save as you type and stay on this phone. A PDF copy is not encrypted, so save one only if it is safe.</string>
+    <string name="help_reply_dictation">Tap the microphone on a message or plan field to speak instead of typing. Speech is handled on this phone, and you can edit the text before you send or save it.</string>
+    <string name="help_reply_pin">Open Settings to change your privacy PIN. You need your current PIN. If you forgot it, you can reset it through your account.</string>
+    <string name="help_reply_history">Open Settings, then Login history, to see the times of unlocks and wrong codes. Times you do not recognize can mean someone else tried to get in.</string>
+    <string name="help_reply_erase">Open Settings, then Erase my data, and confirm with your PIN. This removes your private data from this phone, signs you out and returns to the cover. It does not remove files you saved outside the app.</string>
+    <string name="help_reply_language">Open Settings, then Language, to choose the private app\'s language. The deals cover keeps your phone\'s language.</string>
+    <string name="help_reply_appearance">Open Settings, then Appearance, to choose Light, Dark or your phone\'s setting. The deals cover always stays white.</string>
+    <string name="help_reply_wallet">Emergency wallet is a test feature. It uses test amounts only, and no real money moves.</string>
+    <string name="help_reply_profile">Open your profile to update your emergency address and other details. Each one is shared only if you turn on sharing for it.</string>
+</resources>

@@ -16,7 +16,7 @@ enum class DocCategory { ID, PASSPORT, MEDICAL, LEGAL, PHOTO, OTHER }
 enum class ConversationKind { TRUSTED, ANONYMOUS_SUPPORT }
 
 /** Delivery state of an outgoing message. */
-enum class DeliveryStatus { PENDING, SENT, FAILED }
+enum class DeliveryStatus { PENDING, SENT, FAILED, UPLOADING }
 
 /** Category of a support resource. */
 enum class ResourceCategory { HOTLINE, SHELTER, LEGAL, COUNSELLING, CRISIS }

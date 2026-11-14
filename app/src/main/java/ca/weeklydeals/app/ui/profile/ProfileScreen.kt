@@ -20,6 +20,7 @@ import ca.weeklydeals.app.data.repository.ProfileRepository
 val profileLabels = linkedMapOf(
     ProfileRepository.FIELD_SITUATION_SUMMARY to R.string.hidden_situation_summary_be35,
     ProfileRepository.FIELD_DOCUMENTS_TO_GATHER to R.string.hidden_documents_to_gather_fcac,
+    ProfileRepository.FIELD_EMERGENCY_ADDRESS to R.string.emergency_address,
     ProfileRepository.FIELD_MEDICAL_INFO to R.string.hidden_medical_information_945b,
 )
 
@@ -56,12 +57,14 @@ fun ProfileScreen(state: ProfileUiState, onSave: (ProfileEntity) -> Unit,
                 val value = when (key) {
                     ProfileRepository.FIELD_SITUATION_SUMMARY -> draft.situationSummary
                     ProfileRepository.FIELD_DOCUMENTS_TO_GATHER -> draft.documentsToGather
+                    ProfileRepository.FIELD_EMERGENCY_ADDRESS -> draft.emergencyAddress
                     else -> draft.medicalInfo
                 }
                 OutlinedTextField(value, { text ->
                     draft = when (key) {
                         ProfileRepository.FIELD_SITUATION_SUMMARY -> draft.copy(situationSummary = text)
                         ProfileRepository.FIELD_DOCUMENTS_TO_GATHER -> draft.copy(documentsToGather = text)
+                        ProfileRepository.FIELD_EMERGENCY_ADDRESS -> draft.copy(emergencyAddress = text)
                         else -> draft.copy(medicalInfo = text)
                     }
                 }, label = { Text(stringResource(label)) }, minLines = 2, enabled = !state.busy,
@@ -75,7 +78,7 @@ fun ProfileScreen(state: ProfileUiState, onSave: (ProfileEntity) -> Unit,
                 }
             }
             Button(onClick = { onSave(draft) }, enabled = !state.busy &&
-                listOf(draft.situationSummary, draft.documentsToGather, draft.medicalInfo).all { it.length <= 4000 },
+                listOf(draft.situationSummary, draft.documentsToGather, draft.medicalInfo, draft.emergencyAddress).all { it.length <= 4000 },
                 modifier = Modifier.testTag("saveProfile")) { Text(stringResource(R.string.hidden_save_profile_f597)) }
             if (state.pendingPublish) OutlinedButton(onClick = onRetryPublish, enabled = !state.busy) { Text(stringResource(R.string.hidden_retry_sharing_saved_profile_43ea)) }
             if (state.role == null) OutlinedButton(onClick = onReload, enabled = !state.busy) { Text(stringResource(R.string.hidden_refresh_account_status_6165)) }

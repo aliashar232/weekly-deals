@@ -1,3 +1,4 @@
+import { getStorage as getAdminStorage } from "firebase-admin/storage";
 import { randomBytes } from "node:crypto";
 import { deleteApp } from "firebase/app";
 import { signOut } from "firebase/auth";
@@ -97,6 +98,26 @@ async function upload(c: Client, path: string): Promise<void> {
 }
 
 describe("eraseMyCloudData", () => {
+  it("erases voice files for the caller's conversation only", async () => {
+    const uid = await survivor(owner, "voice-owner");
+    const otherUid = await survivor(other, "voice-unrelated");
+    const chat = `${uid}:trusted`;
+    const unrelatedChat = `${otherUid}:trusted`;
+    await Promise.all([
+      adminDb().doc(`conversations/${chat}`).set({ members: [uid, "trusted"] }),
+      adminDb().doc(`conversations/${unrelatedChat}`).set({ members: [otherUid, "trusted"] }),
+    ]);
+    const path = `voiceNotes/${chat}/${uid}/voice-test-1`;
+    const unrelated = `voiceNotes/${unrelatedChat}/${otherUid}/voice-test-1`;
+    await Promise.all([upload(owner, path), upload(other, unrelated)]);
+
+    await expect(erase(owner, { conversationId: unrelatedChat })).resolves.toMatchObject({ data: { erased: true } });
+    expect(await exists(`conversations/${chat}`)).toBe(false);
+    expect(await exists(`conversations/${unrelatedChat}`)).toBe(true);
+    expect((await getBytes(storageRef(other, unrelated))).byteLength).toBe(64);
+    expect((await getAdminStorage().bucket().file(path).exists())[0]).toBe(false);
+  });
+
   it("rejects a caller who is not signed in", async () => {
     await expectCallableError(erase(owner), "unauthenticated");
   });

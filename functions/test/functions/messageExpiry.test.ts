@@ -1,3 +1,4 @@
+import { getStorage } from "firebase-admin/storage";
 import { Timestamp } from "firebase-admin/firestore";
 import { deleteExpiredMessages } from "../../src/messageExpiry";
 import { adminDb, clearEmulators } from "../support/emulator";
@@ -35,6 +36,56 @@ async function waitForInbox(uid: string, expected: number): Promise<number> {
 describe("deleteExpiredMessages", () => {
   beforeEach(async () => {
     await clearEmulators();
+  });
+
+  it("deletes the expired sender's audio, preserves another sender's file, and accepts missing audio", async () => {
+    const id = "voice-12345678-1234-4234-8234-123456789abc";
+    adminDb();
+    const bucket = getStorage().bucket();
+    const owned = bucket.file(`voiceNotes/voice-chat/${TRUSTED}/${id}`);
+    const unrelated = bucket.file(`voiceNotes/voice-chat/${SURVIVOR}/${id}`);
+    await Promise.all([owned.save(Buffer.alloc(64), { resumable: false }), unrelated.save(Buffer.alloc(64), { resumable: false })]);
+    const path = `conversations/voice-chat/messages/${id}`;
+    await sendMessage(path, TRUSTED, T0 + HOUR_MS);
+
+    expect(await deleteExpiredMessages(new Date(T0 + HOUR_MS))).toBe(1);
+    expect(await exists(path)).toBe(false);
+    expect((await owned.exists())[0]).toBe(false);
+    expect((await unrelated.exists())[0]).toBe(true);
+    await unrelated.delete();
+
+    await sendMessage(path, TRUSTED, T0 + HOUR_MS);
+    expect(await deleteExpiredMessages(new Date(T0 + HOUR_MS))).toBe(1);
+  });
+
+  it("cleans up audio when a deletion happens outside the sweep, as with TTL", async () => {
+    adminDb();
+    const id = "voice-87654321-4321-4321-8321-cba987654321";
+    const object = getStorage().bucket().file(`voiceNotes/ttl-chat/${TRUSTED}/${id}`);
+    await object.save(Buffer.alloc(64), { resumable: false });
+    const path = `conversations/ttl-chat/messages/${id}`;
+    await sendMessage(path, TRUSTED, T0 - HOUR_MS);
+    await adminDb().doc(path).delete();
+    for (let attempt = 0; attempt < 30 && (await object.exists())[0]; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    expect((await object.exists())[0]).toBe(false);
+  });
+
+  it("retains the expired message when Storage fails so the sweep can retry", async () => {
+    const id = "voice-12345678-1234-4234-8234-123456789abc";
+    const path = `conversations/failed-audio/messages/${id}`;
+    await sendMessage(path, TRUSTED, T0 + HOUR_MS);
+    const failure = jest.spyOn(getStorage(), "bucket").mockImplementationOnce(() => {
+      throw new Error("Storage unavailable");
+    });
+    try {
+      await expect(deleteExpiredMessages(new Date(T0 + HOUR_MS))).rejects.toThrow("Storage unavailable");
+      expect(await exists(path)).toBe(true);
+    } finally {
+      failure.mockRestore();
+    }
+    expect(await deleteExpiredMessages(new Date(T0 + HOUR_MS))).toBe(1);
   });
 
   it("deletes only expired messages and their inbox entries", async () => {

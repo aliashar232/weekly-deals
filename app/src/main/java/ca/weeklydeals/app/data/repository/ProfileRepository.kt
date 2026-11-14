@@ -31,17 +31,20 @@ public class ProfileRepository(
         documentsToGather: String,
         medicalInfo: String,
         sharedFields: Set<String> = emptySet(),
+        emergencyAddress: String? = null,
     ): ProfileEntity {
         requireShareable(sharedFields)
-        require(listOf(situationSummary, documentsToGather, medicalInfo).all { it.length <= 4000 }) {
+        require(listOf(situationSummary, documentsToGather, medicalInfo, emergencyAddress.orEmpty()).all { it.length <= 4000 }) {
             "Profile fields must be at most 4000 characters"
         }
         return writeLock.withLock {
-            val updated = (profileDao.get() ?: ProfileEntity()).copy(
+            val current = profileDao.get() ?: ProfileEntity()
+            val updated = current.copy(
                 situationSummary = situationSummary,
                 documentsToGather = documentsToGather,
                 medicalInfo = medicalInfo,
                 sharedFields = sharedFields.toSet(),
+                emergencyAddress = emergencyAddress ?: current.emergencyAddress,
             )
             profileDao.upsert(updated)
             updated
@@ -67,15 +70,17 @@ public class ProfileRepository(
         FIELD_SITUATION_SUMMARY to profile.situationSummary,
         FIELD_DOCUMENTS_TO_GATHER to profile.documentsToGather,
         FIELD_MEDICAL_INFO to profile.medicalInfo,
+        FIELD_EMERGENCY_ADDRESS to profile.emergencyAddress,
     ).filterKeys { it in profile.sharedFields }
 
     public companion object {
         public const val FIELD_SITUATION_SUMMARY: String = "situationSummary"
         public const val FIELD_DOCUMENTS_TO_GATHER: String = "documentsToGather"
+        public const val FIELD_EMERGENCY_ADDRESS: String = "emergencyAddress"
         public const val FIELD_MEDICAL_INFO: String = "medicalInfo"
 
         /** The only names allowed in `ProfileEntity.sharedFields`. */
         public val SHAREABLE_FIELDS: Set<String> =
-            setOf(FIELD_SITUATION_SUMMARY, FIELD_DOCUMENTS_TO_GATHER, FIELD_MEDICAL_INFO)
+            setOf(FIELD_SITUATION_SUMMARY, FIELD_DOCUMENTS_TO_GATHER, FIELD_MEDICAL_INFO, FIELD_EMERGENCY_ADDRESS)
     }
 }

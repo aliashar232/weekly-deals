@@ -16,6 +16,9 @@ interface ResourceDao {
     @Query("SELECT * FROM resources ORDER BY name ASC")
     fun observeAll(): Flow<List<ResourceEntity>>
 
+    @Query("SELECT * FROM resources WHERE source = :source ORDER BY name ASC")
+    fun observeBySource(source: ca.weeklydeals.app.data.local.entity.ResourceSource): Flow<List<ResourceEntity>>
+
     @Query("SELECT * FROM resources WHERE category = :category ORDER BY name ASC")
     fun observeByCategory(category: ResourceCategory): Flow<List<ResourceEntity>>
 

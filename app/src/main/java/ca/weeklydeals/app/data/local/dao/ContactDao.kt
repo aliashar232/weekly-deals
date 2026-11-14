@@ -2,6 +2,7 @@ package ca.weeklydeals.app.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.Update
 import ca.weeklydeals.app.data.local.entity.ContactEntity
@@ -32,4 +33,13 @@ interface ContactDao {
 
     @Query("SELECT * FROM contacts WHERE sosRecipient = 1 ORDER BY priority ASC, name ASC")
     suspend fun sosRecipients(): List<ContactEntity>
+
+    @Query("UPDATE contacts SET priority = :priority WHERE id = :id")
+    suspend fun setPriority(id: String, priority: Int)
+
+    /** Assign 0-based priorities in the given order, atomically. */
+    @Transaction
+    suspend fun reorder(ids: List<String>) {
+        ids.forEachIndexed { index, id -> setPriority(id, index) }
+    }
 }

@@ -1350,6 +1350,26 @@ fun WeeklyDealsApp(
                             }
                         }
                     },
+                    onMoveContact = { id, up ->
+                        // Backlog #45: reorder trusted contacts by priority.
+                        val contacts = getContactRepository()
+                        if (contacts != null) scope.launch {
+                            try {
+                                val current = contacts.observeAll().first().map { it.id }
+                                val index = current.indexOf(id)
+                                if (index < 0) return@launch
+                                val swapWith = if (up) index - 1 else index + 1
+                                if (swapWith !in current.indices) return@launch
+                                val reordered = current.toMutableList()
+                                val tmp = reordered[index]; reordered[index] = reordered[swapWith]; reordered[swapWith] = tmp
+                                contacts.reorder(reordered)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Dynamic("Contact order could not be saved. Try again."))
+                            }
+                        }
+                    },
                     onInviteTrustedContact = { id ->
                         scope.launch {
                             trustedContactsUiState = trustedContactsUiState.copy(

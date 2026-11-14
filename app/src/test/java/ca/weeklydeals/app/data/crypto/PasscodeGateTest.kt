@@ -380,4 +380,45 @@ class PasscodeGateTest {
         /** gate.bin bytes from the single setUp(PIN) of this class. */
         private var template: ByteArray? = null
     }
+
+    // ── Backlog #5 (design doc 3.3.4): docs only after unlock; only the time is buffered ──────
+
+    /**
+     * The typed passcode text must never be stored in [PendingAttempts.FILE_NAME].
+     * Only the UTC epoch time (8 bytes, big-endian, AES-GCM encrypted) is kept.
+     */
+    @Test
+    fun `the typed code text is never written to the attempts file`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+
+        gate.submit(WRONG_CODE)
+
+        val attemptsBytes = File(dir, PendingAttempts.FILE_NAME).readBytes()
+        val wrongText = WRONG_CODE.toByteArray(Charsets.US_ASCII)
+        // The PIN digits ("#000000") must not appear as a contiguous run anywhere in the file.
+        assertFalse(
+            "PIN text found in gate_attempts.bin",
+            attemptsBytes.asList().windowed(wrongText.size).any { it == wrongText.asList() },
+        )
+        // Sanity: the file does exist (one timestamp was buffered).
+        assertTrue(File(dir, PendingAttempts.FILE_NAME).isFile)
+    }
+
+    /**
+     * A successful unlock must NOT clear [PendingAttempts]. AppContainer moves them into the
+     * login history on the next DB open (#17), so clearing here would lose the buffered times.
+     */
+    @Test
+    fun `a successful unlock preserves pending failure times for AppContainer to flush`() = runTest(timeout = TIMEOUT) {
+        setUpPin()
+        failTimes(2)
+        val buffered = attempts.read()
+        assertEquals(2, buffered.size)
+
+        val result = gate.submit(CODE)
+
+        assertTrue(result is GateResult.Unlocked)
+        // Times still present — AppContainer flushes them after opening the DB.
+        assertEquals(buffered, attempts.read())
+    }
 }

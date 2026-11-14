@@ -49,3 +49,16 @@ class AndroidFakeCallAlarms(private val context: Context) : FakeCallAlarms {
         const val REQUEST_CODE = 6301
     }
 }
+
+/** The waiting call's trigger time in plain preferences. Never the caller name. */
+class SharedPreferencesFakeCallTimeStore(context: Context) : FakeCallTimeStore {
+    private val prefs = context.applicationContext.getSharedPreferences("fake_call_time", Context.MODE_PRIVATE)
+
+    override fun read(): Long? = if (prefs.contains(KEY)) prefs.getLong(KEY, 0L) else null
+    override fun write(triggerAtMillis: Long) { prefs.edit().putLong(KEY, triggerAtMillis).apply() }
+    override fun clear() { prefs.edit().remove(KEY).apply() }
+
+    private companion object {
+        const val KEY = "trigger_at"
+    }
+}

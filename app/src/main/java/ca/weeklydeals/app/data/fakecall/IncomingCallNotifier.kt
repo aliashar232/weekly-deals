@@ -1,22 +1,28 @@
 package ca.weeklydeals.app.data.fakecall
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import ca.weeklydeals.app.R
 
 /**
  * The incoming-call notification (63.2). To anyone looking at the phone it is an ordinary call:
- * a neutral "Calls" channel, "Incoming call", the caller's name, and Answer / Decline. The
- * channel is silent because [IncomingCallActivity] does the ringing and vibrating itself.
+ * a neutral "Calls" channel, "Incoming call", the caller's name, and Answer / Decline.
  *
- * With full-screen-intent permission the call screen opens over the lock screen. Without it
- * (Android 14+ can turn it off) this stays a heads-up notification and tapping it opens the
- * same screen.
+ * The notification itself rings and vibrates (ringtone channel, FLAG_INSISTENT so the sound
+ * loops), because with the phone unlocked a full-screen intent shows only as a heads-up. The
+ * call screen cancels the notification as it opens and rings itself, so there is never a double
+ * ring. Declining or the timeout removes the notification, which stops the sound.
+ *
+ * With full-screen-intent permission and a locked phone the call screen opens over the lock
+ * screen. Otherwise (or if Android 14+ has it turned off) tapping the heads-up opens it.
  */
 class IncomingCallNotifier(private val context: Context) {
 
@@ -52,6 +58,7 @@ class IncomingCallNotifier(private val context: Context) {
             )
             .addPerson(person)
             .build()
+        notification.flags = notification.flags or Notification.FLAG_INSISTENT
         manager.notify(NOTIFICATION_ID, notification)
         return true
     }
@@ -61,14 +68,23 @@ class IncomingCallNotifier(private val context: Context) {
     }
 
     private fun ensureChannel() {
+        // A channel's sound cannot change once created, so the silent first version is removed.
+        manager?.deleteNotificationChannel(OLD_SILENT_CHANNEL_ID)
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.call_channel_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            setSound(null, null)
-            enableVibration(false)
-            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            setSound(
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            enableVibration(true)
+            vibrationPattern = CallRinger.VIBRATION_PATTERN
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager?.createNotificationChannel(channel)
     }
@@ -94,7 +110,8 @@ class IncomingCallNotifier(private val context: Context) {
     )
 
     companion object {
-        const val CHANNEL_ID = "calls"
+        const val CHANNEL_ID = "calls_ring"
+        const val OLD_SILENT_CHANNEL_ID = "calls"
 
         // CoverNotifier uses 1 and 2, the sound countdown 3 and the listening notice 4.
         const val NOTIFICATION_ID = 5

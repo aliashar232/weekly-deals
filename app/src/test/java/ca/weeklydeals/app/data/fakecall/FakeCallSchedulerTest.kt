@@ -103,4 +103,24 @@ class FakeCallSchedulerTest {
         assertNull(alarms.armed)
         assertNull(scheduler.scheduledAtMillis())
     }
+
+    @Test
+    fun `the scheduled time survives a restart but not the caller name`() {
+        val store = InMemoryFakeCallTimeStore()
+        FakeCallScheduler(alarms, store) { now }.schedule("Mom", FakeCallDelay.IN_FIVE_MINUTES)
+
+        val restarted = FakeCallScheduler(alarms, store) { now }
+
+        assertEquals(1_300_000L, restarted.scheduledAtMillis())
+        restarted.cancel()
+        assertNull(store.read())
+    }
+
+    @Test
+    fun `a stored time that has passed is cleared`() {
+        val store = InMemoryFakeCallTimeStore().apply { write(999_999L) }
+
+        assertNull(FakeCallScheduler(alarms, store) { now }.scheduledAtMillis())
+        assertNull(store.read())
+    }
 }

@@ -12,6 +12,8 @@ import android.content.Intent
 class FakeCallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val caller = intent.getStringExtra(EXTRA_CALLER_NAME).orEmpty()
+        // The waiting call has now rung, so the scheduling screen should stop showing it.
+        SharedPreferencesFakeCallTimeStore(context).clear()
         IncomingCallNotifier(context).show(caller)
     }
 

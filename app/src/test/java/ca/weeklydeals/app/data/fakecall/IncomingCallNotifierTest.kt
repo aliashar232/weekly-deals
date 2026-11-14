@@ -1,16 +1,21 @@
 package ca.weeklydeals.app.data.fakecall
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -87,12 +92,57 @@ class IncomingCallNotifierTest {
     }
 
     @Test
-    fun `the channel is called Calls and pops up`() {
+    fun `the channel is called Calls, pops up, rings and vibrates`() {
         ring("Mom")
 
         val channel = manager.getNotificationChannel(IncomingCallNotifier.CHANNEL_ID)
         assertEquals("Calls", channel.name)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertEquals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), channel.sound)
+        assertEquals(AudioAttributes.USAGE_NOTIFICATION_RINGTONE, channel.audioAttributes.usage)
+        assertEquals(AudioAttributes.CONTENT_TYPE_SONIFICATION, channel.audioAttributes.contentType)
+        assertTrue(channel.shouldVibrate())
+        assertTrue(CallRinger.VIBRATION_PATTERN.contentEquals(channel.vibrationPattern))
+    }
+
+    @Test
+    fun `the notification loops its sound until it is handled`() {
+        ring("Mom")
+
+        assertTrue(posted().single().flags and Notification.FLAG_INSISTENT != 0)
+    }
+
+    @Test
+    fun `the old silent channel is deleted`() {
+        manager.createNotificationChannel(
+            NotificationChannel(IncomingCallNotifier.OLD_SILENT_CHANNEL_ID, "Calls", NotificationManager.IMPORTANCE_HIGH),
+        )
+
+        ring("Mom")
+
+        assertNull(manager.getNotificationChannel(IncomingCallNotifier.OLD_SILENT_CHANNEL_ID))
+        assertNotNull(manager.getNotificationChannel(IncomingCallNotifier.CHANNEL_ID))
+    }
+
+    @Test
+    fun `the call screen cancels the notification as it starts`() {
+        ring("Mom")
+        val intent = Intent(context, IncomingCallActivity::class.java)
+            .putExtra(FakeCallReceiver.EXTRA_CALLER_NAME, "Mom")
+
+        Robolectric.buildActivity(IncomingCallActivity::class.java, intent).create().start().resume()
+
+        assertTrue(posted().isEmpty())
+    }
+
+    @Test
+    fun `the alarm clears the remembered time`() {
+        val store = SharedPreferencesFakeCallTimeStore(context)
+        store.write(123L)
+
+        ring("Mom")
+
+        assertNull(store.read())
     }
 
     @Test

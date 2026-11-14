@@ -96,6 +96,8 @@ class IncomingCallActivity : ComponentActivity() {
     private fun startCall(intent: Intent) {
         val caller = intent.getStringExtra(FakeCallReceiver.EXTRA_CALLER_NAME)
             ?.takeIf { it.isNotBlank() } ?: getString(R.string.call_unknown_caller)
+        // The notification's looping sound must stop now: this screen rings (or is answered) itself.
+        notifier.hide()
         val now = SystemClock.elapsedRealtime()
         val next = IncomingCallModel(caller, now)
         model = next

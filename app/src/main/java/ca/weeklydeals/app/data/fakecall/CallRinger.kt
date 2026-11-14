@@ -34,7 +34,7 @@ class CallRinger(private val context: Context) {
         context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.cancel()
     }
 
-    private companion object {
+    companion object {
         val VIBRATION_PATTERN = longArrayOf(0, 800, 400, 800, 1600)
     }
 }

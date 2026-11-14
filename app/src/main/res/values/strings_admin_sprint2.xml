@@ -54,7 +54,7 @@
     <string name="admin_assign_me">Assign me</string>
     <string name="admin_assign_staff">Assign staff</string>
     <string name="admin_change">Change</string>
-    <string name="admin_location_failed">Could not load the location.</string>
+    <string name="admin_location_failed">Location not shared with support staff, or it could not load.</string>
     <string name="admin_location_not_sharing">Not sharing location right now.</string>
     <string name="admin_user_label">User …%1$s</string>
     <string name="admin_map_description">Map with %1$d location marker(s)</string>

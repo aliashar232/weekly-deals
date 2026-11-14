@@ -13,6 +13,7 @@ export {
   relaySatelliteSos,
   resolveAlert,
   sendDistressAlert,
+  setLocationViewers,
   stopLiveLocation,
   updateLiveLocation,
 } from "./location";

@@ -253,6 +253,8 @@ class MainActivity : ComponentActivity() {
                                 getSosQueue = { container.sosQueue },
                                 modifier = modifier,
                                 getAlertCanceller = { container.alertCanceller },
+                                getViewerSource = { container.locationViewerSource },
+                                getSharingControl = { container.locationSharingControl },
                             )
                         },
                         nearbyServicesContent = { modifier ->

@@ -38,7 +38,7 @@ describe("roles stored only in users/{uid}", () => {
   it("lets an app-created survivor share location, last seen and support messages", async () => {
     await signInAsAppAccount("survivor", "survivor");
 
-    expect((await call("updateLiveLocation", location)).data).toEqual({ viewerCount: 0 });
+    expect((await call("updateLiveLocation", location)).data).toEqual({ viewerCount: 0, adminsCanView: true });
     expect((await call("stopLiveLocation")).data).toEqual({ stopped: true });
     expect((await call("lastSeenSharing", { enabled: true })).data).toEqual({ enabled: true });
     expect((await call("recordLastSeen", {})).data).toEqual({ recorded: true });
@@ -68,7 +68,7 @@ describe("roles stored only in users/{uid}", () => {
 
   it("still accepts a claim-only account and still refuses an account with no role at all", async () => {
     await signInAs(c, "claim-only", "survivor");
-    expect((await call("updateLiveLocation", location)).data).toEqual({ viewerCount: 0 });
+    expect((await call("updateLiveLocation", location)).data).toEqual({ viewerCount: 0, adminsCanView: true });
 
     await signOut(c.auth);
     await signInAs(c, "no-role");

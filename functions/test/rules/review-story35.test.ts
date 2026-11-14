@@ -44,7 +44,7 @@ async function seed(config?: Record<string, unknown>): Promise<void> {
     await db.doc(`staffProfiles/${ADMIN}`).set({ displayName: "Staff", phone: "+1 555 0100", email: "s@example.test" });
     await db.doc("alerts/a1").set({ survivorUid: SURV, recipientUids: [TRUSTED], status: "active", latitude: 1, longitude: 2 });
     await db.doc("alerts/a2").set({ survivorUid: SURV2, recipientUids: [], status: "active" });
-    await db.doc(`liveLocations/${SURV}`).set({ latitude: 1, longitude: 2, accuracyMeters: 5, viewers: [TRUSTED] });
+    await db.doc(`liveLocations/${SURV}`).set({ latitude: 1, longitude: 2, accuracyMeters: 5, viewers: [TRUSTED], adminsCanView: true });
     await db.doc("auditLog/e1").set({ action: "setRole", actorUid: ADMIN, targetUid: SURV });
   });
 }

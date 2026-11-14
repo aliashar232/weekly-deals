@@ -75,33 +75,111 @@ async function acceptedTrustedUids(db: Firestore, tx: Transaction, survivorUid: 
 }
 
 /** The exact liveLocations field set; nothing else is ever written there. */
-function liveLocationDoc(location: Location, viewers: string[]) {
+function liveLocationDoc(location: Location, viewers: string[], adminsCanView: boolean) {
   return {
     latitude: location.latitude,
     longitude: location.longitude,
     accuracyMeters: location.accuracyMeters,
     viewers,
+    adminsCanView,
     updatedAt: FieldValue.serverTimestamp(),
   };
 }
 
+/** Who the survivor chose to share their location with (#57, design doc 2.7.3). */
+interface LocationAudience {
+  trustedUids: string[];
+  admins: boolean;
+}
+
+const MAX_AUDIENCE = 50;
+const AUDIENCE_UID = /^[A-Za-z0-9_-]{1,128}$/;
+
 /**
- * Publishes the survivor's position to liveLocations/{uid}. The viewers are always
- * recomputed from accepted pairings, so a removed contact loses access on the next update.
+ * The audience in [data], or null when the caller sent none (an app from before #57, which keeps
+ * sharing with every accepted contact and the admins). [required] rejects a missing audience.
  */
-export const updateLiveLocation = onCall(async (request): Promise<{ viewerCount: number }> => {
+function optionalAudience(data: unknown, required = false): LocationAudience | null {
+  const trustedUids = field(data, "trustedUids");
+  const admins = field(data, "admins");
+  if (trustedUids === undefined && admins === undefined) {
+    if (required) throw new HttpsError("invalid-argument", "Choose who can see the location.");
+    return null;
+  }
+  if (trustedUids !== undefined && (!Array.isArray(trustedUids) || trustedUids.length > MAX_AUDIENCE ||
+      !trustedUids.every((uid) => typeof uid === "string" && AUDIENCE_UID.test(uid)))) {
+    throw new HttpsError("invalid-argument", "Invalid trusted contacts.");
+  }
+  if (admins !== undefined && typeof admins !== "boolean") {
+    throw new HttpsError("invalid-argument", "Invalid support staff choice.");
+  }
+  return { trustedUids: (trustedUids as string[] | undefined) ?? [], admins: admins === true };
+}
+
+/**
+ * The viewers the server allows for [audience]: only accepted pairings, so a tampered app cannot
+ * add strangers. Without an audience, every accepted contact and the admins (before #57).
+ */
+async function allowedViewers(
+  db: Firestore,
+  tx: Transaction,
+  uid: string,
+  audience: LocationAudience | null,
+): Promise<{ viewers: string[]; adminsCanView: boolean }> {
+  const accepted = await acceptedTrustedUids(db, tx, uid);
+  if (audience === null) return { viewers: accepted, adminsCanView: true };
+  const chosen = new Set(audience.trustedUids);
+  return { viewers: accepted.filter((trustedUid) => chosen.has(trustedUid)), adminsCanView: audience.admins };
+}
+
+/**
+ * Publishes the survivor's position to liveLocations/{uid}, visible to the people they chose
+ * (#57). The viewers are recomputed from accepted pairings on every update, so a removed contact
+ * loses access. Sharing with nobody deletes the position instead.
+ */
+export const updateLiveLocation = onCall(async (request): Promise<{ viewerCount: number; adminsCanView: boolean }> => {
   const uid = await requireRole(request, "survivor");
   const location = requireLocation(request.data);
+  const audience = optionalAudience(request.data);
 
   const db = getFirestore();
   const locationRef = db.collection(LIVE_LOCATIONS).doc(uid);
   const statusRef = db.collection(USER_STATUS).doc(uid);
   return db.runTransaction(async (tx) => {
-    const viewers = await acceptedTrustedUids(db, tx, uid);
+    const { viewers, adminsCanView } = await allowedViewers(db, tx, uid, audience);
     const status = await tx.get(statusRef);
-    tx.set(locationRef, liveLocationDoc(location, viewers));
+    const nobody = audience !== null && viewers.length === 0 && !adminsCanView;
+    if (nobody) {
+      tx.delete(locationRef);
+    } else {
+      tx.set(locationRef, liveLocationDoc(location, viewers, adminsCanView));
+    }
     touchLastSeen(tx, statusRef, status.exists);
-    return { viewerCount: viewers.length };
+    return { viewerCount: viewers.length, adminsCanView };
+  });
+});
+
+/**
+ * Changes who can see the shared location straight away, without a new position (#57.2): a
+ * revoked contact or the admins lose access at once. Choosing nobody deletes the position. Does
+ * nothing when the survivor is not sharing.
+ */
+export const setLocationViewers = onCall(async (request): Promise<{ sharing: boolean; viewerCount: number; adminsCanView: boolean }> => {
+  const uid = await requireRole(request, "survivor");
+  const audience = optionalAudience(request.data, true) as LocationAudience;
+
+  const db = getFirestore();
+  const locationRef = db.collection(LIVE_LOCATIONS).doc(uid);
+  return db.runTransaction(async (tx) => {
+    const current = await tx.get(locationRef);
+    const { viewers, adminsCanView } = await allowedViewers(db, tx, uid, audience);
+    if (!current.exists) return { sharing: false, viewerCount: 0, adminsCanView: false };
+    if (viewers.length === 0 && !adminsCanView) {
+      tx.delete(locationRef);
+      return { sharing: false, viewerCount: 0, adminsCanView: false };
+    }
+    tx.update(locationRef, { viewers, adminsCanView });
+    return { sharing: true, viewerCount: viewers.length, adminsCanView };
   });
 });
 
@@ -176,7 +254,7 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
       return { medicalAttached: await request.onExisting(tx, existing, alertRef), notify: [] as string[] };
     }
     const recipients = await acceptedTrustedUids(db, tx, uid);
-    const lastShared = location ? null : await tx.get(locationRef);
+    const lastShared = await tx.get(locationRef);
 
     const now = FieldValue.serverTimestamp();
     const alert: Record<string, unknown> = {
@@ -193,7 +271,7 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
     if (location) {
       alert.latitude = location.latitude;
       alert.longitude = location.longitude;
-    } else if (lastShared?.exists && typeof lastShared.get("latitude") === "number" && typeof lastShared.get("longitude") === "number") {
+    } else if (lastShared.exists && typeof lastShared.get("latitude") === "number" && typeof lastShared.get("longitude") === "number") {
       alert.latitude = lastShared.get("latitude");
       alert.longitude = lastShared.get("longitude");
       alert.accuracyMeters = typeof lastShared.get("accuracyMeters") === "number" ? lastShared.get("accuracyMeters") : 0;
@@ -212,8 +290,17 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
       },
       { merge: true },
     );
-    if (location) {
-      tx.set(locationRef, liveLocationDoc(location, recipients));
+    if (location && lastShared.exists) {
+      // Already sharing: update the position but keep the audience the survivor chose (#57).
+      tx.update(locationRef, {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracyMeters: location.accuracyMeters,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else if (location) {
+      // Not sharing: the SOS position goes to the alert's audience, as before #57.
+      tx.set(locationRef, liveLocationDoc(location, recipients, true));
     }
     return { medicalAttached: medical !== null, notify: recipients };
   });

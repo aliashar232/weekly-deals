@@ -9,6 +9,8 @@
          survivor turns on from private Settings; its ongoing notification uses cover wording. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Live location sharing runs in a location foreground service only while sharing is on (#57). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <!-- Firebase, and the Nearby services lookups (#48: OpenStreetMap, or Google Places with a key). -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -61,6 +63,11 @@
             android:name=".data.sound.SoundAlertService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- Live location sharing (#57); started only from the unlocked app, never sticky. -->
+        <service
+            android:name=".data.location.LocationSharingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
         <!-- No push token until someone signs in; PushRegistration requests it then. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"

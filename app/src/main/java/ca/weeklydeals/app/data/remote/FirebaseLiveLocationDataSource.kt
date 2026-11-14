@@ -3,6 +3,7 @@ package ca.weeklydeals.app.data.remote
 import android.util.Log
 import ca.weeklydeals.app.BuildConfig
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationAudience
 import ca.weeklydeals.app.data.location.LocationReading
 import com.google.firebase.functions.FirebaseFunctions
 import java.util.concurrent.TimeUnit
@@ -41,8 +42,13 @@ class FirebaseCallableInvoker(private val functions: FirebaseFunctions) : Callab
  */
 class FirebaseLiveLocationDataSource(private val invoker: CallableInvoker) : LiveLocationPublisher {
 
-    override suspend fun publish(reading: LocationReading): Boolean = attempt(CloudFunctions.UPDATE_LIVE_LOCATION) {
-        invoker.call(CloudFunctions.UPDATE_LIVE_LOCATION, reading.toPayload())
+    override suspend fun publish(reading: LocationReading, audience: LocationAudience): Boolean =
+        attempt(CloudFunctions.UPDATE_LIVE_LOCATION) {
+            invoker.call(CloudFunctions.UPDATE_LIVE_LOCATION, reading.toPayload() + audience.toPayload())
+        }
+
+    override suspend fun setAudience(audience: LocationAudience): Boolean = attempt(CloudFunctions.SET_LOCATION_VIEWERS) {
+        invoker.call(CloudFunctions.SET_LOCATION_VIEWERS, audience.toPayload())
     }
 
     override suspend fun stopSharing(): Boolean = attempt(CloudFunctions.STOP_LIVE_LOCATION) {
@@ -58,6 +64,12 @@ class FirebaseLiveLocationDataSource(private val invoker: CallableInvoker) : Liv
         if (BuildConfig.DEBUG) Log.w(TAG, "$operation failed: ${e::class.simpleName}")
         false
     }
+
+    // Sorted, so the same choice always sends the same request.
+    private fun LocationAudience.toPayload(): Map<String, Any?> = mapOf(
+        "trustedUids" to trustedUids.sorted(),
+        "admins" to admins,
+    )
 
     private fun LocationReading.toPayload(): Map<String, Any?> = mapOf(
         "latitude" to latitude,

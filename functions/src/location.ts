@@ -13,6 +13,7 @@ import { HttpsError, onCall } from "firebase-functions/https";
 import { AUDIT_LOG, field, requireAdmin, requireNumberInRange, requireRole } from "./auth";
 import { NotificationType } from "./notificationPayloads";
 import { addAlertInboxEntry, pushTo } from "./notifications";
+import { ALERT_ESCALATIONS, escalationQueue, escalationState } from "./escalationPlan";
 
 /**
  * Live location (backlog 3.4) and the admin side of alerts (35.3). All of these
@@ -175,7 +176,10 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
     if (existing.exists) {
       return { medicalAttached: await request.onExisting(tx, existing, alertRef), notify: [] as string[] };
     }
-    const recipients = await acceptedTrustedUids(db, tx, uid);
+    const accepted = await acceptedTrustedUids(db, tx, uid);
+    // With a saved ranking only the first contact gets it now; the rest follow one by one (45.2).
+    const queue = await escalationQueue(db, tx, uid, accepted);
+    const recipients = queue ? [queue[0]] : accepted;
     const lastShared = location ? null : await tx.get(locationRef);
 
     const now = FieldValue.serverTimestamp();
@@ -201,6 +205,9 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
       alert.locationRecordedAt = lastShared.get("updatedAt") ?? null;
     }
     tx.create(alertRef, alert);
+    if (queue && queue.length > 1) {
+      tx.create(db.collection(ALERT_ESCALATIONS).doc(alertId), escalationState(uid, queue.slice(1), Date.now()));
+    }
     if (medical) tx.create(alertRef.collection("medical").doc("info"), medical);
     tx.set(
       statusRef,
@@ -213,7 +220,8 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
       { merge: true },
     );
     if (location) {
-      tx.set(locationRef, liveLocationDoc(location, recipients));
+      // Every paired contact can already see shared locations; that is not the alert.
+      tx.set(locationRef, liveLocationDoc(location, accepted));
     }
     return { medicalAttached: medical !== null, notify: recipients };
   });
@@ -234,7 +242,9 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
  * Starts a distress alert for the signed-in survivor.
  *
  * The alert goes to the survivor's accepted trusted contacts (`recipientUids`), and each of them
- * gets an inbox entry and a cover-worded push (12.3). Map links and cancel/acknowledge are
+ * gets an inbox entry and a cover-worded push (12.3). When the survivor has ranked their contacts,
+ * only the first gets it now and the others follow one by one until someone acknowledges (45.2,
+ * see escalationPlan.ts). Map links and cancel/acknowledge are
  * separate stories.
  *
  * Location: the fix the phone sent, if any. Without one (no permission, no fix in time, or the

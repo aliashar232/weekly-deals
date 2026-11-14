@@ -136,4 +136,5 @@ class FirebaseTrustedAlertSourceTest {
         assertEquals(AlertAcknowledgementResult.Acknowledged, source.acknowledgeAlert("alert-1"))
         assertEquals("alert-1", submittedId)
     }
+
 }

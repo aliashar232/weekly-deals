@@ -59,6 +59,7 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.remote.EscalationOrderSync
 import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.crypto.KeystoreWrapKeyProvider
@@ -434,6 +435,9 @@ class AppContainer(private val context: Context) {
     /** The key [database] was opened with; SQLCipher reads it lazily, so it lives until [lock]. */
     private var databaseKey: ByteArray? = null
     private var seeding: Job? = null
+
+    /** Sends the contact ranking to the server while unlocked (45.2); stopped by [lock]. */
+    private var escalationSync: Job? = null
     private var expiring: Job? = null
 
     private var preparation: ca.weeklydeals.app.data.repository.PreparationRepository? = null
@@ -594,6 +598,11 @@ class AppContainer(private val context: Context) {
                 // lock() zero-filled the key before SQLCipher's lazy open read it; same as above.
             }
         }
+        escalationSync = callableInvoker?.let { invoker ->
+            appScope.launch {
+                EscalationOrderSync(invoker) { currentUid() != null }.syncFrom(db.contactDao.observeAll())
+            }
+        }
         val sharing = lastSeenSharing
         if (sharing != null) {
             appScope.launch {
@@ -651,6 +660,8 @@ class AppContainer(private val context: Context) {
      * while already locked.
      */
     fun lock() {
+        escalationSync?.cancel()
+        escalationSync = null
         seeding?.cancel()
         seeding = null
         expiring?.cancel()

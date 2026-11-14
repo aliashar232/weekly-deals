@@ -58,8 +58,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.SafetyPlanEntity::class,
         ca.weeklydeals.app.data.local.entity.SafetyPlanContactEntity::class,
         ca.weeklydeals.app.data.local.entity.NearbyPlaceEntity::class,
+        ca.weeklydeals.app.data.local.entity.OnboardingEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -77,6 +78,7 @@ abstract class DealsDatabase : RoomDatabase() {
     abstract val documentKeysetDao: DocumentKeysetDao
     abstract val lastLocationDao: LastLocationDao
     abstract val nearbyPlaceDao: ca.weeklydeals.app.data.local.dao.NearbyPlaceDao
+    abstract val onboardingDao: ca.weeklydeals.app.data.local.dao.OnboardingDao
 
     companion object {
         /** Version 2 adds the documents `sensitive` flag and `deleted_conversations` (#20, #24). */
@@ -179,9 +181,21 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 10 tracks staged onboarding (#56); it starts empty, so setup decides on first unlock. */
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `onboarding` (`id` TEXT NOT NULL, `step` INTEGER NOT NULL, " +
+                        "`finished` INTEGER NOT NULL, `savedForLater` INTEGER NOT NULL, `checkedDocuments` TEXT NOT NULL, " +
+                        "`documentNotes` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+            MIGRATION_9_10,
         )
 
         /**

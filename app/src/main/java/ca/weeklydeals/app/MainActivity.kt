@@ -227,6 +227,7 @@ class MainActivity : ComponentActivity() {
                         },
                         getResourceRepository = { container.resourceRepository },
                         getProfileRepository = { container.profileRepository },
+                        getOnboardingRepository = { container.onboardingRepository },
                         getDocumentRepository = { container.documentRepository },
                         getDocumentSharing = { container.documentSharing },
                         getProfileSharing = { container.profileSharing },
@@ -355,6 +356,7 @@ fun WeeklyDealsApp(
     onPhraseListeningChange: (Boolean) -> Unit = {},
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
+    getOnboardingRepository: () -> ca.weeklydeals.app.data.onboarding.OnboardingRepository? = { null },
     getDocumentRepository: () -> DocumentRepository? = { null },
     getDocumentSharing: () -> FirebaseDocumentSharing? = { null },
     getProfileSharing: () -> ProfileSharing? = { null },
@@ -1188,7 +1190,11 @@ fun WeeklyDealsApp(
                         WalletViewModel(walletGateway ?: InMemorySandboxWalletGateway())
                     }
                     val walletState by wallet.state.collectAsStateWithLifecycle()
+                    // Guided setup (#56) shows first until it is finished or saved for later.
+                    val onboardingRepository = remember { getOnboardingRepository() }
+                    ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = ::exitToCover) { setupCard ->
                     DashboardScreen(
+                    homeCard = setupCard,
                     startInDocuments = pendingDocumentUri != null,
                     startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,
                     safetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(
@@ -1486,6 +1492,7 @@ fun WeeklyDealsApp(
                         }
                     } else null,
                 )
+                    }
                 }
                 Screen.TrustedDashboard -> {
                     // Cleared on leaving, so nothing about the people supported outlives the screen.

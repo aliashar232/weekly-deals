@@ -59,7 +59,6 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
-import ca.weeklydeals.app.data.remote.callableAlertAcknowledger
 import ca.weeklydeals.app.data.remote.EscalationOrderSync
 import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
@@ -191,6 +190,11 @@ class AppContainer(private val context: Context) {
         startPushRegistration()
         appScope.launch { registration.onNewToken(token) }
     }
+    val voiceMessagingService: ca.weeklydeals.app.data.voice.VoiceMessagingService?
+        get() = firebaseClients?.let { clients -> clients.storage?.let { storage ->
+            ca.weeklydeals.app.data.voice.VoiceMessagingService(storage, clients.auth, File(context.noBackupFilesDir, "voice_pending"))
+        } }
+
     val profileSharing: FirebaseProfileSharing?
         get() = firebaseClients?.let { FirebaseProfileSharing(it.firestore, it.auth) }
 
@@ -217,11 +221,11 @@ class AppContainer(private val context: Context) {
     val trustedDashboardGateway: TrustedDashboardGateway?
         get() = firebasePairingDataSource?.let { pairing ->
             profileSharing?.let { sharing -> FirebaseTrustedDashboardSource(pairing, sharing,
-                firebaseClients?.let { clients ->
-                    val invoker = callableInvoker
-                    if (invoker == null) FirebaseTrustedAlertSource(clients.firestore, clients.auth)
-                    else FirebaseTrustedAlertSource(clients.firestore, clients.auth, callableAlertAcknowledger(invoker))
-                }) }
+                firebaseClients?.let { FirebaseTrustedAlertSource(it.firestore, it.auth) { id ->
+                    val data = FirebaseCallableInvoker(it.functions).call("acknowledgeAlert", mapOf("alertId" to id)) as? Map<*, *>
+                    if (data?.get("acknowledged") == true) ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Acknowledged
+                    else ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Unavailable
+                } }) }
         }
 
     /** The survivor's opt-in last-seen sharing (#31.3); off by default on the server. */

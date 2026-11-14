@@ -27,9 +27,9 @@ class ProfileViewModelTest {
             val profile = firstArg<ProfileEntity>()
             mapOf("situationSummary" to profile.situationSummary).filterKeys { it in profile.sharedFields }
         }
-        coEvery { repository.update(any(), any(), any(), any()) } coAnswers {
+        coEvery { repository.update(any(), any(), any(), any(), any()) } coAnswers {
             ProfileEntity(situationSummary = firstArg(), documentsToGather = secondArg(),
-                medicalInfo = thirdArg(), sharedFields = arg(3))
+                medicalInfo = thirdArg(), sharedFields = arg(3), emergencyAddress = arg<String?>(4).orEmpty())
         }
         coEvery { sharing.publish(any()) } just Runs
     }
@@ -66,7 +66,7 @@ class ProfileViewModelTest {
         advanceUntilIdle()
         assertEquals(1, model.state.value.shared.size)
         model.save(ProfileEntity(situationSummary = "Not allowed"))
-        coVerify(exactly = 0) { repository.update(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { repository.update(any(), any(), any(), any(), any()) }
         coEvery { sharing.loadShared() } throws IllegalStateException("Offline")
         model.reload()
         advanceUntilIdle()

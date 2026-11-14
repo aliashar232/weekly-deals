@@ -4,6 +4,7 @@ import { getStorage } from "firebase-admin/storage";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/https";
 import { AUDIT_LOG, field } from "./auth";
 import { requireAlertSurvivor } from "./medical";
+import { deleteConversationAudio } from "./voiceCleanup";
 
 /**
  * Erase my data, cloud half (backlog 13.3, design doc 3.3.3.e). The app calls this before it wipes
@@ -103,6 +104,15 @@ export const eraseMyCloudData = onCall(async (request): Promise<{ erased: true; 
   // Chats before the pairings that point at them, so a retry can still find any that are left.
   const conversations = await db.collection(CONVERSATIONS).where("members", "array-contains", uid).get();
   for (const conversation of conversations.docs) {
+    const authorized = await db.runTransaction(async (tx) => {
+      const current = await tx.get(conversation.ref);
+      const members: unknown = current.get("members");
+      if (!Array.isArray(members) || !members.includes(uid)) return false;
+      tx.update(conversation.ref, { cloudErasePending: true });
+      return true;
+    });
+    if (!authorized) continue;
+    await deleteConversationAudio(conversation.id);
     await db.recursiveDelete(conversation.ref);
   }
   const [pairings, invites] = await Promise.all([

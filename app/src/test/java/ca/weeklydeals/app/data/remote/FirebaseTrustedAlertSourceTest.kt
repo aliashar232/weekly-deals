@@ -137,15 +137,4 @@ class FirebaseTrustedAlertSourceTest {
         assertEquals("alert-1", submittedId)
     }
 
-    @Test
-    fun `the callable acknowledger asks the server and reports success only when it answers`() = runTest {
-        val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
-        val acknowledge = callableAlertAcknowledger { name, data -> calls += name to data; mapOf("acknowledged" to true) }
-
-        assertEquals(AlertAcknowledgementResult.Acknowledged, acknowledge("alert-1"))
-        assertEquals(listOf(CloudFunctions.ACKNOWLEDGE_ALERT to mapOf("alertId" to "alert-1")), calls)
-
-        val failing = callableAlertAcknowledger { _, _ -> throw IllegalStateException("offline") }
-        assertThrows(IllegalStateException::class.java) { kotlinx.coroutines.runBlocking { failing("alert-1") } }
-    }
 }

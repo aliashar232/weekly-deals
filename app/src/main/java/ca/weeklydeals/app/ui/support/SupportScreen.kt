@@ -271,6 +271,7 @@ private fun SupportMessageBubble(message: ChatMessageUiModel) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             when (message.status) {
+                                DeliveryStatus.UPLOADING -> stringResource(R.string.voice_uploading)
                                 DeliveryStatus.PENDING -> stringResource(R.string.hidden_saved_locally_sending_2e21)
                                 DeliveryStatus.SENT -> stringResource(R.string.hidden_sent_35f4)
                                 DeliveryStatus.FAILED -> stringResource(R.string.hidden_not_sent_587c)

@@ -68,6 +68,7 @@ class LocalDataEraser(
         { check(!docsDir.exists() || docsDir.deleteRecursively()) },
         ::deletePreferences,
         ::emptyCache,
+        ::deleteVoicePackets,
         signOut,
     ).map { step -> runCatching(step).isSuccess }.all { it }
 
@@ -106,6 +107,11 @@ class LocalDataEraser(
                 !context.deleteSharedPreferences(name)
             } == 0,
         )
+    }
+
+    private fun deleteVoicePackets() {
+        val directory = File(context.noBackupFilesDir, "voice_pending")
+        check(!directory.exists() || directory.deleteRecursively())
     }
 
     private fun emptyCache() {

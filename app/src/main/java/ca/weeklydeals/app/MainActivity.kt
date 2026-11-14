@@ -163,7 +163,8 @@ class MainActivity : ComponentActivity() {
                 AuthViewModel(container.authManager, container.adminMfaRepository)
             }
             val dictation: DictationViewModel = viewModel { DictationViewModel(container.speechDictation) }
-            CompositionLocalProvider(LocalDictation provides dictation) {
+            CompositionLocalProvider(LocalDictation provides dictation,
+                ca.weeklydeals.app.ui.voice.LocalVoiceMessaging provides remember(container) { container.voiceMessagingService }) {
             WeeklyDealsTheme {
                 // Keyboard edits count as activity for the auto lock (#14).
                 ReportTyping(onTyping = autoLock::touch) {
@@ -191,6 +192,9 @@ class MainActivity : ComponentActivity() {
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
+                        alertReceiptsContent = { modifier ->
+                            ca.weeklydeals.app.ui.alerts.AlertReceiptsScreen(container.medicalAlertFirestore, container.medicalAlertViewerUid, container.contactRepository, modifier)
+                        },
                         preparationContent = { medical, links, modifier ->
                             if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
                             else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
@@ -331,6 +335,7 @@ fun WeeklyDealsApp(
     onLock: () -> Unit = {},
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
+    alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
@@ -683,6 +688,15 @@ fun WeeklyDealsApp(
             chatConversationId = thread.id
             chatRemoteConversationId = thread.id
         }
+    }
+
+    fun voiceChatContext(): ca.weeklydeals.app.data.voice.VoiceChatContext? {
+        if (!chatState.canSend || chatState.isRefreshingPairings || chatState.isSending) return null
+        return ca.weeklydeals.app.data.voice.VoiceChatContext(
+            chatConversationId ?: return null, chatRemoteConversationId ?: return null,
+            getMessageRepository() ?: return null, getFirebaseMessageDataSource() ?: return null,
+            getOutboxQueue() ?: return null, chatState.selectedExpiry.expiresAt(System.currentTimeMillis()),
+        )
     }
 
     fun sendChatMessage(body: String) {
@@ -1191,6 +1205,7 @@ fun WeeklyDealsApp(
                         exportHandled = { pendingPlanExport = null },
                     ),
                     preparationContent = preparationContent,
+                    alertReceiptsContent = alertReceiptsContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
@@ -1238,6 +1253,7 @@ fun WeeklyDealsApp(
                     onQuickExit = ::exitToCover,
                     onRefreshMessagePairings = ::refreshMessagePairings,
                     chatState = chatState,
+                    voiceChatContext = voiceChatContext(),
                     onSelectChatThread = ::selectChatThread,
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
@@ -1331,6 +1347,26 @@ fun WeeklyDealsApp(
                             } catch (error: CancellationException) { throw error }
                             catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Resource(R.string.hidden_root_sos_selection_could_not_be_saved_try_again_8b3bcb))
+                            }
+                        }
+                    },
+                    onMoveContact = { id, up ->
+                        // Backlog #45: reorder trusted contacts by priority.
+                        val contacts = getContactRepository()
+                        if (contacts != null) scope.launch {
+                            try {
+                                val current = contacts.observeAll().first().map { it.id }
+                                val index = current.indexOf(id)
+                                if (index < 0) return@launch
+                                val swapWith = if (up) index - 1 else index + 1
+                                if (swapWith !in current.indices) return@launch
+                                val reordered = current.toMutableList()
+                                val tmp = reordered[index]; reordered[index] = reordered[swapWith]; reordered[swapWith] = tmp
+                                contacts.reorder(reordered)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Dynamic("Contact order could not be saved. Try again."))
                             }
                         }
                     },
@@ -1502,6 +1538,7 @@ fun WeeklyDealsApp(
                                 Text(stringResource(R.string.hidden_root_people_you_support_460542))
                             }
                             ChatScreen(
+                                voiceContext = voiceChatContext(),
                                 state = chatState,
                                 onSendMessage = ::sendChatMessage,
                                 onSelectThread = ::selectChatThread,

@@ -30,7 +30,8 @@ fun ArchiveScreen(state: ArchiveUiState, labels: Map<String, String>, onOpen: (S
             LazyColumn(Modifier.weight(1f)) { items(state.messages, key = { it.id }) { message ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Column(Modifier.padding(12.dp)) {
                     Text(if (message.outgoing) stringResource(R.string.hidden_you_905c) else stringResource(R.string.hidden_contact_b374))
-                    Text(message.body)
+                    if (message.body.startsWith(ca.weeklydeals.app.data.voice.VoiceEnvelope.PREFIX)) ca.weeklydeals.app.ui.voice.VoiceMessageCard(message.body)
+                    else Text(message.body)
                     Text(DateFormat.getDateTimeInstance().format(Date(message.sentAt)))
                 } }
             } }

@@ -55,11 +55,20 @@ public class MessageRepository(
         body: String,
         outgoing: Boolean = true,
         expiresAt: Long? = null,
+    ): MessageEntity? = sendWithId(conversationId, body, UUID.randomUUID().toString(), expiresAt, outgoing)
+
+    /** Voice notes use the same ID for the message and its encrypted object. */
+    internal suspend fun sendWithId(
+        conversationId: String,
+        body: String,
+        messageId: String,
+        expiresAt: Long?,
+        outgoing: Boolean = true,
     ): MessageEntity? {
         val text = body.trim()
         require(text.isNotEmpty()) { "Message body is blank" }
         val message = MessageEntity(
-            id = UUID.randomUUID().toString(),
+            id = messageId,
             conversationId = conversationId,
             outgoing = outgoing,
             body = text,
@@ -101,6 +110,11 @@ public class MessageRepository(
             ),
         )
     }
+
+    public suspend fun getMessage(id: String): MessageEntity? = messageDao.getById(id)
+    public suspend fun canSend(id: String): Boolean = conversationDao.get(id)?.archived == false
+    public suspend fun markUploading(id: String): Unit = messageDao.setStatus(id, DeliveryStatus.UPLOADING)
+    public suspend fun markPending(id: String): Unit = messageDao.setStatus(id, DeliveryStatus.PENDING)
 
     public suspend fun markSent(id: String): Unit = messageDao.setStatus(id, DeliveryStatus.SENT)
 

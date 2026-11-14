@@ -11,11 +11,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 data class ResourcesUiState(
+    /** The survivor's own saved services (ResourceSource.USER). */
+    val personal: List<ResourceEntity> = emptyList(),
+    /** The bundled / refreshed default directory (ResourceSource.DEFAULT). */
+    val directory: List<ResourceEntity> = emptyList(),
+    /** Legacy accessor kept so existing callers that read all resources still compile. */
     val resources: List<ResourceEntity> = emptyList(),
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
@@ -39,9 +45,21 @@ class ResourcesViewModel(private val repository: ResourceRepository) : ViewModel
             mutableState.update { it.copy(isLoading = true, loadError = null) }
             try {
                 repository.seedDefaults()
-                repository.observeAll().collect { resources ->
-                    mutableState.update { it.copy(resources = resources, isLoading = false, loadError = null) }
-                }
+                combine(
+                    repository.observePersonal(),
+                    repository.observeDirectory(),
+                ) { personal, directory -> personal to directory }
+                    .collect { (personal, directory) ->
+                        mutableState.update {
+                            it.copy(
+                                personal = personal,
+                                directory = directory,
+                                resources = personal + directory,
+                                isLoading = false,
+                                loadError = null,
+                            )
+                        }
+                    }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

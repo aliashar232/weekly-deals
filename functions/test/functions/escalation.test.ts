@@ -208,7 +208,7 @@ describe("escalateDueAlerts", () => {
   });
 });
 
-describe("acknowledgeAlert (44.1)", () => {
+describe("acknowledgeAlert (44.1) stops escalation and tells the survivor (45.2)", () => {
   it("records the contact, keeps the alert active, stops escalation and tells the survivor", async () => {
     const { survivor, first, second } = await setUp();
     await setEscalationOrder([first, second]);
@@ -253,7 +253,7 @@ describe("acknowledgeAlert (44.1)", () => {
     const alertId = await raise("client-alert-a3");
     await signInAsTrusted(second);
 
-    await expectCallableError(acknowledgeAlert(alertId), "not-found");
+    await expectCallableError(acknowledgeAlert(alertId), "permission-denied");
     await escalate(Date.now() + ESCALATION_STEP_MS + 1_000);
     await acknowledgeAlert(alertId);
 
@@ -268,9 +268,9 @@ describe("acknowledgeAlert (44.1)", () => {
     await signInAsTrusted(first);
 
     await expectCallableError(acknowledgeAlert(alertId), "failed-precondition");
-    await expectCallableError(acknowledgeAlert("does-not-exist"), "not-found");
+    await expectCallableError(acknowledgeAlert("does-not-exist"), "permission-denied");
     await expectCallableError(acknowledgeAlert("a/b"), "invalid-argument");
     await signInAsTrusted("trusted-stranger");
-    await expectCallableError(acknowledgeAlert(alertId), "not-found");
+    await expectCallableError(acknowledgeAlert(alertId), "permission-denied");
   });
 });

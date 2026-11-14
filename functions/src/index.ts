@@ -19,11 +19,12 @@ export {
 export { assignSupportStaff, upsertStaffProfile } from "./staff";
 export { acceptTrustedContactInvite, createTrustedContactInvite, listTrustedContactPairings } from "./messaging";
 export { onMessageCreated } from "./notifications";
-export { expireMessages } from "./expireMessages";
+export { deleteExpiredVoiceAudio, expireMessages } from "./expireMessages";
 export { publishSharedProfile, listSharedProfiles } from "./profiles";
 export { replySupportMessage, sendSupportMessage } from "./support";
 export { lastSeenSharing, recordLastSeen } from "./presence";
 export { createDocumentCaseInvite, acceptDocumentCaseInvite, listDocumentCases, publishSharedDocument, revokeSharedDocument } from "./documents";
 export { addSandboxFunds } from "./wallet";
 export { eraseMyCloudData } from "./erase";
-export { acknowledgeAlert, escalateAlerts, setEscalationOrder } from "./escalation";
+export { acknowledgeAlert } from "./acknowledgements";
+export { escalateAlerts, setEscalationOrder } from "./escalation";

@@ -25,6 +25,12 @@ public class ResourceRepository(
 
     public fun observeAll(): Flow<List<ResourceEntity>> = resourceDao.observeAll()
 
+    /** The survivor's own saved services (backlog #25.2). */
+    public fun observePersonal(): Flow<List<ResourceEntity>> = resourceDao.observeBySource(ResourceSource.USER)
+
+    /** The bundled / server-refreshed default directory (backlog #25.2). */
+    public fun observeDirectory(): Flow<List<ResourceEntity>> = resourceDao.observeBySource(ResourceSource.DEFAULT)
+
     public fun observeByCategory(category: ResourceCategory): Flow<List<ResourceEntity>> =
         resourceDao.observeByCategory(category)
 

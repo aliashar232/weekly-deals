@@ -2,6 +2,7 @@ package ca.weeklydeals.app.data.repository
 
 import androidx.room.Room
 import ca.weeklydeals.app.data.local.DealsDatabase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,5 +55,37 @@ class ContactRepositoryTest {
 
         assertFalse(repository.get(contact.id)!!.sosRecipient)
         assertTrue(repository.sosRecipients().isEmpty())
+    }
+
+    // ── Backlog #45: contact reordering ───────────────────────────────────────────────────────
+
+    @Test
+    fun `reorder assigns 0-based priorities in the given order`() = runTest {
+        val a = repository.add(name = "Alice", phoneE164 = "+17805551001", relationship = "Friend")
+        val b = repository.add(name = "Bob",   phoneE164 = "+17805551002", relationship = "Friend")
+        val c = repository.add(name = "Carol", phoneE164 = "+17805551003", relationship = "Friend")
+
+        repository.reorder(listOf(c.id, a.id, b.id))
+
+        val after = repository.observeAll().first()
+        val byId = after.associateBy { it.id }
+        assertEquals(0, byId[c.id]!!.priority)
+        assertEquals(1, byId[a.id]!!.priority)
+        assertEquals(2, byId[b.id]!!.priority)
+    }
+
+    @Test
+    fun `reorder with a non-permutation throws and leaves the order unchanged`() = runTest {
+        val a = repository.add(name = "Alice", phoneE164 = "+17805551001", relationship = "Friend")
+        val b = repository.add(name = "Bob",   phoneE164 = "+17805551002", relationship = "Friend")
+        val before = repository.observeAll().first().map { it.id }
+
+        try {
+            repository.reorder(listOf(a.id))
+            assertTrue("Expected IllegalArgumentException", false)
+        } catch (_: IllegalArgumentException) { /* expected */ }
+
+        assertEquals(before, repository.observeAll().first().map { it.id })
+        @Suppress("UNUSED_VARIABLE") val ignored = b
     }
 }

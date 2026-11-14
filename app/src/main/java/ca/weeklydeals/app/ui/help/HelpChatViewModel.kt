@@ -39,16 +39,44 @@ fun interface HelpReplyProvider {
     suspend fun answer(question: String, topic: HelpTopic?): HelpAnswer
 }
 
+/** First match wins, so specific phrases come before broad words such as "code". */
+private val helpRules: List<Pair<List<String>, Int>> = listOf(
+    listOf("danger", "emergency help", "hurt", "scared", "peligro") to R.string.help_reply_emergency,
+    listOf("alert code", "secret code", "código de alerta") to R.string.help_reply_alert_code,
+    listOf("cancel") to R.string.help_reply_cancel,
+    listOf("sos", "send an alert", "alert", "alerta") to R.string.help_reply_sos,
+    listOf("location", "ubicación") to R.string.help_reply_location,
+    listOf("medical", "allerg", "medication", "médic", "alergia") to R.string.help_reply_medical,
+    listOf("erase", "wipe", "borrar") to R.string.help_reply_erase,
+    listOf("change pin", "forgot", "reset", "passcode", "olvid") to R.string.help_reply_pin,
+    listOf("history", "historial") to R.string.help_reply_history,
+    listOf("document", "passport", "documento") to R.string.help_reply_documents,
+    listOf("safety plan", "go-bag", "go bag") to R.string.help_reply_safety_plan,
+    listOf("speak", "dictat", "microphone", "hablar") to R.string.help_reply_dictation,
+    listOf("language", "spanish", "idioma", "español") to R.string.help_reply_language,
+    listOf("dark", "theme", "appearance", "tema") to R.string.help_reply_appearance,
+    listOf("wallet", "money", "funds", "dinero") to R.string.help_reply_wallet,
+    listOf("address", "profile", "perfil") to R.string.help_reply_profile,
+    listOf("rank", "priority", "order") to R.string.help_reply_contacts,
+    listOf("pair", "invite", "trusted", "code", "contact") to R.string.help_chat_reply_pairing,
+    listOf("message", "chat", "disappear", "mensaje") to R.string.help_chat_reply_messages,
+    listOf("note", "incident", "photo", "nota") to R.string.help_chat_reply_notes,
+    listOf("exit", "privacy", "pin", "lock", "salir") to R.string.help_chat_reply_privacy,
+    listOf("resource", "support", "worker", "hotline", "shelter", "recurso") to R.string.help_chat_reply_resources,
+)
+
 class LocalAppGuide : HelpReplyProvider {
     override suspend fun answer(question: String, topic: HelpTopic?): HelpAnswer {
-        val normalized = question.lowercase(Locale.ROOT)
-        val answer = when {
-            topic == HelpTopic.PAIRING || listOf("pair", "invite", "trusted", "code").any(normalized::contains) -> R.string.help_chat_reply_pairing
-            topic == HelpTopic.MESSAGES || listOf("message", "chat", "disappear").any(normalized::contains) -> R.string.help_chat_reply_messages
-            topic == HelpTopic.NOTES || listOf("note", "incident", "photo").any(normalized::contains) -> R.string.help_chat_reply_notes
-            topic == HelpTopic.PRIVACY || listOf("exit", "privacy", "pin", "lock").any(normalized::contains) -> R.string.help_chat_reply_privacy
-            listOf("resource", "support", "worker").any(normalized::contains) -> R.string.help_chat_reply_resources
-            else -> R.string.help_chat_reply_fallback
+        val answer = when (topic) {
+            HelpTopic.PAIRING -> R.string.help_chat_reply_pairing
+            HelpTopic.MESSAGES -> R.string.help_chat_reply_messages
+            HelpTopic.NOTES -> R.string.help_chat_reply_notes
+            HelpTopic.PRIVACY -> R.string.help_chat_reply_privacy
+            null -> {
+                val normalized = question.lowercase(Locale.ROOT)
+                helpRules.firstOrNull { (words, _) -> words.any(normalized::contains) }?.second
+                    ?: R.string.help_chat_reply_fallback
+            }
         }
         return HelpAnswer(textRes = answer)
     }

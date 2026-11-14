@@ -123,7 +123,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -201,6 +201,30 @@ class DealsDatabaseMigrationTest {
         }
     }
 
+    @Test fun productionVersion8KeepsNearbySearchAndAddsPrivateAddress() = runTest {
+        createDatabase(8) { db ->
+            db.execSQL("INSERT INTO nearby_places VALUES ('p1', 'POLICE', 'Station', NULL, NULL, 53.5, -113.5, 0, 42, 'OpenStreetMap')")
+            db.execSQL("INSERT INTO profile VALUES ('me', 'private', '', 'medical', '')")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals("Station", db.nearbyPlaceDao.getAll().single().name)
+            assertEquals("medical", db.profileDao.get()?.medicalInfo)
+            assertEquals("", db.profileDao.get()?.emergencyAddress)
+            assertEquals(emptySet<String>(), db.profileDao.get()?.sharedFields)
+        }
+    }
+
+    @Test fun story43Version8KeepsSharedAddressAndAddsNearbySearch() = runTest {
+        createDatabase(8, legacyStory43 = true) { db ->
+            db.execSQL("INSERT INTO profile (id, situationSummary, documentsToGather, medicalInfo, sharedFields, emergencyAddress) VALUES ('me', 'private', '', 'medical', 'emergencyAddress', 'Test address')")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals("Test address", db.profileDao.get()?.emergencyAddress)
+            assertEquals(setOf("emergencyAddress"), db.profileDao.get()?.sharedFields)
+            assertEquals(emptyList<NearbyPlaceEntity>(), db.nearbyPlaceDao.getAll())
+        }
+    }
+
     private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
         val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
             .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
@@ -208,7 +232,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(8, db.openHelper.writableDatabase.version)
+            assertEquals(9, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 
@@ -221,9 +245,11 @@ class DealsDatabaseMigrationTest {
         }
     }
 
-    private fun createDatabase(version: Int, legacyPreparation: Boolean = false, seed: (SupportSQLiteDatabase) -> Unit = {}) {
+    private fun createDatabase(version: Int, legacyPreparation: Boolean = false, legacyStory43: Boolean = false, seed: (SupportSQLiteDatabase) -> Unit = {}) {
         val exported = if (legacyPreparation) {
             JSONObject(javaClass.classLoader!!.getResourceAsStream("legacy-preparation-5.json")!!.bufferedReader().use { it.readText() }).getJSONObject("database")
+        } else if (legacyStory43) {
+            JSONObject(javaClass.classLoader!!.getResourceAsStream("story43-layout-8.json")!!.bufferedReader().use { it.readText() }).getJSONObject("database")
         } else schema(version)
         val config = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name(DB_NAME)

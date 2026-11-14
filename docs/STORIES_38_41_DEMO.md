@@ -71,3 +71,5 @@ Earlier photo-picker and personal-hotline work, emulator exports and machine con
 ## Verification
 
 The selective Production integration passed the Android debug app and test-APK builds, 554 JVM tests, 326 backend/security-rule tests, TypeScript typechecking and 12 selected device tests (preparation forms and encrypted persistence, outbox reconnects, Resources navigation, notes/Security Events and screenshot/recording privacy). Firebase was not deployed.
+
+Reviewed against both sources on November 2, 2026 (task 41.1). 310-1818 is confirmed as Alberta's 24/7 Family Violence Info Line. The seven-step shape is adapted from the Stanley-Brown safety plan model and is not the original instrument; design doc 5.5 names myPlan, so the doc needs a short note.

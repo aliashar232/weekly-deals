@@ -45,7 +45,7 @@
     <string name="safety_plan_no_trusted">You have no other trusted contacts to add.</string>
     <string name="safety_plan_close">Close</string>
     <string name="safety_plan_phone_notice_title">Choose from your phone?</string>
-    <string name="safety_plan_phone_notice_body">Your contacts open outside this app, so it locks while you choose. Unlock again to add the person.</string>
+    <string name="safety_plan_phone_notice_body">Your phone\'s contacts open so you can choose someone. On some phones this app locks while you choose. If it does, unlock again to add the person.</string>
 
     <string name="safety_plan_services_title">Support and crisis lines</string>
     <string name="safety_plan_services_prompt">These services can help at any time. Add any others you use.</string>

@@ -259,6 +259,8 @@ fun DashboardScreen(
                         DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
+                        DashboardDestination.Medical -> stringResource(R.string.preparation_medical_subtitle)
+                        DashboardDestination.SafetyPlan -> stringResource(R.string.preparation_plan_subtitle)
                         DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
                         DashboardDestination.Resources -> stringResource(R.string.hidden_root_find_local_support_f4f468)
                         DashboardDestination.NearbyServices ->

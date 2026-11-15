@@ -8,19 +8,26 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.entity.SafetyPlanEntity
 import ca.weeklydeals.app.data.repository.PreparationRepository
+import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.preparation.PlanSection
 import ca.weeklydeals.app.ui.preparation.SafetyPlanLinks
 import ca.weeklydeals.app.ui.preparation.SafetyPlanRoute
@@ -119,6 +126,25 @@ class SafetyPlanTest {
         val person = runBlocking { repository.observePlanContacts().first().single() }
         ui.onNodeWithTag("planCall-${person.id}").performScrollTo().performClick()
         ui.runOnIdle { assertEquals(listOf("+15555550123"), calls) }
+    }
+
+    @Test fun safetyPlanAndMedicalShowTheirOwnSubtitles() {
+        ui.setContent {
+            WeeklyDealsTheme {
+                DashboardScreen(onQuickExit = {}, preparationContent = { _, _, modifier -> Text("plan here", modifier) })
+            }
+        }
+        val placeholder = context.getString(R.string.hidden_root_prototype_preview_43b282)
+        listOf(
+            R.string.preparation_plan_title to R.string.preparation_plan_subtitle,
+            R.string.preparation_medical_title to R.string.preparation_medical_subtitle,
+        ).forEach { (title, subtitle) ->
+            ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText(context.getString(title)))
+            ui.onNodeWithText(context.getString(title)).performClick()
+            ui.onNodeWithText(context.getString(subtitle)).assertIsDisplayed()
+            ui.onAllNodesWithText(placeholder).assertCountEquals(0)
+            ui.onNodeWithText(context.getString(R.string.preparation_back)).performClick()
+        }
     }
 
     @Test fun answersFromTheOldFormAppearInTheBuilderAndStayPrivateUntilFinished() {

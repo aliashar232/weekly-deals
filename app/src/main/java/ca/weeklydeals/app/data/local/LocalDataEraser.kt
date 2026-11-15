@@ -60,6 +60,7 @@ class LocalDataEraser(
 
     /** Returns true when every step succeeded. Safe to repeat. */
     fun erase(): Boolean = listOf(
+        { ca.weeklydeals.app.data.export.EvidenceExports.clearAll() },
         ::deleteKeystoreKeys,
         ::deleteKeyFiles,
         ::deleteVoiceModel,

@@ -1264,6 +1264,7 @@ fun WeeklyDealsApp(
                         PrivateSettingsNavigation(
                             settings = privateSettings,
                             history = getUnlockHistoryRepository(),
+                            notes = getNoteRepository(),
                             verifyPin = verifyPrivacyPin,
                             eraseData = {
                                 runLocalErase({

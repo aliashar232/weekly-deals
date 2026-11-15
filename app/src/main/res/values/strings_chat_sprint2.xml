@@ -24,7 +24,7 @@
     <string name="help_chat_title">App help</string>
     <string name="help_chat_local_notice">Offline app guide. These replies explain app features; they are not from a support worker or an AI service. Your questions are not sent online.</string>
     <string name="help_chat_empty_title">How can we help you use the app?</string>
-    <string name="help_chat_empty_body">Choose a question below or write one about pairing, messages, notes, privacy, or resources.</string>
+    <string name="help_chat_empty_body">Choose a question below or ask about any feature: alerts, documents, your safety plan, settings and more.</string>
     <string name="help_chat_input">Ask about an app feature</string>
     <string name="help_chat_loading">Finding an answer…</string>
     <string name="help_chat_retry">Try again</string>
@@ -38,7 +38,7 @@
     <string name="help_chat_reply_notes">Open Notes &amp; incidents to write a private entry. A note can include up to four photos. Entries and attached photos are stored in the encrypted database on this phone. Deleting a note also deletes its attachments.</string>
     <string name="help_chat_reply_privacy">Use Quick Exit at the top of the private app to return to the deals cover. Your private app also locks after inactivity. Unlock it with your privacy PIN in the cover search. Keep your PIN and pairing codes private.</string>
     <string name="help_chat_reply_resources">Open Resources in the private dashboard to browse the resource directory. You can also open Support to write to a support worker when one is available. This offline guide cannot contact a worker or emergency services.</string>
-    <string name="help_chat_reply_fallback">I can explain trusted-contact pairing, messages, private notes and photos, Quick Exit, or resources. Choose a suggested question, or include the feature name in your question. For a conversation with a person, open Support in the private dashboard.</string>
+    <string name="help_chat_reply_fallback">I did not find that. Try naming a feature, such as alerts, trusted contacts, messages, notes, documents, safety plan or settings. If you are in danger now, call 911.</string>
     <string name="alert_countdown_title">Alert countdown</string>
     <string name="alert_countdown_body">An alert will be queued for your trusted contacts when the timer ends. Cancel if this was accidental.</string>
     <string name="alert_countdown_seconds">%1$d seconds remaining</string>

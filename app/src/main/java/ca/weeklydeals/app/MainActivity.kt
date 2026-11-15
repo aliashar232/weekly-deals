@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
                         alertReceiptsContent = { modifier ->
                             ca.weeklydeals.app.ui.alerts.AlertReceiptsScreen(container.medicalAlertFirestore, container.medicalAlertViewerUid, container.contactRepository, modifier)
                         },
+                        checkInContent = { openLocation, modifier ->
+                            ca.weeklydeals.app.ui.checkin.CheckInRoute(container.checkIns, openLocation, modifier, showTitle = false)
+                        },
                         preparationContent = { medical, links, modifier ->
                             if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
                             else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
@@ -338,6 +341,7 @@ fun WeeklyDealsApp(
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
@@ -1208,6 +1212,7 @@ fun WeeklyDealsApp(
                     ),
                     preparationContent = preparationContent,
                     alertReceiptsContent = alertReceiptsContent,
+                    checkInContent = checkInContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
@@ -1266,6 +1271,7 @@ fun WeeklyDealsApp(
                         PrivateSettingsNavigation(
                             settings = privateSettings,
                             history = getUnlockHistoryRepository(),
+                            notes = getNoteRepository(),
                             verifyPin = verifyPrivacyPin,
                             eraseData = {
                                 runLocalErase({
@@ -1349,6 +1355,26 @@ fun WeeklyDealsApp(
                             } catch (error: CancellationException) { throw error }
                             catch (_: Exception) {
                                 trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Resource(R.string.hidden_root_sos_selection_could_not_be_saved_try_again_8b3bcb))
+                            }
+                        }
+                    },
+                    onMoveContact = { id, up ->
+                        // Backlog #45: reorder trusted contacts by priority.
+                        val contacts = getContactRepository()
+                        if (contacts != null) scope.launch {
+                            try {
+                                val current = contacts.observeAll().first().map { it.id }
+                                val index = current.indexOf(id)
+                                if (index < 0) return@launch
+                                val swapWith = if (up) index - 1 else index + 1
+                                if (swapWith !in current.indices) return@launch
+                                val reordered = current.toMutableList()
+                                val tmp = reordered[index]; reordered[index] = reordered[swapWith]; reordered[swapWith] = tmp
+                                contacts.reorder(reordered)
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = null)
+                            } catch (error: CancellationException) { throw error }
+                            catch (_: Exception) {
+                                trustedContactsUiState = trustedContactsUiState.copy(errorMessage = UiText.Dynamic("Contact order could not be saved. Try again."))
                             }
                         }
                     },

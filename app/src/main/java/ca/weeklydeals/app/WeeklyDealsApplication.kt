@@ -17,6 +17,13 @@ import ca.weeklydeals.app.data.outbox.OutboxWorker
 class WeeklyDealsApplication : Application(), Configuration.Provider {
     val container: AppContainer by lazy { AppContainer(this) }
 
+    override fun onCreate() {
+        super.onCreate()
+        if (java.io.File(noBackupFilesDir, ca.weeklydeals.app.data.checkin.EncryptedCheckInStore.FILE_NAME).isFile) {
+            ca.weeklydeals.app.data.checkin.CheckInWork.recover(this)
+        }
+    }
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(

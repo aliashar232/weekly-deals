@@ -10,8 +10,21 @@ import ca.weeklydeals.app.data.local.entity.NotePhotoEntity
 import ca.weeklydeals.app.data.local.entity.NotePhotoMetadata
 import kotlinx.coroutines.flow.Flow
 
+data class NoteExportSnapshot(val entries: List<NoteEntity>, val photos: List<NotePhotoMetadata>)
+
 @Dao
 interface NoteDao {
+    @Query("SELECT * FROM notes WHERE createdAt >= :start AND createdAt < :end AND type IN (:types) ORDER BY createdAt, id")
+    suspend fun exportEntries(start: Long, end: Long, types: List<ca.weeklydeals.app.data.local.entity.NoteType>): List<NoteEntity>
+
+    @Query("SELECT p.id, p.noteId, p.mimeType, p.createdAt FROM note_photos p INNER JOIN notes n ON n.id = p.noteId WHERE n.createdAt >= :start AND n.createdAt < :end AND n.type IN (:types) ORDER BY p.createdAt, p.id")
+    suspend fun exportPhotos(start: Long, end: Long, types: List<ca.weeklydeals.app.data.local.entity.NoteType>): List<NotePhotoMetadata>
+
+    /** One consistent text/attachment selection, without loading every photo blob into memory. */
+    @Transaction
+    suspend fun exportSnapshot(start: Long, end: Long, types: List<ca.weeklydeals.app.data.local.entity.NoteType>): NoteExportSnapshot =
+        NoteExportSnapshot(exportEntries(start, end, types), exportPhotos(start, end, types))
+
     @Query("SELECT * FROM notes ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<NoteEntity>>
 

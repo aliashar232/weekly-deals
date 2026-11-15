@@ -67,18 +67,49 @@ fun ResourcesScreen(
                 Text(state.loadError.asString(), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = onRetry, modifier = Modifier.testTag("resourcesRetry")) { Text(stringResource(R.string.hidden_try_again_042c)) }
             }
-        } else if (state.resources.isEmpty()) {
-            item { Text(stringResource(R.string.hidden_no_services_saved_yet_refresh_the_directory_5d59)) }
         } else {
-            ResourceCategory.entries.forEach { category ->
-                val group = state.resources.filter { it.category == category }.sortedBy { it.name.lowercase() }
-                if (group.isNotEmpty()) {
-                    item(key = "category-" + category.name) {
-                        Text(category.label(), color = DealsGreen, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.testTag("resourceCategory-" + category.name))
-                    }
-                    items(group, key = { it.id }) { resource ->
-                        ResourceCard(resource, ::open)
+            // ── Your saved services (USER rows) ──────────────────────────────────────────────
+            item(key = "sectionHeader-personal") {
+                Text(stringResource(R.string.resources_personal_header), color = DealsText, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("sectionHeaderPersonal"))
+            }
+            // Slot for Japesh's 25.1 add/edit/delete buttons — drop them here.
+            item(key = "personalResources-slot") {
+                // Placeholder column; 25.1 will replace this with the button row.
+                Column(modifier = Modifier.testTag("personalResources")) {}
+            }
+            if (state.personal.isEmpty()) {
+                item(key = "personalEmpty") {
+                    Text(stringResource(R.string.resources_personal_empty),
+                        color = DealsMuted, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("personalResourcesEmpty"))
+                }
+            } else {
+                items(state.personal.sortedBy { it.name.lowercase() }, key = { "personal-" + it.id }) { resource ->
+                    ResourceCard(resource, ::open, label = stringResource(R.string.resources_added_by_you))
+                }
+            }
+            // ── Default directory (DEFAULT rows) ─────────────────────────────────────────────
+            item(key = "sectionHeader-directory") {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.resources_directory_header), color = DealsText, fontWeight = FontWeight.SemiBold)
+            }
+            if (state.directory.isEmpty()) {
+                item(key = "directoryEmpty") {
+                    Text(stringResource(R.string.hidden_no_services_saved_yet_refresh_the_directory_5d59),
+                        modifier = Modifier.testTag("directoryEmpty"))
+                }
+            } else {
+                ResourceCategory.entries.forEach { category ->
+                    val group = state.directory.filter { it.category == category }.sortedBy { it.name.lowercase() }
+                    if (group.isNotEmpty()) {
+                        item(key = "category-" + category.name) {
+                            Text(category.label(), color = DealsGreen, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.testTag("resourceCategory-" + category.name))
+                        }
+                        items(group, key = { it.id }) { resource ->
+                            ResourceCard(resource, ::open)
+                        }
                     }
                 }
             }
@@ -96,11 +127,12 @@ private fun ResourceCategory.label(): String = when (this) {
 }
 
 @Composable
-private fun ResourceCard(resource: ResourceEntity, open: (Intent) -> Unit) {
+private fun ResourceCard(resource: ResourceEntity, open: (Intent) -> Unit, label: String? = null) {
     Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, DealsBorder),
         modifier = Modifier.fillMaxWidth().testTag("resource-" + resource.id)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(resource.name, fontWeight = FontWeight.SemiBold, color = DealsText)
+            label?.let { Text(it, color = DealsMuted, style = MaterialTheme.typography.labelSmall) }
             if (resource.open24h) Text(stringResource(R.string.hidden_available_24_7_29e1), color = DealsMuted)
             resource.address?.let { Text(it, color = DealsMuted) }
             resource.phone?.let { Text(it, color = DealsText) }

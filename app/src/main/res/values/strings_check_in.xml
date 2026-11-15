@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="checkin_title">Check-in timer</string>
+    <string name="checkin_subtitle">Set a time to check in.</string>
+    <string name="checkin_intro">Choose when to check in. If you miss the deadline, an SOS is queued through your existing trusted-contact alert system.</string>
+    <string name="checkin_duration">Check in after (minutes)</string>
+    <string name="checkin_duration_hint">Choose 1 to 1440 minutes.</string>
+    <string name="checkin_minutes_short">%1$d min</string>
+    <string name="checkin_note">Private note (optional)</string>
+    <string name="checkin_note_hint">Up to 240 characters. Never included in notifications or the SOS.</string>
+    <string name="checkin_start">Start check-in timer</string>
+    <string name="checkin_active">Your check-in is active</string>
+    <string name="checkin_due">Check in by %1$s</string>
+    <string name="checkin_now">I’m safe — check in</string>
+    <string name="checkin_cancel">Cancel timer</string>
+    <string name="checkin_complete">Checked in on time. No SOS was queued.</string>
+    <string name="checkin_cancelled">Timer cancelled. No SOS was queued.</string>
+    <string name="checkin_queued">The deadline was missed. Your SOS is saved for delivery. This is not a delivery confirmation. Open Location and alerts to check delivery or cancel a false alarm.</string>
+    <string name="checkin_too_late">The deadline has passed. Open Location and alerts to check the SOS or cancel a false alarm.</string>
+    <string name="checkin_location_alerts">Location and alerts</string>
+    <string name="checkin_no_location">No saved location yet. The SOS will still be queued without a location. Use Location and alerts to save a fix.</string>
+    <string name="checkin_location_time">Last saved location: %1$s</string>
+    <string name="checkin_alarm_notice">Allow Alarms &amp; reminders before starting. Android may show a Weekly Deals alarm while the timer is active.</string>
+    <string name="checkin_alarm_allow">Enable Alarms &amp; reminders</string>
+    <string name="checkin_notifications_notice">Notifications are off. A deals-style reminder cannot appear, but a missed check-in still queues an SOS.</string>
+    <string name="checkin_notifications_allow">Enable deal reminders</string>
+    <string name="checkin_limits">The reminder appears up to one minute before the deadline and opens the cover app. Return through your PIN to check in. Your phone must stay on; force-stopping the app prevents alarms. Revoking alarm access can delay checks. Delivery needs a connection and the existing SOS backend. Only saved location fixes are used; there is no background tracking.</string>
+    <string name="checkin_load_failed">Could not load your check-in. Try again.</string>
+    <string name="checkin_action_failed">Could not update the check-in. Check alarm access and try again.</string>
+    <string name="checkin_queue_retry">The deadline passed, but the SOS could not be saved yet. Retrying. You can also use Location and alerts.</string>
+    <string name="checkin_settings_failed">Could not open Android settings. Enable access from this app’s Android settings.</string>
+    <string name="checkin_retry">Try again</string>
+    <string name="checkin_unavailable">Check-in timers are unavailable in this preview.</string>
+</resources>

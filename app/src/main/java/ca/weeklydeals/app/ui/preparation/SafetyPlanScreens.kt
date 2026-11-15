@@ -80,7 +80,7 @@ val safetyChecklist = linkedMapOf(
     "phone" to "Phone and charger",
     "clothes" to "Clothing and toiletries",
     "children" to "Children's and pets' essentials",
-    "documents" to "Copies of important documents",
+    "documents" to "Copies of important documents (birth certificates, passports, court orders, immigration papers)",
     "contacts" to "Important phone numbers",
 )
 

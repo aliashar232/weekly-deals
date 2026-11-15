@@ -77,4 +77,34 @@ class HelpChatViewModelTest {
         advanceUntilIdle()
         assertEquals(2, vm.state.value.messages.size)
     }
+
+    @Test fun `each feature question reaches its own answer`() = runTest {
+        val cases = mapOf(
+            "I am in danger" to R.string.help_reply_emergency,
+            "How do I set an alert code?" to R.string.help_reply_alert_code,
+            "How do I cancel it?" to R.string.help_reply_cancel,
+            "How do I send an SOS?" to R.string.help_reply_sos,
+            "Who sees my location?" to R.string.help_reply_location,
+            "Where do I put allergies?" to R.string.help_reply_medical,
+            "How do I erase everything?" to R.string.help_reply_erase,
+            "I forgot my PIN" to R.string.help_reply_pin,
+            "Where is the login history?" to R.string.help_reply_history,
+            "Can I store my passport?" to R.string.help_reply_documents,
+            "What goes in a go-bag?" to R.string.help_reply_safety_plan,
+            "Can I speak instead?" to R.string.help_reply_dictation,
+            "Change the language" to R.string.help_reply_language,
+            "Is there a dark theme?" to R.string.help_reply_appearance,
+            "Is the wallet real money?" to R.string.help_reply_wallet,
+            "Update my address" to R.string.help_reply_profile,
+            "Change contact priority" to R.string.help_reply_contacts,
+            "How do I invite someone?" to R.string.help_chat_reply_pairing,
+            "Do chats disappear?" to R.string.help_chat_reply_messages,
+            "Where are my photos?" to R.string.help_chat_reply_notes,
+            "How do I lock it?" to R.string.help_chat_reply_privacy,
+            "Find a shelter" to R.string.help_chat_reply_resources,
+        )
+        cases.forEach { (question, reply) ->
+            assertEquals(question, reply, LocalAppGuide().answer(question, null).textRes)
+        }
+    }
 }

@@ -42,7 +42,15 @@ class OutboxQueue(
 
     override suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean {
         val uid = currentUid() ?: return false
-        upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medicalForAlert()?.toMap()).toJson())
+        return queueForOwner(clientAlertId, reading, uid)
+    }
+
+    /** A persisted check-in must never be sent under a different account after sign-in changes. */
+    suspend fun queueForOwner(clientAlertId: String, reading: LocationReading?, uid: String): Boolean {
+        if (currentUid() != uid) return false
+        val medical = medicalForAlert()?.toMap()
+        if (currentUid() != uid) return false
+        upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medical).toJson())
         queueSatelliteCopy(uid, clientAlertId, reading)
         schedule()
         return true

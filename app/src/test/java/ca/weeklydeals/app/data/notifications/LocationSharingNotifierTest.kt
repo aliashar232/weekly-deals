@@ -16,8 +16,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Backlog 57.3: the ongoing notice during live location sharing reads as the deals app.
- * When #61 is merged, add [CoverNotificationWording.LOCATION_SHARING_TITLE] and
- * [LocationSharingNotifier.CHANNEL_NAME] to its shared list in CoverNotificationWordingTest.
+ * Its title and channel name are also in the shared list in CoverNotificationWordingTest (#61).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])

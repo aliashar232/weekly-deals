@@ -127,6 +127,7 @@ class LocalDataEraser(
             OutboxKeyStore.WRAP_ALIAS,
             TrustedVaultKeyStore.WRAP_ALIAS,
             PrivateSettingsStore.KEY_ALIAS,
+            ca.weeklydeals.app.data.checkin.EncryptedCheckInStore.KEY_ALIAS,
         )
 
         val KEY_FILES = listOf(
@@ -138,6 +139,7 @@ class LocalDataEraser(
             OutboxKeyStore.FILE_NAME,
             TrustedVaultKeyStore.FILE_NAME,
             PrivateSettingsStore.FILE_NAME,
+            ca.weeklydeals.app.data.checkin.EncryptedCheckInStore.FILE_NAME,
         )
 
         val DATABASES = listOf(DealsDatabase.FILE_NAME, DealsDatabase.TRUSTED_FILE_NAME, OutboxDatabase.FILE_NAME)

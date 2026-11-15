@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
                         alertReceiptsContent = { modifier ->
                             ca.weeklydeals.app.ui.alerts.AlertReceiptsScreen(container.medicalAlertFirestore, container.medicalAlertViewerUid, container.contactRepository, modifier)
                         },
+                        checkInContent = { openLocation, modifier ->
+                            ca.weeklydeals.app.ui.checkin.CheckInRoute(container.checkIns, openLocation, modifier, showTitle = false)
+                        },
                         preparationContent = { medical, links, modifier ->
                             if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
                             else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
@@ -336,6 +339,7 @@ fun WeeklyDealsApp(
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
@@ -1206,6 +1210,7 @@ fun WeeklyDealsApp(
                     ),
                     preparationContent = preparationContent,
                     alertReceiptsContent = alertReceiptsContent,
+                    checkInContent = checkInContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },

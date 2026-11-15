@@ -63,6 +63,11 @@ import ca.weeklydeals.app.data.remote.EscalationOrderSync
 import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.crypto.KeystoreWrapKeyProvider
+import ca.weeklydeals.app.data.checkin.AndroidCheckInScheduler
+import ca.weeklydeals.app.data.checkin.CheckInCoordinator
+import ca.weeklydeals.app.data.checkin.CheckInNotifier
+import ca.weeklydeals.app.data.checkin.EncryptedCheckInStore
+import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageExpiry
@@ -278,6 +283,28 @@ class AppContainer(private val context: Context) {
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
     val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
+
+    val checkIns: CheckInCoordinator by lazy {
+        CheckInCoordinator(
+            EncryptedCheckInStore(File(context.noBackupFilesDir, EncryptedCheckInStore.FILE_NAME), KeystoreWrapKeyProvider(context)),
+            AndroidCheckInScheduler(context), CheckInNotifier(context), ::currentUid,
+            lastLocation = { locationRepository?.lastKnown() },
+            queueSos = { id, reading, uid -> outboxQueue.queueForOwner(id, reading, uid) },
+        ).also { coordinator ->
+            appScope.launch {
+                authManager.authState.collect { state ->
+                    val uid = when (state) {
+                        is AuthState.SignedIn -> state.uid
+                        is AuthState.RoleUnavailable -> state.uid
+                        is AuthState.MissingRole -> state.uid
+                        AuthState.SignedOut -> null
+                    }
+                    runCatching { coordinator.accountChanged(uid) }
+                }
+            }
+        }
+    }
+
 
     /** The survivor's open alerts and false-alarm cancellation (15.2); null without Firebase. */
     // One instance: the Share location screen keys its view model on this object's identity.
@@ -523,6 +550,7 @@ class AppContainer(private val context: Context) {
             (!keyManager.isSetUp() || pinOwner.isOwner(uid)).also { if (it) pinOwner.record(uid) }
         }
         if (!allowed) return false
+        runCatching { checkIns.clear() }
         // Reached from the cover, so normally already locked; the files must be closed to delete.
         lock()
         passcodeGate.reset(newPin, ::eraseSurvivorStore)
@@ -534,7 +562,10 @@ class AppContainer(private val context: Context) {
      * the cloud data is gone or there is none to erase (no Firebase, signed out); false when it could
      * not be deleted, e.g. offline. Never throws, and gives up after the callable timeout.
      */
-    suspend fun eraseCloudData(): Boolean = cloudDataEraser?.erase() ?: true
+    suspend fun eraseCloudData(): Boolean {
+        runCatching { checkIns.clear() }
+        return cloudDataEraser?.erase() ?: true
+    }
 
     /**
      * Data Erase on the phone (13.2): everything [LocalDataEraser] lists, then sign-out. The app
@@ -547,6 +578,7 @@ class AppContainer(private val context: Context) {
             runCatching { SoundAlertService.stop(context, feature) }
         }
         cancelSoundAlert()
+        runCatching { checkIns.clear() } // The eraser below still removes a damaged timer file/key.
         lock()
         LocalDataEraser(
             context = context,
@@ -584,7 +616,8 @@ class AppContainer(private val context: Context) {
             keysetDao = db.documentKeysetDao,
             docsDir = File(context.filesDir, DOCS_DIR),
         )
-        location = LocationModule.create(context, db)
+        location = ca.weeklydeals.app.data.checkin.CheckInLocationRepository(
+            LocationModule.create(context, db), checkIns, currentUid())
         nearby = ca.weeklydeals.app.data.nearby.NearbyModule.create(context, db)
         unlockHistory = UnlockHistoryRepository(db.unlockAttemptDao).also(::recordUnlock)
         val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })

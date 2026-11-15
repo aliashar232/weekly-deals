@@ -12,6 +12,8 @@
 
     <!-- Firebase, and the Nearby services lookups (#48: OpenStreetMap, or Google Places with a key). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Foreground location only, asked for on first use of the location screen (backlog 3.1). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -56,6 +58,16 @@
         <receiver
             android:name=".data.notifications.SoundAlertCancelReceiver"
             android:exported="false" />
+        <receiver android:name=".data.checkin.CheckInAlarmReceiver" android:exported="false" />
+        <receiver android:name=".data.checkin.CheckInRestoreReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Emergency sound listening (11.2 - 11.4); never sticky, never started in the background. -->
         <service
             android:name=".data.sound.SoundAlertService"

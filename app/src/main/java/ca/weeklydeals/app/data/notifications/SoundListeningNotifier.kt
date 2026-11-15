@@ -50,7 +50,7 @@ class SoundListeningNotifier(private val context: Context) {
         const val CHANNEL_ID = "deal_finder"
         const val CHANNEL_NAME = "Deal finder"
 
-        // CoverNotifier uses 1 and 2, SoundAlertNotifier 3.
+        // CoverNotifier uses 1 to 3, SoundAlertNotifier 5.
         const val NOTIFICATION_ID = 4
     }
 }

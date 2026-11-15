@@ -1,5 +1,6 @@
 <resources>
 <string name="emergency_address">Emergency address</string>
 <string name="alert_receipts_title">Alert acknowledgments</string>
+<string name="alert_receipts_subtitle">Who has seen your alerts</string>
 <string name="voice_uploading">Uploading voice note…</string>
 </resources>

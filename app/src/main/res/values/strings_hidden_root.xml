@@ -11,6 +11,8 @@
     <string name="hidden_root_archived_conversations_8e8026">Archived conversations</string>
     <string name="hidden_root_app_help_6029e8">App help</string>
     <string name="hidden_root_documents_687c82">Documents</string>
+    <string name="hidden_root_archive_subtitle">Conversations you\'ve put away</string>
+    <string name="hidden_root_documents_subtitle">Important files, kept encrypted</string>
     <string name="hidden_root_notes_incidents_8d00c0">Notes &amp; incidents</string>
     <string name="hidden_root_resources_87df60">Resources</string>
     <string name="hidden_root_support_f32d5a">Support</string>

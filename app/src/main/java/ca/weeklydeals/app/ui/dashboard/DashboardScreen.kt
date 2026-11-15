@@ -274,7 +274,10 @@ fun DashboardScreen(
                             if (changePinContent != null) stringResource(R.string.hidden_root_your_space_your_way_a0198f) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.ChangePin -> stringResource(R.string.hidden_root_keep_your_code_private_dea611)
                         DashboardDestination.AlertCode -> stringResource(R.string.hidden_root_send_an_alert_without_opening_this_space_bba1e3)
-                        else -> stringResource(R.string.hidden_root_prototype_preview_43b282)
+                        DashboardDestination.Archive -> stringResource(R.string.hidden_root_archive_subtitle)
+                        DashboardDestination.Documents -> stringResource(R.string.hidden_root_documents_subtitle)
+                        DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
+                        // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,

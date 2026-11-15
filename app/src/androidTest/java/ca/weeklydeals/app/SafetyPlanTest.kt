@@ -128,22 +128,30 @@ class SafetyPlanTest {
         ui.runOnIdle { assertEquals(listOf("+15555550123"), calls) }
     }
 
-    @Test fun safetyPlanAndMedicalShowTheirOwnSubtitles() {
+    @Test fun dashboardScreensShowTheirOwnSubtitles() {
         ui.setContent {
             WeeklyDealsTheme {
-                DashboardScreen(onQuickExit = {}, preparationContent = { _, _, modifier -> Text("plan here", modifier) })
+                DashboardScreen(
+                    onQuickExit = {},
+                    preparationContent = { _, _, modifier -> Text("plan here", modifier) },
+                    alertReceiptsContent = { modifier -> Text("receipts here", modifier) },
+                )
             }
         }
         val placeholder = context.getString(R.string.hidden_root_prototype_preview_43b282)
+        // Tile title, expected subtitle, and the screen's back button. Archive opens from Messages;
+        // the exhaustive `when` in DashboardScreen covers it at compile time.
         listOf(
-            R.string.preparation_plan_title to R.string.preparation_plan_subtitle,
-            R.string.preparation_medical_title to R.string.preparation_medical_subtitle,
-        ).forEach { (title, subtitle) ->
+            Triple(R.string.preparation_plan_title, R.string.preparation_plan_subtitle, R.string.preparation_back),
+            Triple(R.string.preparation_medical_title, R.string.preparation_medical_subtitle, R.string.preparation_back),
+            Triple(R.string.alert_receipts_title, R.string.alert_receipts_subtitle, R.string.preparation_back),
+            Triple(R.string.hidden_root_documents_687c82, R.string.hidden_root_documents_subtitle, R.string.hidden_root_your_space_63050c),
+        ).forEach { (title, subtitle, back) ->
             ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText(context.getString(title)))
             ui.onNodeWithText(context.getString(title)).performClick()
             ui.onNodeWithText(context.getString(subtitle)).assertIsDisplayed()
             ui.onAllNodesWithText(placeholder).assertCountEquals(0)
-            ui.onNodeWithText(context.getString(R.string.preparation_back)).performClick()
+            ui.onNodeWithText(context.getString(back)).performClick()
         }
     }
 

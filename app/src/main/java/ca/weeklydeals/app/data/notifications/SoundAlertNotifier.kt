@@ -81,7 +81,8 @@ class SoundAlertNotifier(private val context: Context) {
         const val CHANNEL_ID = "flash_deals"
         const val CHANNEL_NAME = "Flash deals"
 
-        // CoverNotifier uses 1 and 2.
-        const val NOTIFICATION_ID = 3
+        // CoverNotifier uses 1 to 3 and SoundListeningNotifier 4. Sharing an ID would let a push
+        // replace the countdown (losing its cancel button) and let hide() clear that push.
+        const val NOTIFICATION_ID = 5
     }
 }

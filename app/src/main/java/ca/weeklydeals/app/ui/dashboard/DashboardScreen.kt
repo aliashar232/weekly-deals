@@ -259,6 +259,8 @@ fun DashboardScreen(
                         DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
+                        DashboardDestination.Medical -> stringResource(R.string.preparation_medical_subtitle)
+                        DashboardDestination.SafetyPlan -> stringResource(R.string.preparation_plan_subtitle)
                         DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
                         DashboardDestination.Resources -> stringResource(R.string.hidden_root_find_local_support_f4f468)
                         DashboardDestination.NearbyServices ->
@@ -272,7 +274,10 @@ fun DashboardScreen(
                             if (changePinContent != null) stringResource(R.string.hidden_root_your_space_your_way_a0198f) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.ChangePin -> stringResource(R.string.hidden_root_keep_your_code_private_dea611)
                         DashboardDestination.AlertCode -> stringResource(R.string.hidden_root_send_an_alert_without_opening_this_space_bba1e3)
-                        else -> stringResource(R.string.hidden_root_prototype_preview_43b282)
+                        DashboardDestination.Archive -> stringResource(R.string.hidden_root_archive_subtitle)
+                        DashboardDestination.Documents -> stringResource(R.string.hidden_root_documents_subtitle)
+                        DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
+                        // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,

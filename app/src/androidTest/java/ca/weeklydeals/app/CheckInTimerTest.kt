@@ -3,6 +3,7 @@ package ca.weeklydeals.app
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -44,8 +45,24 @@ class CheckInTimerTest {
     private lateinit var coordinator: CheckInCoordinator
     private fun controller() = CheckInCoordinator(storage, scheduler, CheckInNotifier(context), { "fictional-survivor" }, { fix },
         { timer, location, _ -> queued += timer to location; true }, { now }, { id })
-    @Before fun prepare() { assertTrue("Grant exact alarm access on the isolated test device", scheduler.canSchedule()); coordinator = controller() }
-    @After fun clear() { runBlocking { coordinator.clear() }; scheduler.cancel(id); file.delete(); CheckInNotifier(context).hide() }
+    @Before fun prepare() {
+        // A freshly installed debug app has neither exact-alarm access nor (Android 13+) permission
+        // to post notifications, and the reminder needs both, so grant them here.
+        val shell = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun run(command: String) = ParcelFileDescriptor.AutoCloseInputStream(shell.executeShellCommand(command)).use { it.readBytes() }
+        run("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+        run("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!scheduler.canSchedule() && System.currentTimeMillis() < deadline) Thread.sleep(100)
+        assertTrue("Grant exact alarm access on the isolated test device", scheduler.canSchedule())
+        coordinator = controller()
+    }
+
+    @After fun clear() {
+        // Skipped when prepare() failed, so its message isn't hidden behind a lateinit error.
+        if (::coordinator.isInitialized) runBlocking { coordinator.clear() }
+        scheduler.cancel(id); file.delete(); CheckInNotifier(context).hide()
+    }
 
     @Test fun onTimeCheckInCancelsTheNativeAlarmAndSendsNothing() {
         ui.setContent { WeeklyDealsTheme { CheckInRoute(coordinator, {}) } }

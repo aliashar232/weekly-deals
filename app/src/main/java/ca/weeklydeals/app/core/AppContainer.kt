@@ -68,6 +68,7 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.remote.FirebaseTrustedLiveLocationSource
 import ca.weeklydeals.app.data.remote.EscalationOrderSync
 import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
@@ -240,7 +241,8 @@ class AppContainer(private val context: Context) {
                     val data = FirebaseCallableInvoker(it.functions).call("acknowledgeAlert", mapOf("alertId" to id)) as? Map<*, *>
                     if (data?.get("acknowledged") == true) ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Acknowledged
                     else ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Unavailable
-                } }) }
+                } },
+                firebaseClients?.let { FirebaseTrustedLiveLocationSource(it.firestore) }) }
         }
 
     /** The survivor's opt-in last-seen sharing (#31.3); off by default on the server. */

@@ -68,4 +68,7 @@ object CoverNotificationWording {
     /** The ongoing notice Android requires while sound detection listens in the background (11.4). */
     const val SOUND_LISTENING_TITLE = "Deal finder is on"
     const val SOUND_LISTENING_TEXT = "Listening for in-store flash deals"
+
+    /** The ongoing notice Android requires while live location sharing runs (57.3, design doc 3.3.6.a). */
+    const val LOCATION_SHARING_TITLE = "Checking nearby store prices"
 }

@@ -109,7 +109,7 @@ describe("3.5 demo: the survivor's location on the trusted and admin views at di
     const path = `liveLocations/${survivor.uid}`;
 
     // Time T1: "Update my location" at the first point.
-    expect((await call(survivor, "updateLiveLocation", FIRST_FIX)).data).toEqual({ viewerCount: 1 });
+    expect((await call(survivor, "updateLiveLocation", FIRST_FIX)).data).toEqual({ viewerCount: 1, adminsCanView: true });
     const atT1 = await read(trusted, path);
     expect(atT1).toMatchObject({ ...FIRST_FIX, viewers: [trusted.uid] });
     expect(await read(admin, path)).toMatchObject(FIRST_FIX);

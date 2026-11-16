@@ -2,6 +2,7 @@ package ca.weeklydeals.app.data.settings
 
 import ca.weeklydeals.app.data.crypto.WrapKeyProvider
 import ca.weeklydeals.app.data.crypto.writeAtomically
+import ca.weeklydeals.app.data.location.LocationAudience
 import ca.weeklydeals.app.data.satellite.CompactSos
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -46,6 +47,8 @@ data class PrivateSettingsState(
     val theme: HiddenAppTheme = HiddenAppTheme.SYSTEM,
     /** The compact satellite SOS message (47.3); empty means [CompactSos.DEFAULT_MESSAGE]. */
     val sosMessage: String = "",
+    /** Who live location sharing goes to (#57); nobody by default. */
+    val locationAudience: LocationAudience = LocationAudience(),
 )
 
 /**
@@ -89,6 +92,20 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         withContext(Dispatchers.IO) { read().sosMessage.ifEmpty { null } }
     }
 
+    /** Saves who live location sharing goes to (#57). */
+    suspend fun setLocationAudience(audience: LocationAudience) {
+        require(isValidAudience(audience)) { "Invalid location audience" }
+        update { copy(locationAudience = audience) }
+    }
+
+    /**
+     * The saved location audience, read from the file rather than [state], so the sharing service
+     * works while locked in a fresh process.
+     */
+    suspend fun locationAudience(): LocationAudience = mutex.withLock {
+        withContext(Dispatchers.IO) { read().locationAudience }
+    }
+
     /** Call after local erasure/sign-out so an old account's phrase is not kept in memory. */
     fun forgetInMemory() {
         mutableState.value = PrivateSettingsState()
@@ -106,7 +123,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
     private fun read(): PrivateSettingsState {
         if (!file.isFile) return PrivateSettingsState()
         val bytes = file.readBytes()
-        require(bytes.size in 30..4096) { "Invalid settings data" }
+        require(bytes.size in 30..16384) { "Invalid settings data" }
         return DataInputStream(bytes.inputStream()).use { input ->
             check(input.readInt() == MAGIC)
             val version = input.readUnsignedByte()
@@ -123,11 +140,13 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                     val language = HiddenAppLanguage.fromTag(data.readUTF())
                     val phrase = data.readUTF()
                     val theme = if (version >= THEME_VERSION) HiddenAppTheme.fromTag(data.readUTF()) else HiddenAppTheme.SYSTEM
-                    val sosMessage = if (version >= VERSION) data.readUTF() else ""
-                    PrivateSettingsState(language, phrase, theme, sosMessage).also {
+                    val sosMessage = if (version >= SOS_VERSION) data.readUTF() else ""
+                    val audience = if (version >= VERSION) readAudience(data) else LocationAudience()
+                    PrivateSettingsState(language, phrase, theme, sosMessage, audience).also {
                         check(data.available() == 0)
                         check(it.triggerPhrase.isEmpty() || isValidTriggerPhrase(it.triggerPhrase))
                         check(it.sosMessage.isEmpty() || CompactSos.isValidMessage(it.sosMessage))
+                        check(isValidAudience(it.locationAudience))
                     }
                 }
             } finally {
@@ -143,6 +162,10 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                 it.writeUTF(state.triggerPhrase)
                 it.writeUTF(state.theme.tag)
                 it.writeUTF(state.sosMessage)
+                it.writeBoolean(state.locationAudience.admins)
+                val uids = state.locationAudience.trustedUids.sorted()
+                it.writeByte(uids.size)
+                uids.forEach(it::writeUTF)
             }
         }.toByteArray()
         try {
@@ -172,7 +195,24 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         /** Version 2 added the theme. */
         private const val THEME_VERSION = 2
         /** Version 3 added the satellite SOS message (47.3). */
-        private const val VERSION = 3
+        private const val SOS_VERSION = 3
+
+        /** Version 4 added the live location audience (#57). */
+        private const val VERSION = 4
+
+        /** The most trusted contacts one audience may name; the server allows the same. */
+        const val MAX_AUDIENCE = 50
+        private val AUDIENCE_UID = Regex("^[A-Za-z0-9_-]{1,128}$")
+
+        fun isValidAudience(audience: LocationAudience): Boolean =
+            audience.trustedUids.size <= MAX_AUDIENCE && audience.trustedUids.all(AUDIENCE_UID::matches)
+
+        private fun readAudience(data: DataInputStream): LocationAudience {
+            val admins = data.readBoolean()
+            val count = data.readUnsignedByte()
+            check(count <= MAX_AUDIENCE)
+            return LocationAudience(trustedUids = List(count) { data.readUTF() }.toSet(), admins = admins)
+        }
 
         fun normaliseTriggerPhrase(phrase: String): String = phrase.trim().replace(Regex("\\s+"), " ")
 

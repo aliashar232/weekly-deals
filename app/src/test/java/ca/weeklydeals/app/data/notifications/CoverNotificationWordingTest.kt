@@ -98,9 +98,11 @@ class CoverNotificationWordingTest {
                 CoverNotificationWording.SOUND_ALERT_CANCEL,
                 CoverNotificationWording.SOUND_LISTENING_TITLE,
                 CoverNotificationWording.SOUND_LISTENING_TEXT,
+                CoverNotificationWording.LOCATION_SHARING_TITLE,
                 CoverNotifier.CHANNEL_NAME,
                 SoundAlertNotifier.CHANNEL_NAME,
                 SoundListeningNotifier.CHANNEL_NAME,
+                LocationSharingNotifier.CHANNEL_NAME,
             )
 
     @Test

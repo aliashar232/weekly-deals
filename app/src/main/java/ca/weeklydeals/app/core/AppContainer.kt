@@ -2,6 +2,7 @@ package ca.weeklydeals.app.core
 
 import android.content.Context
 import android.database.SQLException
+import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.admin.AdminModule
 import ca.weeklydeals.app.data.admin.AdminRepository
 import ca.weeklydeals.app.data.auth.AdminMfaRepository
@@ -25,7 +26,13 @@ import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AndroidLocationPermissions
 import ca.weeklydeals.app.data.location.FusedLocationSource
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationAudience
 import ca.weeklydeals.app.data.location.LocationModule
+import ca.weeklydeals.app.data.location.LocationSharingControl
+import ca.weeklydeals.app.data.location.LocationSharingService
+import ca.weeklydeals.app.data.location.LocationViewer
+import ca.weeklydeals.app.data.location.LocationViewerSource
+import ca.weeklydeals.app.ui.dashboard.messagingContact
 import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.location.SecretAlertTrigger
 import ca.weeklydeals.app.data.notifications.InboxSource
@@ -98,6 +105,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -249,6 +257,44 @@ class AppContainer(private val context: Context) {
 
     /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
     val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
+
+    private val _locationSharing = MutableStateFlow(false)
+
+    /** Only [LocationSharingService] reports here whether it is sharing (57.3). */
+    fun setLocationSharing(on: Boolean) {
+        _locationSharing.value = on
+    }
+
+    /** Background sharing and the saved audience (#57), for the sharing screen. */
+    val locationSharingControl: LocationSharingControl = object : LocationSharingControl {
+        override val sharing: StateFlow<Boolean> = _locationSharing.asStateFlow()
+
+        override suspend fun audience(): LocationAudience = privateSettingsStore.locationAudience()
+
+        override suspend fun saveAudience(audience: LocationAudience) = privateSettingsStore.setLocationAudience(audience)
+
+        override fun start() = LocationSharingService.start(context)
+
+        override fun stop() = LocationSharingService.stop(context)
+    }
+
+    /**
+     * The survivor's paired trusted people with their saved contact names (#57); null without
+     * Firebase. Names come from the encrypted contacts, so the list is read after unlock.
+     */
+    val locationViewerSource: LocationViewerSource?
+        get() = firebasePairingDataSource?.let { pairing ->
+            LocationViewerSource {
+                val contacts = contactRepository?.observeAll()?.first().orEmpty()
+                pairing.listPairings().map { paired ->
+                    val name = messagingContact(paired, contacts)?.name?.takeIf(String::isNotBlank)
+                    LocationViewer(
+                        uid = paired.partnerUid,
+                        label = name ?: context.getString(R.string.hidden_root_contact_1_s_9898ae, paired.partnerUid.takeLast(4)),
+                    )
+                }.distinctBy(LocationViewer::uid)
+            }
+        }
 
     /**
      * The sandbox wallet ledger (backlog 46.2); null without Firebase, when the wallet screen keeps
@@ -577,6 +623,8 @@ class AppContainer(private val context: Context) {
         ListeningFeature.entries.forEach { feature ->
             runCatching { SoundAlertService.stop(context, feature) }
         }
+        // Cloud data, including the shared position, is deleted first (13.3); stop the updates too.
+        runCatching { LocationSharingService.stop(context) }
         cancelSoundAlert()
         runCatching { checkIns.clear() } // The eraser below still removes a damaged timer file/key.
         lock()

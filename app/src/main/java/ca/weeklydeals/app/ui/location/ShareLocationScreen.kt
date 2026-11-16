@@ -14,7 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -77,6 +81,10 @@ fun ShareLocationScreen(
     onCancelAlertClick: (String) -> Unit = {},
     onCancelAlertConfirm: () -> Unit = {},
     onCancelAlertDismiss: () -> Unit = {},
+    onSharingToggled: (Boolean) -> Unit = {},
+    onViewerToggled: (String) -> Unit = {},
+    onAdminsToggled: () -> Unit = {},
+    onRetryViewers: () -> Unit = {},
 ) {
     val updatingLabel = stringResource(R.string.hidden_updating_location_61d5)
     Column(
@@ -94,6 +102,10 @@ fun ShareLocationScreen(
             modifier = Modifier.semantics { heading() },
         )
         LastKnownCard(state.lastKnown, state.permission, now)
+
+        if (state.canControlSharing) {
+            SharingControls(state, onSharingToggled, onViewerToggled, onAdminsToggled, onRetryViewers)
+        }
 
         Button(
             onClick = onUpdateClick,
@@ -253,6 +265,95 @@ fun ShareLocationScreen(
 }
 
 /** The survivor's open alerts, each with a way to cancel it as a false alarm (15.2). */
+/** 57.1-57.3: the sharing switch and who can see the location. Nobody is ticked by default. */
+@Composable
+private fun SharingControls(
+    state: ShareLocationUiState,
+    onSharingToggled: (Boolean) -> Unit,
+    onViewerToggled: (String) -> Unit,
+    onAdminsToggled: () -> Unit,
+    onRetryViewers: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().testTag("locationSharingControls"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.location_sharing_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = DealsText,
+            modifier = Modifier.semantics { heading() },
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = MinTouchTarget)
+                .toggleable(value = state.sharingOn, role = Role.Switch, onValueChange = onSharingToggled)
+                .testTag("locationSharingSwitch"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.location_sharing_switch), color = DealsText, modifier = Modifier.weight(1f))
+            Switch(checked = state.sharingOn, onCheckedChange = null)
+        }
+        Text(
+            stringResource(if (state.sharingOn) R.string.location_sharing_on_note else R.string.location_sharing_explainer),
+            style = MaterialTheme.typography.bodySmall,
+            color = DealsMuted,
+        )
+        AudienceRow(
+            label = stringResource(R.string.location_sharing_support_staff),
+            detail = stringResource(R.string.location_sharing_support_staff_detail),
+            checked = state.audience.admins,
+            onToggle = onAdminsToggled,
+            tag = "audienceAdmins",
+        )
+        state.viewers.forEach { viewer ->
+            AudienceRow(
+                label = viewer.label,
+                detail = null,
+                checked = viewer.uid in state.audience.trustedUids,
+                onToggle = { onViewerToggled(viewer.uid) },
+                tag = "audienceViewer-${viewer.uid}",
+            )
+        }
+        when {
+            state.viewersLoading -> CircularProgressIndicator(color = DealsGreen, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            state.viewersFailed -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.location_sharing_contacts_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DealsMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onRetryViewers, modifier = Modifier.heightIn(min = MinTouchTarget)) {
+                    Text(stringResource(R.string.location_sharing_retry), color = DealsGreen)
+                }
+            }
+            state.viewers.isEmpty() -> Text(
+                stringResource(R.string.location_sharing_no_contacts),
+                style = MaterialTheme.typography.bodySmall,
+                color = DealsMuted,
+                modifier = Modifier.testTag("audienceNoContacts"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AudienceRow(label: String, detail: String?, checked: Boolean, onToggle: () -> Unit, tag: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = MinTouchTarget)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(label, color = DealsText)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = DealsMuted) }
+        }
+    }
+}
+
 @Composable
 private fun OpenAlerts(state: ShareLocationUiState, onCancelAlertClick: (String) -> Unit) {
     state.openAlerts.forEach { alert ->

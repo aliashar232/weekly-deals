@@ -7,6 +7,7 @@ object CloudFunctions {
 
     /** No arguments; deletes the caller's `liveLocations` doc (backlog 3.4). */
     const val STOP_LIVE_LOCATION = "stopLiveLocation"
+    const val SET_LOCATION_VIEWERS = "setLocationViewers"
 
     /** `{ clientAlertId, latitude?, longitude?, accuracyMeters? }`, survivor only (35.6 demo). */
     const val SEND_DISTRESS_ALERT = "sendDistressAlert"

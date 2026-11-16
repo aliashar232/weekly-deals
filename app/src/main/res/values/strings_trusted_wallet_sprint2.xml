@@ -33,6 +33,10 @@
     <string name="trusted_retry">Try again</string>
     <string name="trusted_empty_title">No one connected yet</string>
     <string name="trusted_empty_description">A survivor appears here after their invite code is used to create your trusted account.</string>
+    <string name="trusted_live_heading">Live location</string>
+    <string name="trusted_live_checking">Checking whether they share their location with you…</string>
+    <string name="trusted_live_not_shared">Not sharing their location with you right now. It appears here while they share it.</string>
+    <string name="trusted_live_updated">Updated %s</string>
     <string name="trusted_alerts_heading">Alerts</string>
     <string name="trusted_alerts_loading">Checking for alerts…</string>
     <string name="trusted_alerts_error">Could not load alerts. Refresh to try again.</string>

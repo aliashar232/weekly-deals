@@ -54,7 +54,7 @@
     <string name="admin_assign_me">Assign me</string>
     <string name="admin_assign_staff">Assign staff</string>
     <string name="admin_change">Change</string>
-    <string name="admin_location_failed">Could not load the location.</string>
+    <string name="admin_location_failed">Location not shared with support staff, or it could not load.</string>
     <string name="admin_location_not_sharing">Not sharing location right now.</string>
     <string name="admin_user_label">User …%1$s</string>
     <string name="admin_map_description">Map with %1$d location marker(s)</string>
@@ -80,4 +80,20 @@
     <string name="admin_updated">Updated %1$s · %2$s</string>
     <string name="admin_coordinates">%1$s, %2$s</string>
     <string name="admin_coordinates_accuracy">%1$s, %2$s (±%3$d m)</string>
+    <!-- Case priority (#62) -->
+    <string name="admin_count_open_alerts">Open alerts</string>
+    <string name="admin_count_in_danger">Users in danger</string>
+    <string name="admin_count_active_week">Active this week</string>
+    <string name="admin_count_of_total">%1$d of %2$d</string>
+    <string name="admin_count_description">%1$s: %2$s</string>
+    <string name="admin_case_active">Active alert · sent %1$s</string>
+    <string name="admin_case_recent">Recent alert · %1$s</string>
+    <string name="admin_medical_badge">Medical info</string>
+    <string name="admin_emergency_info">Emergency information</string>
+    <string name="admin_medical_allergies">Allergies</string>
+    <string name="admin_medical_conditions">Conditions</string>
+    <string name="admin_medical_medications">Medications</string>
+    <string name="admin_medical_notes">Notes</string>
+    <string name="admin_medical_none">No medical information is attached to this alert.</string>
+    <string name="admin_medical_scope">Medical details show only while the alert is active and confirmed online.</string>
 </resources>

@@ -79,6 +79,23 @@ public class ContactRepository(
 
     public suspend fun sosRecipients(): List<ContactEntity> = contactDao.sosRecipients()
 
+    /**
+     * Reorders all contacts to the given [orderedIds] sequence (backlog #45, design doc 3.3.3.c).
+     *
+     * [orderedIds] must be an exact permutation of the current contact ids — no additions,
+     * no omissions, no duplicates. Any violation throws [IllegalArgumentException] and leaves
+     * the order unchanged.
+     */
+    public suspend fun reorder(orderedIds: List<String>) {
+        val current = contactDao.observeAll().first().map { it.id }
+        require(orderedIds.size == current.size &&
+            orderedIds.distinct().size == orderedIds.size &&
+            orderedIds.toSet() == current.toSet()) {
+            "orderedIds must be an exact permutation of the current contacts"
+        }
+        contactDao.reorder(orderedIds)
+    }
+
     private suspend fun nextPriority(): Int =
         (contactDao.observeAll().first().maxOfOrNull { it.priority } ?: -1) + 1
 

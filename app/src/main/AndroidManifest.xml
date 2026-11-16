@@ -9,9 +9,13 @@
          survivor turns on from private Settings; its ongoing notification uses cover wording. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Live location sharing runs in a location foreground service only while sharing is on (#57). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <!-- Firebase, and the Nearby services lookups (#48: OpenStreetMap, or Google Places with a key). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Foreground location only, asked for on first use of the location screen (backlog 3.1). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -56,11 +60,26 @@
         <receiver
             android:name=".data.notifications.SoundAlertCancelReceiver"
             android:exported="false" />
+        <receiver android:name=".data.checkin.CheckInAlarmReceiver" android:exported="false" />
+        <receiver android:name=".data.checkin.CheckInRestoreReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Emergency sound listening (11.2 - 11.4); never sticky, never started in the background. -->
         <service
             android:name=".data.sound.SoundAlertService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- Live location sharing (#57); started only from the unlocked app, never sticky. -->
+        <service
+            android:name=".data.location.LocationSharingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
         <!-- No push token until someone signs in; PushRegistration requests it then. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"
@@ -69,6 +88,11 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
+        <provider
+            android:name=".data.export.EvidenceExportProvider"
+            android:authorities="${applicationId}.evidence"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

@@ -11,7 +11,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.tasks.await
 
-/** Recipient-scoped reads. Story 44.1 supplies [acknowledger] when its server endpoint exists. */
+/**
+ * Recipient-scoped reads. [acknowledger] calls the `acknowledgeAlert` callable when Cloud Functions
+ * are available (see AppContainer); without them acknowledging reports Unavailable.
+ */
 class FirebaseTrustedAlertSource(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth,

@@ -10,6 +10,10 @@ import ca.weeklydeals.app.data.location.OpenAlert
 import ca.weeklydeals.app.data.location.SosOutcome
 import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationAudience
+import ca.weeklydeals.app.data.location.LocationSharingControl
+import ca.weeklydeals.app.data.location.LocationViewer
+import ca.weeklydeals.app.data.location.LocationViewerSource
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.location.LocationResult
@@ -58,6 +62,16 @@ data class ShareLocationUiState(
     /** The alert whose cancellation is waiting for confirmation, if any. */
     val cancelConfirmId: String? = null,
     val cancelling: Boolean = false,
+    /** Background sharing can be turned on here (#57). */
+    val canControlSharing: Boolean = false,
+    /** True while background sharing runs (57.3). */
+    val sharingOn: Boolean = false,
+    /** Who sees the shared location (57.1); nobody by default. */
+    val audience: LocationAudience = LocationAudience(),
+    /** The paired trusted people who can be chosen. */
+    val viewers: List<LocationViewer> = emptyList(),
+    val viewersLoading: Boolean = false,
+    val viewersFailed: Boolean = false,
 ) {
     val permissionGranted: Boolean
         get() = permission == LocationPermissionStatus.PRECISE || permission == LocationPermissionStatus.APPROXIMATE
@@ -75,11 +89,20 @@ class ShareLocationViewModel(
     private val alerts: SosQueue?,
     private val newAlertId: () -> String = { UUID.randomUUID().toString() },
     private val canceller: AlertCanceller? = null,
+    private val viewerSource: LocationViewerSource? = null,
+    private val sharingControl: LocationSharingControl? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        ShareLocationUiState(canShare = publisher != null, canSendAlert = alerts != null),
+        ShareLocationUiState(
+            canShare = publisher != null,
+            canSendAlert = alerts != null,
+            canControlSharing = publisher != null && sharingControl != null,
+        ),
     )
+
+    /** "Share my location" was tapped before the permission was granted; start once it is. */
+    private var startAfterPermission = false
     val state: StateFlow<ShareLocationUiState> = _state.asStateFlow()
 
     /**
@@ -103,6 +126,22 @@ class ShareLocationViewModel(
                 if (refused > 0) _state.update { it.copy(message = MSG_ALERT_REFUSED) }
             }
         }
+        sharingControl?.let { control ->
+            viewModelScope.launch {
+                val saved = try {
+                    control.audience()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LocationAudience()
+                }
+                _state.update { it.copy(audience = saved) }
+            }
+            viewModelScope.launch {
+                control.sharing.collect { on -> _state.update { it.copy(sharingOn = on) } }
+            }
+        }
+        loadViewers()
         repository?.let { repo ->
             viewModelScope.launch {
                 repo.observeLastKnown()
@@ -165,7 +204,12 @@ class ShareLocationViewModel(
         if (granted) {
             onPermissionChecked(granted = true, precise = precise)
             refresh()
+            if (startAfterPermission) {
+                startAfterPermission = false
+                startSharing()
+            }
         } else {
+            startAfterPermission = false
             _state.update {
                 val canAskAgain = rationaleAfter ||
                     (!rationaleBefore && it.permission != LocationPermissionStatus.DENIED)
@@ -211,10 +255,13 @@ class ShareLocationViewModel(
         }
     }
 
+    // Shared only with the people the survivor chose (#57); with nobody chosen it stays on the phone.
     private suspend fun publish(reading: LocationReading): UiText {
         val live = publisher ?: return MSG_SAVED
+        val audience = _state.value.audience
+        if (audience.isEmpty) return MSG_SAVED_CHOOSE_PEOPLE
         val shared = try {
-            live.publish(reading)
+            live.publish(reading, audience)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -223,10 +270,128 @@ class ShareLocationViewModel(
         return if (shared) MSG_SHARED else MSG_SAVED_NOT_SHARED
     }
 
+    /** Loads the paired trusted people who can be chosen (57.1). */
+    fun loadViewers() {
+        val source = viewerSource ?: return
+        _state.update { it.copy(viewersLoading = true, viewersFailed = false) }
+        viewModelScope.launch {
+            val viewers = try {
+                source.viewers()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            _state.update {
+                it.copy(viewersLoading = false, viewersFailed = viewers == null, viewers = viewers ?: it.viewers)
+            }
+        }
+    }
+
+    fun onViewerToggled(uid: String) {
+        val current = _state.value.audience
+        val trusted = if (uid in current.trustedUids) current.trustedUids - uid else current.trustedUids + uid
+        applyAudience(current.copy(trustedUids = trusted))
+    }
+
+    fun onAdminsToggled() {
+        val current = _state.value.audience
+        applyAudience(current.copy(admins = !current.admins))
+    }
+
+    /**
+     * Saves the new choice and, while sharing, applies it on the server at once (57.2): a removed
+     * person loses access straight away. Choosing nobody stops sharing.
+     */
+    private fun applyAudience(next: LocationAudience) {
+        val control = sharingControl ?: return
+        _state.update { it.copy(audience = next, message = null) }
+        viewModelScope.launch {
+            val saved = try {
+                control.saveAudience(next)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            if (!saved) {
+                _state.update { it.copy(message = MSG_AUDIENCE_NOT_SAVED) }
+                return@launch
+            }
+            if (!_state.value.sharingOn) return@launch
+            if (next.isEmpty) {
+                stopEverything()
+                return@launch
+            }
+            val applied = try {
+                publisher?.setAudience(next) ?: false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            _state.update { it.copy(message = if (applied) MSG_AUDIENCE_UPDATED else MSG_AUDIENCE_NOT_UPDATED) }
+        }
+    }
+
+    /** The "Share my location" switch (57.1, 57.3). */
+    fun onSharingToggled(on: Boolean) {
+        if (sharingControl == null || publisher == null) return
+        if (!on) {
+            startAfterPermission = false
+            viewModelScope.launch { stopEverything() }
+            return
+        }
+        when {
+            _state.value.audience.isEmpty -> _state.update { it.copy(message = MSG_CHOOSE_PEOPLE_FIRST) }
+            _state.value.permissionGranted -> startSharing()
+            _state.value.permission == LocationPermissionStatus.PERMANENTLY_DENIED ->
+                _state.update { it.copy(message = MSG_OPEN_SETTINGS) }
+            else -> {
+                startAfterPermission = true
+                _state.update { it.copy(showRationale = true, message = null) }
+            }
+        }
+    }
+
+    private fun startSharing() {
+        val control = sharingControl ?: return
+        try {
+            control.start()
+            _state.update { it.copy(message = MSG_SHARING_STARTED) }
+        } catch (e: Exception) {
+            // Android refuses a location service started from the background; never crash.
+            _state.update { it.copy(message = MSG_SHARING_NOT_STARTED) }
+        }
+    }
+
+    /** Stops the background updates and deletes the shared position. */
+    private suspend fun stopEverything() {
+        try {
+            sharingControl?.stop()
+        } catch (e: Exception) {
+            // Not running; the server copy is still deleted below.
+        }
+        val stopped = try {
+            publisher?.stopSharing() ?: false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        _state.update { it.copy(message = if (stopped) MSG_STOPPED else MSG_STOP_FAILED) }
+    }
+
     fun stopSharing() {
         val live = publisher ?: return
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null) }
+        try {
+            sharingControl?.stop()
+        } catch (e: Exception) {
+            // Not running; the server copy is still deleted below.
+        }
         viewModelScope.launch {
             val stopped = try {
                 live.stopSharing()
@@ -344,7 +509,14 @@ class ShareLocationViewModel(
     }
 
     companion object {
-        val MSG_SHARED = UiText.Resource(R.string.hidden_shared_with_your_trusted_contacts_b9e9)
+        val MSG_SAVED_CHOOSE_PEOPLE = UiText.Resource(R.string.location_saved_choose_people)
+        val MSG_CHOOSE_PEOPLE_FIRST = UiText.Resource(R.string.location_choose_people_first)
+        val MSG_SHARING_STARTED = UiText.Resource(R.string.location_sharing_started)
+        val MSG_SHARING_NOT_STARTED = UiText.Resource(R.string.location_sharing_not_started)
+        val MSG_AUDIENCE_UPDATED = UiText.Resource(R.string.location_audience_updated)
+        val MSG_AUDIENCE_NOT_UPDATED = UiText.Resource(R.string.location_audience_not_updated)
+        val MSG_AUDIENCE_NOT_SAVED = UiText.Resource(R.string.location_audience_not_saved)
+        val MSG_SHARED = UiText.Resource(R.string.location_shared_with_chosen)
         val MSG_SAVED_NOT_SHARED = UiText.Resource(R.string.hidden_saved_on_this_device_but_not_shared_2b82)
         val MSG_SAVED = UiText.Resource(R.string.hidden_location_updated_and_saved_on_this_device_05ff)
         val MSG_UNAVAILABLE = UiText.Resource(R.string.hidden_couldn_t_get_your_location_check_that_862a)

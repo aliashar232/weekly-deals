@@ -20,6 +20,15 @@ interface AdminRepository {
     /** Staff profiles keyed by uid. */
     fun observeStaff(): Flow<Map<String, StaffProfile>>
 
+    /** Alerts of any status created at or after [sinceMillis], newest first (#62 recent tier). */
+    fun observeRecentAlerts(sinceMillis: Long): Flow<List<AlertEntry>>
+
+    /**
+     * The medical details attached to active alert [alertId], or null when none are attached or the
+     * server has not confirmed them yet. A cached copy is never shown: access ends at resolution.
+     */
+    fun observeAlertMedical(alertId: String): Flow<AlertMedical?>
+
     suspend fun resolveAlert(alertId: String): Boolean
 
     suspend fun assignStaff(survivorUid: String, staffUid: String): Boolean
@@ -34,6 +43,10 @@ object UnavailableAdminRepository : AdminRepository {
     override fun observeLiveLocation(uid: String): Flow<LiveLocationEntry?> = flowOf(null)
 
     override fun observeStaff(): Flow<Map<String, StaffProfile>> = flowOf(emptyMap())
+
+    override fun observeRecentAlerts(sinceMillis: Long): Flow<List<AlertEntry>> = flowOf(emptyList())
+
+    override fun observeAlertMedical(alertId: String): Flow<AlertMedical?> = flowOf(null)
 
     override suspend fun resolveAlert(alertId: String): Boolean = false
 

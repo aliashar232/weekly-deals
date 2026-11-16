@@ -83,7 +83,31 @@ class SoundAlertNotifierTest {
 
         notifier.hide()
 
-        assertEquals("New deal found!", posted().single().extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        val left = posted().single().extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        assertTrue(left in CoverNotificationWording.variantsFor(CoverNotificationWording.NEW_MESSAGE))
+    }
+
+    @Test
+    fun `a raised-alert push and the countdown never replace each other`() {
+        CoverNotifier(context).show(CoverNotificationWording.ALERT_RAISED)
+        notifier.show(endsAtMillis = 10_000L)
+        assertEquals(2, posted().size)
+
+        notifier.hide()
+
+        assertEquals("Price drop on your list", posted().single().extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+    }
+
+    @Test
+    fun `every notification in the app has its own ID`() {
+        val coverIds = listOf(
+            CoverNotificationWording.NEW_MESSAGE,
+            CoverNotificationWording.ALERT_ACKNOWLEDGED,
+            CoverNotificationWording.ALERT_RAISED,
+        ).map(CoverNotifier::notificationId)
+        val ids = coverIds + SoundAlertNotifier.NOTIFICATION_ID + SoundListeningNotifier.NOTIFICATION_ID
+
+        assertEquals(ids.size, ids.toSet().size)
     }
 
     @Test

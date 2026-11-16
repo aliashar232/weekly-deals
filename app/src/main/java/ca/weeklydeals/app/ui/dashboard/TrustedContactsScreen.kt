@@ -113,6 +113,12 @@ fun TrustedContactsScreen(
     onInviteContact: (id: String) -> Unit,
     onAcceptInvite: (code: String) -> Unit = {},
     onRefreshPairings: () -> Unit = {},
+    /**
+     * Move [id] up (towards priority 0) or down when [up] is true/false. Called when the user
+     * taps the reorder buttons (backlog #45).  Defaults to a no-op so existing callers and
+     * preview functions compile without changes.
+     */
+    onMoveContact: (id: String, up: Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     /** The survivor's last-seen sharing switch (#31.3), shown just below the pairing panel. */
     lastSeenSharingCard: (@Composable () -> Unit)? = null,
@@ -176,19 +182,25 @@ fun TrustedContactsScreen(
             state.isLoading -> TrustedContactsLoading()
             state.errorMessage != null && state.contacts.isEmpty() && !showAddForm -> TrustedContactsError(state.errorMessage, onRetry)
             state.contacts.isEmpty() -> TrustedContactsEmpty(onAdd = { showAddForm = true })
-            else -> state.contacts.sortedWith(compareBy(TrustedContactUiModel::priority, TrustedContactUiModel::name))
-                .forEach { contact ->
+            else -> {
+                val sorted = state.contacts.sortedWith(compareBy(TrustedContactUiModel::priority, TrustedContactUiModel::name))
+                sorted.forEachIndexed { index, contact ->
                     TrustedContactCard(
                         contact = contact,
                         pairingAvailable = pairingAvailable,
                         pairingBusy = state.isPairingBusy,
+                        position = index + 1,
+                        total = sorted.size,
                         onEdit = { editing = contact },
                         onRemove = { pendingRemoval = contact },
                         onSetSosRecipient = { selected -> onSetSosRecipient(contact.id, selected) },
                         onInvite = { onInviteContact(contact.id) },
+                        onMoveUp = { onMoveContact(contact.id, true) },
+                        onMoveDown = { onMoveContact(contact.id, false) },
                     )
                     Spacer(Modifier.height(12.dp))
                 }
+            }
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -392,10 +404,14 @@ private fun TrustedContactCard(
     contact: TrustedContactUiModel,
     pairingAvailable: Boolean,
     pairingBusy: Boolean,
+    position: Int = 1,
+    total: Int = 1,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     onSetSosRecipient: (Boolean) -> Unit,
     onInvite: () -> Unit,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
 ) {
     val sosDescription = stringResource(R.string.hjc_include_named_sos, contact.name)
     Surface(
@@ -418,6 +434,8 @@ private fun TrustedContactCard(
                 Column(Modifier.weight(1f)) {
                     Text(contact.name, color = DealsText, fontWeight = FontWeight.SemiBold)
                     Text(contact.relationship, color = DealsMuted, fontSize = 12.sp)
+                    Text("Priority $position", color = DealsMuted, fontSize = 11.sp,
+                        modifier = Modifier.testTag("contactPriority_${contact.id}"))
                 }
                 ContactStatusChip(
                     label = if (contact.paired) stringResource(R.string.hjc_paired) else stringResource(R.string.hjc_not_paired),
@@ -465,6 +483,34 @@ private fun TrustedContactCard(
                 }
                 TextButton(onClick = onRemove, modifier = Modifier.testTag("removeTrustedContact_${contact.id}")) {
                     Text(stringResource(R.string.hjc_remove), color = DealsDanger)
+                }
+            }
+            // Move up / Move down — only shown when there are 2+ contacts (backlog #45).
+            if (total >= 2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onMoveUp,
+                        enabled = position > 1,
+                        modifier = Modifier.weight(1f).testTag("moveContactUp_${contact.id}"),
+                    ) {
+                        Text(
+                            "↑ Move up",
+                            modifier = Modifier.semantics { contentDescription = "Move ${contact.name} up" },
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onMoveDown,
+                        enabled = position < total,
+                        modifier = Modifier.weight(1f).testTag("moveContactDown_${contact.id}"),
+                    ) {
+                        Text(
+                            "↓ Move down",
+                            modifier = Modifier.semantics { contentDescription = "Move ${contact.name} down" },
+                        )
+                    }
                 }
             }
         }

@@ -44,7 +44,7 @@ async function seed(config?: Record<string, unknown>): Promise<void> {
     await db.doc(`staffProfiles/${ADMIN}`).set({ displayName: "Staff", phone: "+1 555 0100", email: "s@example.test" });
     await db.doc("alerts/a1").set({ survivorUid: SURV, recipientUids: [TRUSTED], status: "active", latitude: 1, longitude: 2 });
     await db.doc("alerts/a2").set({ survivorUid: SURV2, recipientUids: [], status: "active" });
-    await db.doc(`liveLocations/${SURV}`).set({ latitude: 1, longitude: 2, accuracyMeters: 5, viewers: [TRUSTED] });
+    await db.doc(`liveLocations/${SURV}`).set({ latitude: 1, longitude: 2, accuracyMeters: 5, viewers: [TRUSTED], adminsCanView: true });
     await db.doc("auditLog/e1").set({ action: "setRole", actorUid: ADMIN, targetUid: SURV });
   });
 }
@@ -209,5 +209,20 @@ describe("review 35: even a real admin cannot write dashboard data directly", ()
     await assertFails(db.doc(`userStatus/${SURV}`).update({ status: "safe" }));
     await assertFails(db.doc(`userStatus/${SURV}`).set({ status: "safe" }));
     await assertFails(db.doc("alerts/forged").set({ survivorUid: SURV, recipientUids: [], status: "active" }));
+  });
+});
+
+describe("#62: recent-alerts query behind the admin case priority", () => {
+  beforeEach(() => seed());
+  const since = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  it("an admin with a second factor can list alerts of any status from the last seven days", async () => {
+    await assertSucceeds(asMfaAdmin().collection("alerts").where("createdAt", ">=", since()).get());
+  });
+
+  it("no one else can run it", async () => {
+    await assertFails(asPasswordAdmin().collection("alerts").where("createdAt", ">=", since()).get());
+    await assertFails(asTrusted().collection("alerts").where("createdAt", ">=", since()).get());
+    await assertFails(asSurvivor().collection("alerts").where("createdAt", ">=", since()).get());
   });
 });

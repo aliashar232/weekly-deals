@@ -9,6 +9,7 @@ let c: Client;
 const call = (name: string, data?: unknown) => httpsCallable(c.functions, name)(data);
 const updateLiveLocation = (data: unknown) => call("updateLiveLocation", data);
 const stopLiveLocation = () => call("stopLiveLocation");
+const setLocationViewers = (data: unknown) => call("setLocationViewers", data);
 const sendDistressAlert = (data: unknown) => call("sendDistressAlert", data);
 const relaySatelliteSos = (data: unknown) => call("relaySatelliteSos", data);
 
@@ -75,10 +76,11 @@ describe("updateLiveLocation", () => {
 
     const result = await updateLiveLocation({ ...HERE, viewers: ["attacker"], extra: "ignored" });
 
-    expect(result.data).toEqual({ viewerCount: 2 });
+    expect(result.data).toEqual({ viewerCount: 2, adminsCanView: true });
     expect(await doc(`liveLocations/${uid}`)).toEqual({
       ...HERE,
       viewers: ["trusted-a", "trusted-b"],
+      adminsCanView: true,
       updatedAt: expect.any(Timestamp),
     });
     expect(await doc(`userStatus/${uid}`)).toEqual({
@@ -123,6 +125,119 @@ describe("updateLiveLocation", () => {
     await updateLiveLocation(HERE);
 
     expect((await doc(`liveLocations/${uid}`))?.viewers).toEqual(["trusted-a"]);
+  });
+});
+
+describe("updateLiveLocation with a chosen audience (#57)", () => {
+  it("shares only with the chosen accepted contacts and never with a stranger or a pending pairing", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await updateLiveLocation({ ...HERE, trustedUids: ["trusted-a", "trusted-pending", "stranger"], admins: false });
+
+    expect(result.data).toEqual({ viewerCount: 1, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE,
+      viewers: ["trusted-a"],
+      adminsCanView: false,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("can share with the support staff only", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    await updateLiveLocation({ ...HERE, trustedUids: [], admins: true });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ viewers: [], adminsCanView: true });
+  });
+
+  it("an omitted admins choice means no support staff", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    await updateLiveLocation({ ...HERE, trustedUids: ["trusted-b"] });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ viewers: ["trusted-b"], adminsCanView: false });
+  });
+
+  it("sharing with nobody deletes the position instead of storing it", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation(HERE);
+
+    const result = await updateLiveLocation({ ...HERE, trustedUids: [], admins: false });
+
+    expect(result.data).toEqual({ viewerCount: 0, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it.each([
+    ["not a list", { trustedUids: "trusted-a" }],
+    ["a non-string entry", { trustedUids: [42] }],
+    ["a malformed uid", { trustedUids: ["../users/x"] }],
+    ["too many contacts", { trustedUids: Array.from({ length: 51 }, (_, i) => `t${i}`) }],
+    ["a non-boolean admins choice", { trustedUids: [], admins: "yes" }],
+  ])("rejects an audience with %s", async (_label, audience) => {
+    const uid = await signInAs(c, "survivor", "survivor");
+
+    await expectCallableError(updateLiveLocation({ ...HERE, ...audience }), "invalid-argument");
+
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+});
+
+describe("setLocationViewers (#57.2)", () => {
+  it("rejects a caller who is not a survivor, or no audience", async () => {
+    await signInAs(c, "trusted", "trusted");
+    await expectCallableError(setLocationViewers({ trustedUids: [], admins: true }), "permission-denied");
+
+    await signInAs(c, "survivor", "survivor");
+    await expectCallableError(setLocationViewers({}), "invalid-argument");
+  });
+
+  it("revokes a contact and the staff at once, keeping the position and its time", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation({ ...HERE, trustedUids: ["trusted-a", "trusted-b"], admins: true });
+    const before = await doc(`liveLocations/${uid}`);
+
+    const result = await setLocationViewers({ trustedUids: ["trusted-b"], admins: false });
+
+    expect(result.data).toEqual({ sharing: true, viewerCount: 1, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({ ...before, viewers: ["trusted-b"], adminsCanView: false });
+  });
+
+  it("can add an accepted contact but never a stranger", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation({ ...HERE, trustedUids: [], admins: true });
+
+    await setLocationViewers({ trustedUids: ["trusted-a", "trusted-other"], admins: true });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ viewers: ["trusted-a"], adminsCanView: true });
+  });
+
+  it("choosing nobody deletes the position", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation(HERE);
+
+    const result = await setLocationViewers({ trustedUids: [], admins: false });
+
+    expect(result.data).toEqual({ sharing: false, viewerCount: 0, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it("does nothing when the survivor is not sharing", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await setLocationViewers({ trustedUids: ["trusted-a"], admins: true });
+
+    expect(result.data).toEqual({ sharing: false, viewerCount: 0, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
   });
 });
 
@@ -215,6 +330,22 @@ describe("sendDistressAlert", () => {
     expect(await doc(`liveLocations/${uid}`)).toEqual({
       ...HERE,
       viewers: ["trusted-a", "trusted-b"],
+      adminsCanView: true,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("keeps the audience the survivor chose when they were already sharing (#57)", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation({ latitude: 1, longitude: 2, accuracyMeters: 3, trustedUids: ["trusted-a"], admins: false });
+
+    await sendDistressAlert({ clientAlertId: "client-alert-57", ...HERE });
+
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE,
+      viewers: ["trusted-a"],
+      adminsCanView: false,
       updatedAt: expect.any(Timestamp),
     });
   });

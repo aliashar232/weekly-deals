@@ -3,10 +3,10 @@
     <!--
         Seven steps in the shape of a Stanley-Brown safety plan, reworded for personal safety
         (design doc 5.5). Guidance adapted from the Public Health Agency of Canada and Alberta's
-        family-violence supports, the sources of #41. Draft wording: review before the demo.
+        family-violence supports, the sources of #41. Reviewed against both on Nov 2, 2026 (41.1).
     -->
     <string name="safety_plan_my_plan">My safety plan</string>
-    <string name="safety_plan_intro">Choose steps that fit your situation and are safe to take. A trusted person or local support service can help you plan.</string>
+    <string name="safety_plan_intro">If you are in immediate danger, call 911. Choose steps that fit your situation and are safe to take. A trusted person or local support service can help you plan.</string>
     <string name="safety_plan_private">Saved only in your encrypted private store on this device.</string>
     <string name="safety_plan_step_count">Step %1$d of %2$d</string>
     <string name="safety_plan_back">Back</string>
@@ -31,7 +31,7 @@
 
     <string name="safety_plan_places_title">Safe places</string>
     <string name="safety_plan_places_prompt">Where could you go if you needed to leave, and how would you get there?</string>
-    <string name="safety_plan_places_examples">For example: a friend\'s home, a shelter or a place open all night. A bus route, a taxi, or a spare key left with a neighbour.</string>
+    <string name="safety_plan_places_examples">For example: a shelter, a place open all night, or a friend\'s home the other person would not think to check. A bus route, a taxi, or a spare key left with a neighbour.</string>
     <string name="safety_plan_places_field">Safe destination / meeting place</string>
     <string name="safety_plan_transport_field">Transport / exit options</string>
 
@@ -45,7 +45,7 @@
     <string name="safety_plan_no_trusted">You have no other trusted contacts to add.</string>
     <string name="safety_plan_close">Close</string>
     <string name="safety_plan_phone_notice_title">Choose from your phone?</string>
-    <string name="safety_plan_phone_notice_body">Your contacts open outside this app, so it locks while you choose. Unlock again to add the person.</string>
+    <string name="safety_plan_phone_notice_body">Your phone\'s contacts open so you can choose someone. On some phones this app locks while you choose. If it does, unlock again to add the person.</string>
 
     <string name="safety_plan_services_title">Support and crisis lines</string>
     <string name="safety_plan_services_prompt">These services can help at any time. Add any others you use.</string>

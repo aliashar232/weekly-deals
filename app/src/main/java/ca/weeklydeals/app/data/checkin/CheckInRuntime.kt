@@ -1,0 +1,136 @@
+package ca.weeklydeals.app.data.checkin
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.work.*
+import ca.weeklydeals.app.MainActivity
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.WeeklyDealsApplication
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
+
+class CheckInNotifier(private val context: Context) : CheckInReminder {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    override fun show(): Boolean {
+        if (manager == null || !manager.areNotificationsEnabled()) return false
+        val channel = NotificationChannel(CHANNEL, "Deal reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setSound(null, null); enableVibration(false)
+        }
+        manager.createNotificationChannel(channel)
+        if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        return try {
+            manager.notify(ID, Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_deals)
+                .setContentTitle(TITLE).setContentText(BODY)
+                .setContentIntent(coverIntent(context)).setAutoCancel(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC).build())
+            true
+        } catch (_: SecurityException) { false }
+    }
+    override fun hide() { manager?.cancel(ID) }
+    companion object {
+        const val CHANNEL = "deal_reminders"
+        const val ID = 64
+        const val TITLE = "Your saved deal is ending soon"
+        const val BODY = "Open Weekly Deals to review your saved offers."
+    }
+}
+
+internal fun coverIntent(context: Context): PendingIntent = PendingIntent.getActivity(context, 64,
+    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+/** Exact deadline alarm plus durable WorkManager recovery; neither contains private note/location. */
+class AndroidCheckInScheduler(private val context: Context, private val clock: () -> Long = System::currentTimeMillis) : CheckInScheduler {
+    private val alarms = context.getSystemService(AlarmManager::class.java)
+    override fun canSchedule() = alarms?.canScheduleExactAlarms() == true
+    override fun schedule(plan: CheckInPlan) {
+        // Persist fallbacks before registering alarms. Revoked exact-alarm access is recoverable,
+        // but WorkManager's timing is approximate and is not advertised as an exact replacement.
+        CheckInWork.schedule(context, plan, clock())
+        if (!canSchedule()) return
+        val manager = alarms ?: return
+        val deadline = intent(plan.id, false)
+        // User-visible alarms keep closely spaced reminders/deadlines out of idle-alarm quotas.
+        manager.setAlarmClock(AlarmManager.AlarmClockInfo(plan.dueAt, coverIntent(context)), deadline)
+        if (!plan.reminded && plan.remindAt > clock()) {
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(plan.remindAt, coverIntent(context)), intent(plan.id, true))
+        }
+    }
+    override fun cancel(id: String) {
+        alarms?.cancel(intent(id, true)); alarms?.cancel(intent(id, false))
+        CheckInWork.cancel(context, id)
+    }
+    private fun intent(id: String, reminder: Boolean): PendingIntent = PendingIntent.getBroadcast(context, 0,
+        Intent(context, CheckInAlarmReceiver::class.java)
+            .setData(Uri.Builder().scheme("deals-check-in").authority(if (reminder) "remind" else "due").appendPath(id).build())
+            .putExtra(CheckInWork.ID, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+}
+
+object CheckInWork {
+    const val ID = "timer_id"
+    private const val RECOVER = "recover"
+    private fun name(id: String, reminder: Boolean) = "check-in-$id-${if (reminder) "reminder" else "due"}"
+    fun schedule(context: Context, plan: CheckInPlan, now: Long) {
+        val manager = WorkManager.getInstance(context)
+        listOf(false, true).forEach { reminder ->
+            if (reminder && (plan.reminded || plan.remindAt <= now)) return@forEach
+            val at = if (reminder) plan.remindAt else plan.dueAt
+            val request = OneTimeWorkRequestBuilder<CheckInWorker>().setInputData(workDataOf(ID to plan.id))
+                .setInitialDelay((at - now).coerceAtLeast(0), TimeUnit.MILLISECONDS).build()
+            manager.enqueueUniqueWork(name(plan.id, reminder), ExistingWorkPolicy.REPLACE, request).result.get(5, TimeUnit.SECONDS)
+        }
+    }
+    fun cancel(context: Context, id: String) {
+        val manager = WorkManager.getInstance(context)
+        manager.cancelUniqueWork(name(id, true)); manager.cancelUniqueWork(name(id, false))
+    }
+    fun recover(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork("check-in-recovery", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<CheckInWorker>().setInputData(workDataOf(RECOVER to true)).build())
+    }
+}
+
+/** Default reflection constructor works alongside the existing OutboxWorker.Factory. */
+class CheckInWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        val coordinator = (applicationContext as WeeklyDealsApplication).container.checkIns
+        val id = inputData.getString(CheckInWork.ID)
+        val done = if (id == null) coordinator.recover() else coordinator.tick(id)
+        if (done) Result.success() else Result.retry()
+    } catch (e: CancellationException) { throw e }
+      catch (_: Exception) { Result.retry() }
+}
+
+/** Explicit, non-exported alarm endpoint. Local queueing finishes within the broadcast window. */
+class CheckInAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra(CheckInWork.ID) ?: return
+        val pending = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val done = withTimeoutOrNull(8000) { (context.applicationContext as WeeklyDealsApplication).container.checkIns.tick(id) }
+                if (done != true) CheckInWork.recover(context)
+            } catch (_: Exception) { runCatching { CheckInWork.recover(context) } }
+            finally { pending.finish() }
+        }
+    }
+}
+
+/** System-only recovery broadcasts; never opens the private dashboard. */
+class CheckInRestoreReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action in ACTIONS) CheckInWork.recover(context)
+    }
+    companion object {
+        private val ACTIONS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
+    }
+}

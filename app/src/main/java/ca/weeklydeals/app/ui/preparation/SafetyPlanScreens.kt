@@ -48,8 +48,9 @@ import kotlinx.coroutines.flow.flowOf
 
 /**
  * What the plan needs from outside itself. The pickers live above the dashboard because using
- * them leaves the app, which locks it (design doc 3.2.11): the result arrives while the cover is
- * showing, and is only used after the next unlock, the same way Documents works.
+ * them can leave the app, which locks it (design doc 3.2.11): the result then arrives while the
+ * cover is showing, and is only used after the next unlock, the same way Documents works. Newer
+ * Android versions show the contacts picker as a sheet over the app, which doesn't lock it.
  */
 data class SafetyPlanLinks(
     val pendingContact: Uri? = null,
@@ -80,7 +81,7 @@ val safetyChecklist = linkedMapOf(
     "phone" to "Phone and charger",
     "clothes" to "Clothing and toiletries",
     "children" to "Children's and pets' essentials",
-    "documents" to "Copies of important documents",
+    "documents" to "Copies of important documents (birth certificates, passports, court orders, immigration papers)",
     "contacts" to "Important phone numbers",
 )
 

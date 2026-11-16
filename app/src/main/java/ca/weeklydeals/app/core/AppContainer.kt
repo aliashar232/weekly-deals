@@ -2,6 +2,7 @@ package ca.weeklydeals.app.core
 
 import android.content.Context
 import android.database.SQLException
+import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.admin.AdminModule
 import ca.weeklydeals.app.data.admin.AdminRepository
 import ca.weeklydeals.app.data.auth.AdminMfaRepository
@@ -25,14 +26,20 @@ import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AndroidLocationPermissions
 import ca.weeklydeals.app.data.location.FusedLocationSource
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationAudience
 import ca.weeklydeals.app.data.location.LocationModule
-import ca.weeklydeals.app.data.onboarding.OnboardingRepository
-import ca.weeklydeals.app.data.onboarding.RoomOnboardingRepository
+import ca.weeklydeals.app.data.location.LocationSharingControl
+import ca.weeklydeals.app.data.location.LocationSharingService
+import ca.weeklydeals.app.data.location.LocationViewer
+import ca.weeklydeals.app.data.location.LocationViewerSource
+import ca.weeklydeals.app.ui.dashboard.messagingContact
 import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.location.SecretAlertTrigger
 import ca.weeklydeals.app.data.notifications.InboxSource
 import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.notifications.SoundAlertNotifier
+import ca.weeklydeals.app.data.onboarding.OnboardingRepository
+import ca.weeklydeals.app.data.onboarding.RoomOnboardingRepository
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.CloudOutboxSender
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
@@ -61,9 +68,15 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.remote.EscalationOrderSync
 import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.crypto.KeystoreWrapKeyProvider
+import ca.weeklydeals.app.data.checkin.AndroidCheckInScheduler
+import ca.weeklydeals.app.data.checkin.CheckInCoordinator
+import ca.weeklydeals.app.data.checkin.CheckInNotifier
+import ca.weeklydeals.app.data.checkin.EncryptedCheckInStore
+import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.DocumentRepository
 import ca.weeklydeals.app.data.repository.MessageExpiry
@@ -94,6 +107,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -246,6 +260,44 @@ class AppContainer(private val context: Context) {
     /** Uploads to `liveLocations` through Cloud Functions (backlog 3.4); null without Firebase. */
     val liveLocationPublisher: LiveLocationPublisher? get() = liveLocationSource
 
+    private val _locationSharing = MutableStateFlow(false)
+
+    /** Only [LocationSharingService] reports here whether it is sharing (57.3). */
+    fun setLocationSharing(on: Boolean) {
+        _locationSharing.value = on
+    }
+
+    /** Background sharing and the saved audience (#57), for the sharing screen. */
+    val locationSharingControl: LocationSharingControl = object : LocationSharingControl {
+        override val sharing: StateFlow<Boolean> = _locationSharing.asStateFlow()
+
+        override suspend fun audience(): LocationAudience = privateSettingsStore.locationAudience()
+
+        override suspend fun saveAudience(audience: LocationAudience) = privateSettingsStore.setLocationAudience(audience)
+
+        override fun start() = LocationSharingService.start(context)
+
+        override fun stop() = LocationSharingService.stop(context)
+    }
+
+    /**
+     * The survivor's paired trusted people with their saved contact names (#57); null without
+     * Firebase. Names come from the encrypted contacts, so the list is read after unlock.
+     */
+    val locationViewerSource: LocationViewerSource?
+        get() = firebasePairingDataSource?.let { pairing ->
+            LocationViewerSource {
+                val contacts = contactRepository?.observeAll()?.first().orEmpty()
+                pairing.listPairings().map { paired ->
+                    val name = messagingContact(paired, contacts)?.name?.takeIf(String::isNotBlank)
+                    LocationViewer(
+                        uid = paired.partnerUid,
+                        label = name ?: context.getString(R.string.hidden_root_contact_1_s_9898ae, paired.partnerUid.takeLast(4)),
+                    )
+                }.distinctBy(LocationViewer::uid)
+            }
+        }
+
     /**
      * The sandbox wallet ledger (backlog 46.2); null without Firebase, when the wallet screen keeps
      * its in-memory sandbox. Created only by the unlocked dashboard, so it is read only after unlock.
@@ -279,6 +331,28 @@ class AppContainer(private val context: Context) {
 
     /** Distress alerts go through the outbox; null without Firebase, which could never deliver them. */
     val sosQueue: SosQueue? get() = firebaseClients?.let { outboxQueue }
+
+    val checkIns: CheckInCoordinator by lazy {
+        CheckInCoordinator(
+            EncryptedCheckInStore(File(context.noBackupFilesDir, EncryptedCheckInStore.FILE_NAME), KeystoreWrapKeyProvider(context)),
+            AndroidCheckInScheduler(context), CheckInNotifier(context), ::currentUid,
+            lastLocation = { locationRepository?.lastKnown() },
+            queueSos = { id, reading, uid -> outboxQueue.queueForOwner(id, reading, uid) },
+        ).also { coordinator ->
+            appScope.launch {
+                authManager.authState.collect { state ->
+                    val uid = when (state) {
+                        is AuthState.SignedIn -> state.uid
+                        is AuthState.RoleUnavailable -> state.uid
+                        is AuthState.MissingRole -> state.uid
+                        AuthState.SignedOut -> null
+                    }
+                    runCatching { coordinator.accountChanged(uid) }
+                }
+            }
+        }
+    }
+
 
     /** The survivor's open alerts and false-alarm cancellation (15.2); null without Firebase. */
     // One instance: the Share location screen keys its view model on this object's identity.
@@ -436,6 +510,9 @@ class AppContainer(private val context: Context) {
     /** The key [database] was opened with; SQLCipher reads it lazily, so it lives until [lock]. */
     private var databaseKey: ByteArray? = null
     private var seeding: Job? = null
+
+    /** Sends the contact ranking to the server while unlocked (45.2); stopped by [lock]. */
+    private var escalationSync: Job? = null
     private var expiring: Job? = null
 
     private var preparation: ca.weeklydeals.app.data.repository.PreparationRepository? = null
@@ -525,6 +602,7 @@ class AppContainer(private val context: Context) {
             (!keyManager.isSetUp() || pinOwner.isOwner(uid)).also { if (it) pinOwner.record(uid) }
         }
         if (!allowed) return false
+        runCatching { checkIns.clear() }
         // Reached from the cover, so normally already locked; the files must be closed to delete.
         lock()
         passcodeGate.reset(newPin, ::eraseSurvivorStore)
@@ -536,7 +614,10 @@ class AppContainer(private val context: Context) {
      * the cloud data is gone or there is none to erase (no Firebase, signed out); false when it could
      * not be deleted, e.g. offline. Never throws, and gives up after the callable timeout.
      */
-    suspend fun eraseCloudData(): Boolean = cloudDataEraser?.erase() ?: true
+    suspend fun eraseCloudData(): Boolean {
+        runCatching { checkIns.clear() }
+        return cloudDataEraser?.erase() ?: true
+    }
 
     /**
      * Data Erase on the phone (13.2): everything [LocalDataEraser] lists, then sign-out. The app
@@ -548,7 +629,10 @@ class AppContainer(private val context: Context) {
         ListeningFeature.entries.forEach { feature ->
             runCatching { SoundAlertService.stop(context, feature) }
         }
+        // Cloud data, including the shared position, is deleted first (13.3); stop the updates too.
+        runCatching { LocationSharingService.stop(context) }
         cancelSoundAlert()
+        runCatching { checkIns.clear() } // The eraser below still removes a damaged timer file/key.
         lock()
         LocalDataEraser(
             context = context,
@@ -587,7 +671,8 @@ class AppContainer(private val context: Context) {
             keysetDao = db.documentKeysetDao,
             docsDir = File(context.filesDir, DOCS_DIR),
         )
-        location = LocationModule.create(context, db)
+        location = ca.weeklydeals.app.data.checkin.CheckInLocationRepository(
+            LocationModule.create(context, db), checkIns, currentUid())
         nearby = ca.weeklydeals.app.data.nearby.NearbyModule.create(context, db)
         unlockHistory = UnlockHistoryRepository(db.unlockAttemptDao).also(::recordUnlock)
         val seeded = ResourceRepository(db.resourceDao, directory = firebaseClients?.let { FirebaseResourceDataSource(it.firestore) })
@@ -599,6 +684,11 @@ class AppContainer(private val context: Context) {
                 // lock() closed the database mid-seed; the next unlock seeds again.
             } catch (e: SQLException) {
                 // lock() zero-filled the key before SQLCipher's lazy open read it; same as above.
+            }
+        }
+        escalationSync = callableInvoker?.let { invoker ->
+            appScope.launch {
+                EscalationOrderSync(invoker) { currentUid() != null }.syncFrom(db.contactDao.observeAll())
             }
         }
         val sharing = lastSeenSharing
@@ -658,6 +748,8 @@ class AppContainer(private val context: Context) {
      * while already locked.
      */
     fun lock() {
+        escalationSync?.cancel()
+        escalationSync = null
         seeding?.cancel()
         seeding = null
         expiring?.cancel()

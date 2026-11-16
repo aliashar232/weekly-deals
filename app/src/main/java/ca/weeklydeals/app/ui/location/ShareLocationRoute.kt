@@ -28,6 +28,8 @@ import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
 import ca.weeklydeals.app.data.location.LocationRepository
+import ca.weeklydeals.app.data.location.LocationSharingControl
+import ca.weeklydeals.app.data.location.LocationViewerSource
 
 internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -48,18 +50,29 @@ fun ShareLocationRoute(
     getSosQueue: () -> SosQueue?,
     modifier: Modifier = Modifier,
     getAlertCanceller: () -> AlertCanceller? = { null },
+    getViewerSource: () -> LocationViewerSource? = { null },
+    getSharingControl: () -> LocationSharingControl? = { null },
 ) {
     val repository = getLocationRepository()
     val publisher = getLiveLocationPublisher()
     val sender = getSosQueue()
     val canceller = getAlertCanceller()
+    val viewerSource = getViewerSource()
+    val sharingControl = getSharingControl()
     // A new unlock builds a new repository on a new database, so key the ViewModel on the
     // dependencies' identities rather than reusing one bound to a closed database.
     val key = "shareLocation:" + listOf(repository, publisher, sender, canceller).joinToString(":") {
         System.identityHashCode(it).toString()
     }
     val viewModel: ShareLocationViewModel = viewModel(key = key) {
-        ShareLocationViewModel(repository, publisher, sender, canceller = canceller)
+        ShareLocationViewModel(
+            repository,
+            publisher,
+            sender,
+            canceller = canceller,
+            viewerSource = viewerSource,
+            sharingControl = sharingControl,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -108,6 +121,10 @@ fun ShareLocationRoute(
         onCancelAlertClick = viewModel::onCancelAlertClicked,
         onCancelAlertConfirm = viewModel::onCancelAlertConfirmed,
         onCancelAlertDismiss = viewModel::onCancelAlertDismissed,
+        onSharingToggled = viewModel::onSharingToggled,
+        onViewerToggled = viewModel::onViewerToggled,
+        onAdminsToggled = viewModel::onAdminsToggled,
+        onRetryViewers = viewModel::loadViewers,
     )
 }
 

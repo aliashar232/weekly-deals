@@ -64,6 +64,7 @@ beforeEach(async () => {
       longitude: -113.5,
       accuracyMeters: 10,
       viewers: [BOB],
+      adminsCanView: true,
       updatedAt: new Date(0),
     });
     await db.doc(`userStatus/${ALICE}`).set({ status: "safe", lastSeenAt: new Date(0), updatedAt: new Date(0) });
@@ -462,6 +463,41 @@ describe("liveLocations", () => {
     await assertFails(asSurvivor(CAROL).doc(`liveLocations/${ALICE}`).get());
     await assertFails(asTrusted(CAROL).doc(`liveLocations/${ALICE}`).get());
     await assertFails(asSignedOut().doc(`liveLocations/${ALICE}`).get());
+  });
+
+  describe("sharing controls (#57)", () => {
+    async function setLocation(data: object) {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().doc(`liveLocations/${ALICE}`).set(data);
+      });
+    }
+
+    it("hides the location from admins unless the survivor chose them", async () => {
+      await setLocation({ latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [BOB], adminsCanView: false, updatedAt: new Date(0) });
+      await assertFails(asAdmin().doc(`liveLocations/${ALICE}`).get());
+      await assertSucceeds(asTrusted(BOB).doc(`liveLocations/${ALICE}`).get());
+    });
+
+    it("treats a location without the admins choice as not shared with admins", async () => {
+      await setLocation({ latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [BOB], updatedAt: new Date(0) });
+      await assertFails(asAdmin().doc(`liveLocations/${ALICE}`).get());
+    });
+
+    it("rejects a non-true admins value", async () => {
+      await setLocation({ latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [], adminsCanView: "true", updatedAt: new Date(0) });
+      await assertFails(asAdmin().doc(`liveLocations/${ALICE}`).get());
+    });
+
+    it("locks out a contact as soon as they are removed from the viewers", async () => {
+      await setLocation({ latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [], adminsCanView: true, updatedAt: new Date(0) });
+      await assertFails(asTrusted(BOB).doc(`liveLocations/${ALICE}`).get());
+      await assertSucceeds(asAdmin().doc(`liveLocations/${ALICE}`).get());
+      await assertSucceeds(asSurvivor(ALICE).doc(`liveLocations/${ALICE}`).get());
+    });
+
+    it("still stops admins from listing every location", async () => {
+      await assertFails(asAdmin().collection("liveLocations").get());
+    });
   });
 });
 

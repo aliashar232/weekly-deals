@@ -169,6 +169,18 @@ class AppContainer(private val context: Context) {
             conversationCipher?.let { cipher -> FirebaseMessageDataSource(clients.firestore, clients.auth, cipher) }
         }
 
+    val sharedEntryStore by lazy {
+        firebaseClients?.let { clients ->
+            val cipher = conversationCipher ?: return@let null
+            val pairing = firebasePairingDataSource ?: return@let null
+            ca.weeklydeals.app.data.remote.SharedEntryStore(
+                clients.firestore, clients.auth, cipher, pairing, FirebaseCallableInvoker(clients.functions),
+            ) {
+                contactRepository
+            }
+        }
+    }
+
     val authManager: AuthManager by lazy { AuthManager(authRepository) }
 
     /** The in-app notifications (#7); read only by the unlocked dashboard. */

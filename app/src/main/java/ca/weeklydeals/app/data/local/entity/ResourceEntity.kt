@@ -15,4 +15,5 @@ data class ResourceEntity(
     val address: String? = null,
     val open24h: Boolean = false,
     val source: ResourceSource = ResourceSource.USER,
+    val weeklyHours: String? = null,
 )

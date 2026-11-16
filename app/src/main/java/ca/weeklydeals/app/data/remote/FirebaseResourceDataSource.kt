@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.data.remote
 
+import ca.weeklydeals.app.data.repository.ResourceHours
+
 import ca.weeklydeals.app.data.local.entity.ResourceCategory
 import ca.weeklydeals.app.data.local.entity.ResourceEntity
 import ca.weeklydeals.app.data.local.entity.ResourceSource
@@ -22,6 +24,7 @@ class FirebaseResourceDataSource(private val firestore: FirebaseFirestore) : Res
                 website = dto.website.trim().takeIf { it.isNotEmpty() },
                 address = dto.address.trim().takeIf { it.isNotEmpty() },
                 open24h = dto.open24h,
+                weeklyHours = dto.weeklyHours?.takeIf { ResourceHours.parse(it) != null },
                 source = ResourceSource.DEFAULT,
             )
         }

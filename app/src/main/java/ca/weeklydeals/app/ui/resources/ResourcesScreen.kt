@@ -21,6 +21,10 @@ import androidx.compose.ui.unit.dp
 import ca.weeklydeals.app.data.local.entity.ResourceCategory
 import ca.weeklydeals.app.data.local.entity.ResourceEntity
 import ca.weeklydeals.app.ui.theme.*
+import ca.weeklydeals.app.data.repository.Availability
+import ca.weeklydeals.app.data.repository.ResourceHours
+import java.time.Instant
+import kotlinx.coroutines.delay
 
 @Composable
 fun ResourcesScreen(
@@ -30,6 +34,15 @@ fun ResourcesScreen(
     modifier: Modifier = Modifier,
     openIntent: ((Intent) -> Unit)? = null,
 ) {
+    var openOnly by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Instant.now()
+            delay(60_000L - now.toEpochMilli() % 60_000L)
+        }
+    }
+    val displayed = state.directory.filter { !openOnly || ResourceHours.status(it, now) == Availability.OPEN }
     val context = LocalContext.current
     var linkError by remember { mutableStateOf<UiText?>(null) }
     fun open(intent: Intent) {
@@ -93,6 +106,9 @@ fun ResourcesScreen(
             item(key = "sectionHeader-directory") {
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.resources_directory_header), color = DealsText, fontWeight = FontWeight.SemiBold)
+                FilterChip(selected = openOnly, onClick = { now = Instant.now(); openOnly = !openOnly },
+                    label = { Text(stringResource(R.string.resources_open_now)) }, modifier = Modifier.testTag("resourcesOpenNow"))
+                if (openOnly) Text(stringResource(R.string.resources_open_now_notice), color = DealsMuted)
             }
             if (state.directory.isEmpty()) {
                 item(key = "directoryEmpty") {
@@ -100,8 +116,9 @@ fun ResourcesScreen(
                         modifier = Modifier.testTag("directoryEmpty"))
                 }
             } else {
+                if (displayed.isEmpty()) item { Text(stringResource(R.string.resources_none_open)) }
                 ResourceCategory.entries.forEach { category ->
-                    val group = state.directory.filter { it.category == category }.sortedBy { it.name.lowercase() }
+                    val group = displayed.filter { it.category == category }.sortedBy { it.name.lowercase() }
                     if (group.isNotEmpty()) {
                         item(key = "category-" + category.name) {
                             Text(category.label(), color = DealsGreen, fontWeight = FontWeight.SemiBold,
@@ -133,7 +150,17 @@ private fun ResourceCard(resource: ResourceEntity, open: (Intent) -> Unit, label
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(resource.name, fontWeight = FontWeight.SemiBold, color = DealsText)
             label?.let { Text(it, color = DealsMuted, style = MaterialTheme.typography.labelSmall) }
-            if (resource.open24h) Text(stringResource(R.string.hidden_available_24_7_29e1), color = DealsMuted)
+            if (resource.open24h) {
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(stringResource(R.string.hidden_available_24_7_29e1),
+                        Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelMedium)
+                }
+            } else {
+                val hours = ResourceHours.display(resource.weeklyHours)
+                if (hours.isEmpty()) Text(stringResource(R.string.resources_hours_unknown), color = DealsMuted)
+                else hours.forEach { Text(it, color = DealsMuted) }
+            }
             resource.address?.let { Text(it, color = DealsMuted) }
             resource.phone?.let { Text(it, color = DealsText) }
             resource.website?.let { Text(it, color = DealsMuted, style = MaterialTheme.typography.bodySmall) }

@@ -123,7 +123,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -247,6 +247,37 @@ class DealsDatabaseMigrationTest {
         }
     }
 
+    @Test fun version9KeepsPersonalResourceWithUnknownHours() = runTest {
+        createDatabase(9) { db ->
+            db.execSQL("INSERT INTO resources (id, name, category, phone, open24h, source) VALUES ('personal', 'My hotline', 'HOTLINE', '7805550123', 0, 'USER')")
+        }
+        assertMigratedToCurrent { db ->
+            val saved = db.resourceDao.get("personal")!!
+            assertEquals("My hotline", saved.name)
+            assertNull(saved.weeklyHours)
+        }
+    }
+
+    @Test fun production10KeepsOnboardingProgress() = runTest {
+        createDatabase(10) { db ->
+            db.execSQL("INSERT INTO onboarding VALUES ('me', 2, 0, 1, 'id', 'Test notes')")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals(2, db.onboardingDao.get()?.step)
+            assertEquals("Test notes", db.onboardingDao.get()?.documentNotes)
+        }
+    }
+
+    @Test fun story59Version10KeepsHoursAndAddsOnboarding() = runTest {
+        createDatabase(10, legacyStory59 = true) { db ->
+            db.execSQL("INSERT INTO resources (id, name, category, open24h, source, weeklyHours) VALUES ('r', 'Test', 'HOTLINE', 0, 'USER', '2 12:00-15:00')")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals("2 12:00-15:00", db.resourceDao.get("r")?.weeklyHours)
+            assertNull(db.onboardingDao.get())
+        }
+    }
+
     private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
         val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
             .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
@@ -254,7 +285,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(10, db.openHelper.writableDatabase.version)
+            assertEquals(11, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 
@@ -267,11 +298,13 @@ class DealsDatabaseMigrationTest {
         }
     }
 
-    private fun createDatabase(version: Int, legacyPreparation: Boolean = false, legacyStory43: Boolean = false, seed: (SupportSQLiteDatabase) -> Unit = {}) {
+    private fun createDatabase(version: Int, legacyPreparation: Boolean = false, legacyStory43: Boolean = false, legacyStory59: Boolean = false, seed: (SupportSQLiteDatabase) -> Unit = {}) {
         val exported = if (legacyPreparation) {
             JSONObject(javaClass.classLoader!!.getResourceAsStream("legacy-preparation-5.json")!!.bufferedReader().use { it.readText() }).getJSONObject("database")
         } else if (legacyStory43) {
             JSONObject(javaClass.classLoader!!.getResourceAsStream("story43-layout-8.json")!!.bufferedReader().use { it.readText() }).getJSONObject("database")
+        } else if (legacyStory59) {
+            JSONObject(javaClass.classLoader!!.getResourceAsStream("story59-layout-10.json")!!.bufferedReader().use { it.readText() }).getJSONObject("database")
         } else schema(version)
         val config = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name(DB_NAME)

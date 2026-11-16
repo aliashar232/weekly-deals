@@ -164,7 +164,8 @@ class MainActivity : ComponentActivity() {
             }
             val dictation: DictationViewModel = viewModel { DictationViewModel(container.speechDictation) }
             CompositionLocalProvider(LocalDictation provides dictation,
-                ca.weeklydeals.app.ui.voice.LocalVoiceMessaging provides remember(container) { container.voiceMessagingService }) {
+                ca.weeklydeals.app.ui.voice.LocalVoiceMessaging provides remember(container) { container.voiceMessagingService },
+                ca.weeklydeals.app.ui.entries.LocalSharedEntries provides container.sharedEntryStore) {
             WeeklyDealsTheme {
                 // Keyboard edits count as activity for the auto lock (#14).
                 ReportTyping(onTyping = autoLock::touch) {
@@ -1107,9 +1108,12 @@ fun WeeklyDealsApp(
                         onDispose { journalOwner.viewModelStore.clear() }
                     }
                     val repository = remember { getNoteRepository() }
+                    val entrySharing = ca.weeklydeals.app.ui.entries.LocalSharedEntries.current
                     val journal = if (repository != null) {
                         viewModel<SecurityEventsViewModel>(viewModelStoreOwner = journalOwner) {
-                            SecurityEventsViewModel(repository)
+                            SecurityEventsViewModel(repository) { id ->
+                                checkNotNull(entrySharing).confirmDeletion(id)
+                            }
                         }
                     } else null
                     val journalState = journal?.state?.collectAsStateWithLifecycle()?.value

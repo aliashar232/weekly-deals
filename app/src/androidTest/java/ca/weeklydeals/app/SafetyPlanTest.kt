@@ -26,6 +26,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.entity.SafetyPlanEntity
+import ca.weeklydeals.app.data.local.entity.SafeToStay
+import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.PreparationRepository
 import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.preparation.PlanSection
@@ -75,6 +77,24 @@ class SafetyPlanTest {
     private fun next() {
         ui.onNodeWithTag("planNext").performScrollTo().performClick()
         ui.waitForIdle()
+    }
+
+    @Test fun safeToStayAndPrivateNoteSurviveEncryptedReopen() {
+        val contact = runBlocking {
+            val saved = ContactRepository(db.contactDao).add("Morgan Test", "+15555550123", "Friend",
+                privateNote = "Private test note", safeToStay = SafeToStay.YES)
+            repository.addPlanContact(saved.name, saved.phoneE164)
+            repository.savePlan(SafetyPlanEntity(completed = true))
+            saved
+        }
+        db.close()
+        db = DealsDatabase.open(context, key, filename)
+        repository = PreparationRepository(db.preparationDao)
+        val contacts = ContactRepository(db.contactDao)
+        assertEquals("Private test note", runBlocking { contacts.get(contact.id)?.privateNote })
+        ui.setContent { WeeklyDealsTheme { SafetyPlanRoute(repository, contacts, SafetyPlanLinks()) } }
+        ui.waitUntil(10_000) { ui.onAllNodesWithTag("planSafeToStay").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Safe to stay").assertIsDisplayed()
     }
 
     @Test fun completeEveryStepReopenFromTheTileAndCallASavedContact() {

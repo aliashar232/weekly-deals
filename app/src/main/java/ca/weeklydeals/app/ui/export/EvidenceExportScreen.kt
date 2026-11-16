@@ -54,6 +54,9 @@ fun EvidenceExportRoute(
     val state by vm.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var previewRequested by remember { mutableStateOf(false) }
+    // Read while composing, so the chooser titles follow configuration changes (Lint).
+    val previewTitle = stringResource(R.string.evidence_preview)
+    val shareTitle = stringResource(R.string.evidence_share_title)
     DisposableEffect(vm, lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) vm.close() }
         lifecycle.addObserver(observer)
@@ -65,10 +68,10 @@ fun EvidenceExportRoute(
             try {
                 if (previewRequested) {
                     if (onPreview != null) onPreview(pdf)
-                    else context.startActivity(Intent.createChooser(evidencePreviewIntent(pdf.uri), context.getString(R.string.evidence_preview)))
+                    else context.startActivity(Intent.createChooser(evidencePreviewIntent(pdf.uri), previewTitle))
                 } else {
                     if (onShare != null) onShare(pdf)
-                    else context.startActivity(Intent.createChooser(evidenceShareIntent(pdf.uri), context.getString(R.string.evidence_share_title)))
+                    else context.startActivity(Intent.createChooser(evidenceShareIntent(pdf.uri), shareTitle))
                 }
             } catch (_: Exception) { vm.shareFailed(pdf) }
         }

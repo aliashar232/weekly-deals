@@ -23,7 +23,7 @@ class ResourcesScreenTest {
         ui.setContent {
             WeeklyDealsTheme {
                 ResourcesScreen(
-                    ResourcesUiState(resources = ResourceRepository.DEFAULTS, isLoading = false),
+                    ResourcesUiState(directory = ResourceRepository.DEFAULTS, isLoading = false),
                     onRefresh = {}, onRetry = {}, openIntent = { intents.add(it) },
                 )
             }

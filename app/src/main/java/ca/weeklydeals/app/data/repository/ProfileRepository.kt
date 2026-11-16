@@ -51,6 +51,25 @@ public class ProfileRepository(
         }
     }
 
+    /**
+     * Saves answers from staged onboarding (#56) without touching the other fields or what is
+     * shared. A null argument leaves that field as it is. Creates the row if missing.
+     */
+    public suspend fun saveOnboardingAnswers(situationSummary: String? = null, documentsToGather: String? = null): ProfileEntity {
+        require(listOf(situationSummary.orEmpty(), documentsToGather.orEmpty()).all { it.length <= 4000 }) {
+            "Profile fields must be at most 4000 characters"
+        }
+        return writeLock.withLock {
+            val current = profileDao.get() ?: ProfileEntity()
+            val updated = current.copy(
+                situationSummary = situationSummary ?: current.situationSummary,
+                documentsToGather = documentsToGather ?: current.documentsToGather,
+            )
+            profileDao.upsert(updated)
+            updated
+        }
+    }
+
     /** Marks one field of [SHAREABLE_FIELDS] as shared or private, creating the row if missing. */
     public suspend fun share(field: String, shared: Boolean) {
         requireShareable(setOf(field))

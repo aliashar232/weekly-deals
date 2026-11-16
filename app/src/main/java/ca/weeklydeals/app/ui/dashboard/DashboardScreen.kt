@@ -205,6 +205,8 @@ fun DashboardScreen(
     settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, Modifier) -> Unit)? = null,
     helpContent: (@Composable (Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
+    /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
+    homeCard: (@Composable () -> Unit)? = null,
 ) {
     var destination by remember {
         mutableStateOf(
@@ -302,6 +304,7 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxSize().testTag("dashboardFeatures"),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 ) {
+                    homeCard?.let { card -> item(key = "homeCard") { card() } }
                     items(dashboardFeatures.chunked(2)) { features ->
                         Row(Modifier.fillMaxWidth()) {
                             features.forEach { feature ->

@@ -38,6 +38,8 @@ import ca.weeklydeals.app.data.location.SecretAlertTrigger
 import ca.weeklydeals.app.data.notifications.InboxSource
 import ca.weeklydeals.app.data.notifications.PushRegistration
 import ca.weeklydeals.app.data.notifications.SoundAlertNotifier
+import ca.weeklydeals.app.data.onboarding.OnboardingRepository
+import ca.weeklydeals.app.data.onboarding.RoomOnboardingRepository
 import ca.weeklydeals.app.data.outbox.OutboxDatabase
 import ca.weeklydeals.app.data.outbox.CloudOutboxSender
 import ca.weeklydeals.app.data.outbox.OutboxKeyStore
@@ -518,6 +520,7 @@ class AppContainer(private val context: Context) {
     private var contacts: ContactRepository? = null
     private var notes: NoteRepository? = null
     private var profiles: ProfileRepository? = null
+    private var onboarding: OnboardingRepository? = null
     private var messages: MessageRepository? = null
     private var documents: DocumentRepository? = null
     private var resources: ResourceRepository? = null
@@ -536,6 +539,9 @@ class AppContainer(private val context: Context) {
 
     /** Null while locked. */
     val profileRepository: ProfileRepository? get() = profiles
+
+    /** Staged onboarding (#56); survivor store only, null while locked. */
+    val onboardingRepository: OnboardingRepository? get() = onboarding
 
     /** Null while locked. */
     val messageRepository: MessageRepository? get() = messages
@@ -658,6 +664,7 @@ class AppContainer(private val context: Context) {
         contacts = ContactRepository(db.contactDao)
         notes = NoteRepository(db.noteDao)
         profiles = ProfileRepository(db.profileDao)
+        onboarding = RoomOnboardingRepository(db.onboardingDao, profiles!!, contacts!!)
         messages = MessageRepository(db.conversationDao, db.messageDao).also(::showRefusedMessages)
         documents = DocumentRepository(
             documentDao = db.documentDao,
@@ -750,6 +757,7 @@ class AppContainer(private val context: Context) {
         contacts = null
         notes = null
         profiles = null
+        onboarding = null
         messages = null
         documents = null
         resources = null

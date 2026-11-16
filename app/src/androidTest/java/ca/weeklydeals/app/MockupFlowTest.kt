@@ -57,6 +57,7 @@ class MockupFlowTest {
             container.setUpPin("482913")
         }
         search("#482913")
+        skipSetup()
         ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Your space").assertIsDisplayed()
         // More tiles than fit on one screen since Medical Info and Safety Plan (#38, #41).
@@ -115,6 +116,7 @@ class MockupFlowTest {
             (activity.application as WeeklyDealsApplication).container.setUpPin("482913")
         }
         search("#482913")
+        skipSetup()
         ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         // The tile list is lazy, so scroll it until the tile exists (#38/#41 added tiles above it).
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
@@ -142,6 +144,55 @@ class MockupFlowTest {
         ui.onNodeWithTag("journalFilterNotes").performScrollTo().performClick()
         ui.onNodeWithText("Demo security event").assertDoesNotExist()
     }
+    /** The 56 demo: two setup steps, Quick Exit, unlock, resume at step three, answers on the profile. */
+    @Test fun setupResumesAfterQuickExitAndTheAnswersShowOnTheProfile() {
+        ui.activityRule.scenario.onActivity { activity ->
+            (activity.application as WeeklyDealsApplication).container.setUpPin("482913")
+        }
+        search("#482913")
+        waitForStep(1)
+        ui.onNodeWithTag("onboardingSituation").performTextInput("Fictional situation for story 56")
+        ui.onNodeWithTag("onboardingNext").performClick()
+        waitForStep(2)
+        ui.onNodeWithTag("onboardingDoc-id").performScrollTo().performClick()
+        ui.onNodeWithTag("onboardingNext").performClick()
+        waitForStep(3)
+
+        ui.onNodeWithText("Quick Exit").performClick()
+        ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
+        search("#482913")
+
+        waitForStep(3)
+        ui.onNodeWithTag("onboardingContactName").performTextInput("Sam Rivera")
+        ui.onNodeWithTag("onboardingContactPhone").performTextInput("780-555-0142")
+        ui.onNodeWithTag("onboardingContactRelationship").performTextInput("Friend")
+        ui.onNodeWithTag("onboardingAddContact").performScrollTo().performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("onboardingContactSaved").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("onboardingNext").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("onboardingFinish").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("onboardingFinish").performClick()
+
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Your information"))
+        ui.onNodeWithText("Your information").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Fictional situation for story 56", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        ui.onAllNodesWithText("ID or passport", substring = true).onFirst().assertExists()
+    }
+
+    /** A brand-new account sees guided setup first (#56); skip through it to reach the dashboard. */
+    private fun skipSetup() {
+        for (step in 1..3) {
+            waitForStep(step)
+            ui.onNodeWithTag("onboardingSkip").performClick()
+        }
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("onboardingFinish").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("onboardingFinish").performClick()
+    }
+
+    private fun waitForStep(step: Int) {
+        ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("Step $step of 3").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun search(value: String) {
         ui.onNodeWithTag("grocerySearch").performTextReplacement(value)
         ui.onNodeWithTag("submitSearch").performClick()

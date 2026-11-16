@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Staged onboarding (#56). Shown only inside the unlocked private app. -->
+<resources>
+    <string name="onboarding_title">Getting set up</string>
+    <string name="onboarding_step_of">Step %1$d of %2$d</string>
+    <string name="onboarding_private_note">Saved only on this phone, encrypted. Answer as much or as little as you like.</string>
+    <string name="onboarding_situation_title">Your situation</string>
+    <string name="onboarding_situation_body">In a few words, what is happening and what would help most? This is for you, and for a support worker if you choose to share it later.</string>
+    <string name="onboarding_situation_label">What is going on</string>
+    <string name="onboarding_documents_title">Documents to gather</string>
+    <string name="onboarding_documents_body">Tick what you would want to take with you. You can gather them later, a little at a time.</string>
+    <string name="onboarding_documents_notes">Anything else, or where things are kept</string>
+    <string name="onboarding_doc_id">ID or passport</string>
+    <string name="onboarding_doc_health_card">Health card</string>
+    <string name="onboarding_doc_birth_certificates">Birth certificates (yours and your children\'s)</string>
+    <string name="onboarding_doc_custody">Custody or court papers</string>
+    <string name="onboarding_doc_protection_order">Protection order</string>
+    <string name="onboarding_doc_immigration">Immigration papers</string>
+    <string name="onboarding_doc_bank">Bank cards and statements</string>
+    <string name="onboarding_doc_medical">Medical records and prescriptions</string>
+    <string name="onboarding_doc_lease">Lease, mortgage or utility bills</string>
+    <string name="onboarding_contacts_title">First trusted contacts</string>
+    <string name="onboarding_contacts_body">Add up to three people you trust. You can pair with them and add more later under Trusted contacts.</string>
+    <string name="onboarding_contacts_saved">Saved</string>
+    <string name="onboarding_contacts_more_later">That\'s three for now. Add more later under Trusted contacts.</string>
+    <string name="onboarding_contact_name">Name</string>
+    <string name="onboarding_contact_phone">Phone number</string>
+    <string name="onboarding_contact_relationship">How you know them</string>
+    <string name="onboarding_contact_add">Add contact</string>
+    <string name="onboarding_contact_name_needed">Enter a name.</string>
+    <string name="onboarding_contact_phone_invalid">Enter a complete phone number.</string>
+    <string name="onboarding_contact_relationship_needed">Say how you know them, for example friend or sister.</string>
+    <string name="onboarding_contact_not_saved">Couldn\'t save this contact. Try again.</string>
+    <string name="onboarding_not_saved">Couldn\'t save that. It will be tried again on the next step.</string>
+    <string name="onboarding_done_title">You\'re set up</string>
+    <string name="onboarding_done_body">Your answers are on Your information, and your contacts under Trusted contacts. You can change them any time.</string>
+    <string name="onboarding_done_summary">Documents to gather: %1$d · Trusted contacts: %2$d</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_save_for_later">Save for later</string>
+    <string name="onboarding_finish">Open your space</string>
+    <string name="onboarding_resume_title">Finish setting up</string>
+    <string name="onboarding_resume_continue">Continue</string>
+</resources>

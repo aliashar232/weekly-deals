@@ -211,3 +211,18 @@ describe("review 35: even a real admin cannot write dashboard data directly", ()
     await assertFails(db.doc("alerts/forged").set({ survivorUid: SURV, recipientUids: [], status: "active" }));
   });
 });
+
+describe("#62: recent-alerts query behind the admin case priority", () => {
+  beforeEach(() => seed());
+  const since = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  it("an admin with a second factor can list alerts of any status from the last seven days", async () => {
+    await assertSucceeds(asMfaAdmin().collection("alerts").where("createdAt", ">=", since()).get());
+  });
+
+  it("no one else can run it", async () => {
+    await assertFails(asPasswordAdmin().collection("alerts").where("createdAt", ">=", since()).get());
+    await assertFails(asTrusted().collection("alerts").where("createdAt", ">=", since()).get());
+    await assertFails(asSurvivor().collection("alerts").where("createdAt", ">=", since()).get());
+  });
+});

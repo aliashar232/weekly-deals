@@ -19,6 +19,14 @@ class FakeAdminRepository : AdminRepository {
     val alerts = MutableStateFlow<List<AlertEntry>>(emptyList())
     val staff = MutableStateFlow<Map<String, StaffProfile>>(emptyMap())
     val liveLocations = MutableStateFlow<Map<String, LiveLocationEntry>>(emptyMap())
+    val recentAlerts = MutableStateFlow<List<AlertEntry>>(emptyList())
+    val medical = MutableStateFlow<Map<String, AlertMedical>>(emptyMap())
+
+    /** The window start the last observeRecentAlerts call asked for. */
+    var recentSince: Long? = null
+
+    /** When true, observeRecentAlerts fails like a denied Firestore listener. */
+    var failRecent = false
 
     /** When true, observeUserStatuses fails like a denied Firestore listener. */
     var failUsers = false
@@ -34,6 +42,15 @@ class FakeAdminRepository : AdminRepository {
         liveLocations.map { it[uid] }.onStart { calls += "observeLiveLocation:$uid" }
 
     override fun observeStaff(): Flow<Map<String, StaffProfile>> = staff.onStart { calls += "observeStaff" }
+
+    override fun observeRecentAlerts(sinceMillis: Long): Flow<List<AlertEntry>> {
+        recentSince = sinceMillis
+        return if (failRecent) flow { calls += "observeRecentAlerts"; throw AdminDataException("recentAlerts") }
+        else recentAlerts.onStart { calls += "observeRecentAlerts" }
+    }
+
+    override fun observeAlertMedical(alertId: String): Flow<AlertMedical?> =
+        medical.map { it[alertId] }.onStart { calls += "observeAlertMedical:$alertId" }
 
     override suspend fun resolveAlert(alertId: String): Boolean {
         calls += "resolveAlert:$alertId"

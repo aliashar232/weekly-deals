@@ -10,6 +10,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ca.weeklydeals.app.data.admin.AdminRepository
 import ca.weeklydeals.app.data.admin.AlertEntry
+import ca.weeklydeals.app.data.admin.AlertMedical
+import ca.weeklydeals.app.data.admin.CaseCounts
+import ca.weeklydeals.app.data.admin.CasePriority
+import ca.weeklydeals.app.data.admin.CaseTier
 import ca.weeklydeals.app.data.admin.LiveLocationEntry
 import ca.weeklydeals.app.data.admin.StaffProfile
 import ca.weeklydeals.app.data.admin.UserStatus
@@ -43,6 +47,7 @@ class AdminScreensTest {
     val compose = createComposeRule()
 
     private val now = 1_760_000_000_000L
+    private val day = 24L * 60 * 60 * 1000
     private val noMap: @androidx.compose.runtime.Composable (List<ca.weeklydeals.app.ui.admin.MapPin>, androidx.compose.ui.Modifier) -> Unit =
         { _, modifier -> Box(modifier) }
 
@@ -96,6 +101,112 @@ class AdminScreensTest {
         compose.onNodeWithText("In danger").assertIsDisplayed()
         compose.onNodeWithText("Safe").assertIsDisplayed()
         compose.onNodeWithText("User …a1b2").assertIsDisplayed()
+    }
+
+    /** Backlog 62.1-62.3: counts on top, urgent cases first and highlighted, medical badge. */
+    @Test
+    fun casePriorityShowsCountsTiersAndMedicalBadge() {
+        val users = listOf(
+            UserStatusEntry("user-act1", UserStatus.IN_DANGER, now - 5 * day, "alert1", null),
+            UserStatusEntry("user-rec2", UserStatus.SAFE, now - 3 * day, null, null),
+            UserStatusEntry("user-qui3", UserStatus.SAFE, now - 60_000, null, null),
+        )
+        val alert = AlertEntry("alert1", "user-act1", "active", null, now - 120_000)
+        compose.setContent {
+            WeeklyDealsTheme {
+                AdminDashboardScreen(
+                    state = DashboardUiState(
+                        loading = false,
+                        users = users,
+                        alerts = listOf(
+                            ca.weeklydeals.app.ui.admin.AlertUiModel(
+                                alert,
+                                position = null,
+                                fromLiveLocation = false,
+                                medical = AlertMedical(allergies = "Penicillin"),
+                            ),
+                        ),
+                        priorities = mapOf(
+                            "user-act1" to CasePriority(CaseTier.ACTIVE_ALERT, alert.createdAt),
+                            "user-rec2" to CasePriority(CaseTier.RECENT_ALERT, now - 2 * day),
+                            "user-qui3" to CasePriority(CaseTier.QUIET, null),
+                        ),
+                        counts = CaseCounts(openAlerts = 1, inDanger = 1, activeThisWeek = 3, totalUsers = 3),
+                    ),
+                    now = now,
+                    actions = DashboardActions(),
+                    mapContent = noMap,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("adminCaseCounts").assertIsDisplayed()
+        compose.onNodeWithText("Open alerts").assertIsDisplayed()
+        compose.onNodeWithText("Users in danger").assertIsDisplayed()
+        compose.onNodeWithText("3 of 3").assertIsDisplayed()
+        compose.onNodeWithText("Active alert · sent 2 min ago", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("adminCaseTier_user-rec2", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("adminCaseTier_user-qui3", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("adminMedicalBadge_user-act1", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("adminMedicalBadge_user-rec2", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Backlog 62.3: the case page opens with the alert's emergency details. */
+    @Test
+    fun activeCaseDetailShowsEmergencyCardWithMedicalFields() {
+        val alert = AlertEntry("alert1", "user-act1", "active", null, now - 120_000)
+        compose.setContent {
+            WeeklyDealsTheme {
+                AdminDashboardScreen(
+                    state = DashboardUiState(
+                        loading = false,
+                        users = listOf(UserStatusEntry("user-act1", UserStatus.IN_DANGER, now, "alert1", null)),
+                        alerts = listOf(
+                            ca.weeklydeals.app.ui.admin.AlertUiModel(
+                                alert,
+                                position = LocationReading(53.5461, -113.4938, 12.0, now - 120_000),
+                                fromLiveLocation = false,
+                                medical = AlertMedical(allergies = "Penicillin", medications = "Inhaler"),
+                            ),
+                        ),
+                        priorities = mapOf("user-act1" to CasePriority(CaseTier.ACTIVE_ALERT, alert.createdAt)),
+                        selectedUid = "user-act1",
+                    ),
+                    now = now,
+                    actions = DashboardActions(),
+                    mapContent = noMap,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("adminEmergencyCard").assertIsDisplayed()
+        compose.onNodeWithText("Emergency information").assertIsDisplayed()
+        compose.onNodeWithText("At alert: 53.54610, -113.49380 (±12 m)").assertIsDisplayed()
+        compose.onNodeWithText("Penicillin").assertIsDisplayed()
+        compose.onNodeWithText("Inhaler").assertIsDisplayed()
+        compose.onNodeWithText("Conditions").assertDoesNotExist()
+    }
+
+    @Test
+    fun caseWithoutAnActiveAlertHasNoEmergencyCard() {
+        compose.setContent {
+            WeeklyDealsTheme {
+                AdminDashboardScreen(
+                    state = DashboardUiState(
+                        loading = false,
+                        users = listOf(UserStatusEntry("user-rec2", UserStatus.SAFE, now, null, null)),
+                        priorities = mapOf("user-rec2" to CasePriority(CaseTier.RECENT_ALERT, now - day)),
+                        selectedUid = "user-rec2",
+                    ),
+                    now = now,
+                    actions = DashboardActions(),
+                    mapContent = noMap,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("adminUserDetail").assertIsDisplayed()
+        compose.onNodeWithTag("adminEmergencyCard").assertDoesNotExist()
     }
 
     @Test
@@ -204,6 +315,8 @@ class AdminScreensTest {
         override fun observeActiveAlerts(): Flow<List<AlertEntry>> = flowOf<List<AlertEntry>>(emptyList()).also { calls += "alerts" }
         override fun observeLiveLocation(uid: String): Flow<LiveLocationEntry?> = flowOf<LiveLocationEntry?>(null).also { calls += "live" }
         override fun observeStaff(): Flow<Map<String, StaffProfile>> = flowOf<Map<String, StaffProfile>>(emptyMap()).also { calls += "staff" }
+        override fun observeRecentAlerts(sinceMillis: Long): Flow<List<AlertEntry>> = flowOf<List<AlertEntry>>(emptyList()).also { calls += "recent" }
+        override fun observeAlertMedical(alertId: String): Flow<AlertMedical?> = flowOf<AlertMedical?>(null).also { calls += "medical" }
         override suspend fun resolveAlert(alertId: String): Boolean = true.also { calls += "resolve" }
         override suspend fun assignStaff(survivorUid: String, staffUid: String): Boolean = true.also { calls += "assign" }
     }

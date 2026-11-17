@@ -15,7 +15,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class DealsSymbol { Search, Arrow, Exit, Home, Deals, Heart, Settings, All, Produce, Dairy, Bakery, Mic, Stop }
+enum class DealsSymbol {
+    Search, Arrow, Exit, Home, Deals, Heart, Cart, Settings, All, Produce, Dairy, Bakery, Holiday, Baby, Electronics,
+    Mic, Stop,
+}
 
 /** Small, code-native icons keep the prototype independent of an external icon pack. */
 @Composable
@@ -104,6 +107,32 @@ fun DealsIcon(symbol: DealsSymbol, tint: Color, modifier: Modifier = Modifier) {
                 DealsSymbol.Bakery -> {
                     drawRoundRect(tint, Offset(3f, 7f), Size(18f, 14f), CornerRadius(4f), style = outline)
                     line(7f, 4f, 9f, 9f); line(12f, 4f, 14f, 9f); line(17f, 4f, 19f, 9f)
+                }
+                DealsSymbol.Cart -> {
+                    line(2f, 4f, 5f, 4f)
+                    val basket = Path().apply {
+                        moveTo(5f, 4f); lineTo(7.5f, 15f); lineTo(18.5f, 15f); lineTo(21f, 7f); lineTo(6f, 7f)
+                    }
+                    drawPath(basket, tint, style = outline)
+                    drawCircle(tint, 1.6f, Offset(9f, 19.5f))
+                    drawCircle(tint, 1.6f, Offset(17f, 19.5f))
+                }
+                // Category icons for the Amazon.ca catalogue (backlog #53).
+                DealsSymbol.Holiday -> {
+                    drawCircle(tint, 7f, Offset(12f, 14f), style = outline)
+                    drawRoundRect(tint, Offset(9.5f, 4f), Size(5f, 3f), CornerRadius(1f), style = outline)
+                    line(5.5f, 12f, 18.5f, 12f)
+                }
+                DealsSymbol.Baby -> {
+                    drawRoundRect(tint, Offset(7f, 9f), Size(10f, 13f), CornerRadius(3f), style = outline)
+                    drawRoundRect(tint, Offset(8.5f, 6f), Size(7f, 3f), CornerRadius(1f), style = outline)
+                    line(10f, 6f, 12f, 2.5f); line(12f, 2.5f, 14f, 6f)
+                    line(7f, 14f, 10f, 14f); line(7f, 18f, 10f, 18f)
+                }
+                DealsSymbol.Electronics -> {
+                    drawArc(tint, 180f, 180f, false, Offset(4f, 4f), Size(16f, 16f), style = outline)
+                    drawRoundRect(tint, Offset(3f, 12f), Size(4.5f, 8f), CornerRadius(1.5f))
+                    drawRoundRect(tint, Offset(16.5f, 12f), Size(4.5f, 8f), CornerRadius(1.5f))
                 }
             }
         }

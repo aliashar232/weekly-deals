@@ -451,6 +451,72 @@ describe("sendDistressAlert notifies trusted contacts and falls back to the last
   });
 });
 
+describe("sendDistressAlert with the phone's last known fix and its age (design doc 3.1.1)", () => {
+  const alertOf = async (result: { data: unknown }) => doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+
+  it("marks a last known fix with the time it was taken, and stamps the live location with it too", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const takenAt = Date.now() - 12 * 60_000;
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k1", ...HERE, recordedAt: takenAt }));
+
+    expect(alert).toMatchObject({ ...HERE, locationSource: "last_known", locationRecordedAt: Timestamp.fromMillis(takenAt) });
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ ...HERE, updatedAt: Timestamp.fromMillis(takenAt) });
+  });
+
+  it("keeps the chosen audience and stamps the old time when the survivor was already sharing an older position", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const takenAt = Date.now() - 5 * 60_000;
+    await adminDb().doc(`liveLocations/${uid}`).set({
+      latitude: 1, longitude: 2, accuracyMeters: 3, viewers: ["trusted-a"], adminsCanView: false,
+      updatedAt: Timestamp.fromMillis(takenAt - 60_000),
+    });
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k2", ...HERE, recordedAt: takenAt }));
+
+    expect(alert).toMatchObject({ ...HERE, locationSource: "last_known" });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE, viewers: ["trusted-a"], adminsCanView: false, updatedAt: Timestamp.fromMillis(takenAt),
+    });
+  });
+
+  it("uses the last shared position instead when it is newer than the phone's last known fix", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const sharedAt = Timestamp.fromMillis(Date.now() - 60_000);
+    const shared = { latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [], updatedAt: sharedAt };
+    await adminDb().doc(`liveLocations/${uid}`).set(shared);
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k3", ...HERE, recordedAt: Date.now() - 20 * 60_000 }));
+
+    expect(alert).toMatchObject({ latitude: 1, longitude: 2, locationSource: "last_shared", locationRecordedAt: sharedAt });
+    expect(await doc(`liveLocations/${uid}`)).toEqual(shared);
+  });
+
+  it("caps a time ahead of the server's clock at now instead of refusing the SOS", async () => {
+    await signInAs(c, "survivor", "survivor");
+    const before = Date.now();
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k4", ...HERE, recordedAt: Date.now() + 10 * 60_000 }));
+
+    expect(alert?.locationSource).toBe("last_known");
+    const recorded = (alert?.locationRecordedAt as Timestamp).toMillis();
+    expect(recorded).toBeGreaterThanOrEqual(before);
+    expect(recorded).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("drops a fix whose time is not believable instead of showing it as current, and still raises the alert", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    for (const [id, recordedAt] of [["client-alert-k5", "yesterday"], ["client-alert-k6", 1_700_000_000]] as const) {
+      const alert = await alertOf(await sendDistressAlert({ clientAlertId: id, ...HERE, recordedAt }));
+      expect(alert).toMatchObject({ status: "active", accuracyMeters: 0 });
+      expect(alert).not.toHaveProperty("latitude");
+    }
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+});
+
 describe("cancelAlert (15.2)", () => {
   const cancelAlert = (data: unknown) => call("cancelAlert", data);
   const inbox = async (uid: string) => (await adminDb().collection(`users/${uid}/inbox`).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -675,6 +741,23 @@ describe("relaySatelliteSos, the simulated satellite channel (47.2)", () => {
     const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
     expect(alert).toMatchObject({ ...HERE, locationSource: "last_shared", via: "satellite_simulated" });
     expect(alert).not.toHaveProperty("shortMessage");
+  });
+
+  it("marks a last known position from `at` (epoch seconds) with its age", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const takenAtSeconds = Math.floor((Date.now() - 8 * 60_000) / 1000);
+
+    const result = await relaySatelliteSos({ ...COMPACT, clientAlertId: "client-alert-s9", at: takenAtSeconds });
+
+    const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+    expect(alert).toMatchObject({
+      latitude: 53.54612,
+      longitude: -113.49385,
+      locationSource: "last_known",
+      locationRecordedAt: Timestamp.fromMillis(takenAtSeconds * 1000),
+      via: "satellite_simulated",
+    });
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ updatedAt: Timestamp.fromMillis(takenAtSeconds * 1000) });
   });
 
   it("then sendDistressAlert: one alert, notified once, and medical details still attach", async () => {

@@ -25,3 +25,5 @@ functions/firebase-export-*/
 *service-account*.json
 *serviceAccount*.json
 *-adminsdk-*.json
+functions/.secret.local
+functions/.env.local

@@ -1,5 +1,8 @@
 package ca.weeklydeals.app.data.trusted
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
 /**
  * A survivor this trusted account is paired with (#10, design doc 3.2.5.b). The server holds no
  * survivor name, so the dashboard labels people by [partnerUid]'s last four characters.
@@ -20,7 +23,22 @@ data class SupportedPerson(
 /** Everything the trusted-person dashboard reads from the server. */
 interface TrustedDashboardGateway : TrustedAlertGateway {
     suspend fun loadSupportedPeople(): List<SupportedPerson>
+
+    /**
+     * The survivor's live location while they share it with this account (#57, design doc
+     * 3.2.5.b). Emits null whenever it is not shared with us: never started, this account removed
+     * from the viewers, or sharing stopped (the document is deleted, 3.3.3.e). Never fails.
+     */
+    fun observeLiveLocation(survivorUid: String): Flow<TrustedLiveLocation?> = flowOf(null)
 }
+
+/** A position from `liveLocations/{survivorUid}`; [updatedAt] is UTC epoch millis. */
+data class TrustedLiveLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Double,
+    val updatedAt: Long,
+)
 
 enum class TrustedAlertStatus { ACTIVE, ACKNOWLEDGED, CANCELLED, RESOLVED }
 
@@ -49,8 +67,10 @@ data class TrustedAlertLocation(
     val accuracyMeters: Double,
     /** True when the phone had no fix and the survivor's last shared position was used. */
     val lastShared: Boolean,
-    /** When that last shared position was taken (epoch ms); null for a fresh fix. */
+    /** When that last shared or last known position was taken (epoch ms); null for a fresh fix. */
     val recordedAt: Long?,
+    /** True when the phone had no fresh fix and sent its last known one (design doc 3.1.1). */
+    val lastKnown: Boolean = false,
 )
 
 sealed interface AlertAcknowledgementResult {

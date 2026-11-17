@@ -3,15 +3,16 @@ package ca.weeklydeals.app.data.remote.dto
 import com.google.firebase.Timestamp
 
 /**
- * `deals/{id}` (design doc 3.3.3.d, 3.3.6): public cover-app deals written by the
- * `scrapeDeals` function. Fields mirror the cover screen's `GroceryProduct`.
+ * `deals/{asin}` (design doc 3.3.3.d, backlog #53): the public, hand-picked Amazon.ca catalogue,
+ * written by admins or the catalogue seed script. Fields mirror the cover screen's `GroceryDeal`.
  * Properties are `var` with defaults so Firestore's `toObject` can build and fill it.
  */
 data class DealDto(
+    var asin: String = "",
     var name: String = "",
     var unit: String = "",
     var category: String = "",
-    var priceCents: Int = 0,
-    var originalPriceCents: Int = 0,
+    var description: String = "",
+    var sortOrder: Long = 0,
     var updatedAt: Timestamp = Timestamp(0, 0),
 )

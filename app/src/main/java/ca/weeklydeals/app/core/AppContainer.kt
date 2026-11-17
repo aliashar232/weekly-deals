@@ -16,6 +16,10 @@ import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
 import ca.weeklydeals.app.data.crypto.PinOwner
+import ca.weeklydeals.app.data.cart.CartRepository
+import ca.weeklydeals.app.data.cart.CheckoutSession
+import ca.weeklydeals.app.data.cart.CoverDatabase
+import ca.weeklydeals.app.data.cart.RoomCartRepository
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
@@ -68,6 +72,7 @@ import ca.weeklydeals.app.data.remote.FirebaseDocumentSharing
 import ca.weeklydeals.app.data.remote.FirebaseSupportDataSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedDashboardSource
 import ca.weeklydeals.app.data.remote.FirebaseTrustedAlertSource
+import ca.weeklydeals.app.data.remote.FirebaseTrustedLiveLocationSource
 import ca.weeklydeals.app.data.remote.EscalationOrderSync
 import ca.weeklydeals.app.data.remote.FirestoreWalletGateway
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
@@ -133,6 +138,35 @@ class AppContainer(private val context: Context) {
                 context.getSharedPreferences(DEAL_CACHE_PREFS, Context.MODE_PRIVATE),
             ),
         )
+    }
+
+    /** Which cover shows while locked. Plain preferences, so it is readable before unlock. */
+    val coverVariantStore: ca.weeklydeals.app.data.weather.CoverVariantStore by lazy {
+        ca.weeklydeals.app.data.weather.CoverVariantStore(
+            context.getSharedPreferences(ca.weeklydeals.app.data.weather.CoverVariantStore.PREFS_NAME, Context.MODE_PRIVATE),
+        )
+    }
+
+    /** Public weather data for the weather cover; its cache is removed by Data Erase. */
+    val weatherRepository: ca.weeklydeals.app.data.weather.WeatherRepository by lazy {
+        ca.weeklydeals.app.data.weather.WeatherRepository(
+            api = ca.weeklydeals.app.data.weather.HttpWeatherApi(),
+            cache = ca.weeklydeals.app.data.weather.WeatherCache(
+                context.getSharedPreferences(ca.weeklydeals.app.data.weather.CoverVariantStore.PREFS_NAME, Context.MODE_PRIVATE),
+            ),
+        )
+    }
+
+    /** The cover app's cart, in its own unencrypted store so it works before unlock (backlog #54). */
+    val cartRepository: CartRepository by lazy {
+        RoomCartRepository(CoverDatabase.open(context).cartDao)
+    }
+
+    /** Wipes what the private checkout browser stored (backlog #55). */
+    val checkoutSession: CheckoutSession by lazy {
+        CheckoutSession(context.getSharedPreferences(CheckoutSession.PREFS, Context.MODE_PRIVATE)) {
+            CheckoutSession.wipeWebViewData(context)
+        }
     }
 
     private val authRepository: AuthRepository by lazy {
@@ -240,7 +274,8 @@ class AppContainer(private val context: Context) {
                     val data = FirebaseCallableInvoker(it.functions).call("acknowledgeAlert", mapOf("alertId" to id)) as? Map<*, *>
                     if (data?.get("acknowledged") == true) ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Acknowledged
                     else ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult.Unavailable
-                } }) }
+                } },
+                firebaseClients?.let { FirebaseTrustedLiveLocationSource(it.firestore) }) }
         }
 
     /** The survivor's opt-in last-seen sharing (#31.3); off by default on the server. */
@@ -252,6 +287,8 @@ class AppContainer(private val context: Context) {
 
     /** Admin dashboard data (backlog 35.2-35.5); Security Rules allow it to admins only. */
     val adminRepository: AdminRepository by lazy { AdminModule.createRepository(firebaseClients) }
+
+    val assistantGateway by lazy { firebaseClients?.let { ca.weeklydeals.app.data.remote.FirebaseAssistantGateway(it.functions) } }
 
     private val callableInvoker by lazy { firebaseClients?.let { FirebaseCallableInvoker(it.functions) } }
 

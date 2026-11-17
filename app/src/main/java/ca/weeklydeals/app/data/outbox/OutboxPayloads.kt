@@ -6,9 +6,15 @@ import org.json.JSONObject
 
 /**
  * What a queued SOS needs at delivery time: the account that raised it and the location, if any.
- * The item's client ID is the `clientAlertId`, so it is not repeated here.
+ * The item's client ID is the `clientAlertId`, so it is not repeated here. [lastKnown] marks the
+ * reading as the platform's cached fix, sent with its `recordedAt` so recipients see its age.
  */
-data class SosPayload(val senderUid: String, val reading: LocationReading?, val medicalInfo: Map<String, String>? = null) {
+data class SosPayload(
+    val senderUid: String,
+    val reading: LocationReading?,
+    val medicalInfo: Map<String, String>? = null,
+    val lastKnown: Boolean = false,
+) {
 
     fun toJson(): String = JSONObject().apply {
         put(SENDER_UID, senderUid)
@@ -18,6 +24,7 @@ data class SosPayload(val senderUid: String, val reading: LocationReading?, val 
             put(LONGITUDE, it.longitude)
             put(ACCURACY, it.accuracyMeters)
             put(RECORDED_AT, it.recordedAt)
+            if (lastKnown) put(LAST_KNOWN, true)
         }
     }.toString()
 
@@ -27,6 +34,7 @@ data class SosPayload(val senderUid: String, val reading: LocationReading?, val 
         private const val LONGITUDE = "longitude"
         private const val ACCURACY = "accuracyMeters"
         private const val RECORDED_AT = "recordedAt"
+        private const val LAST_KNOWN = "lastKnown"
 
         /** Throws [org.json.JSONException] for a payload this version cannot read. */
         fun fromJson(json: String): SosPayload {
@@ -52,7 +60,7 @@ data class SosPayload(val senderUid: String, val reading: LocationReading?, val 
                     value
                 }.takeIf { it.isNotEmpty() }
             } else null
-            return SosPayload(obj.getString(SENDER_UID), reading, medical)
+            return SosPayload(obj.getString(SENDER_UID), reading, medical, lastKnown = reading != null && obj.optBoolean(LAST_KNOWN, false))
         }
     }
 }

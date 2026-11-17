@@ -157,6 +157,23 @@ class OutboxQueueTest {
     }
 
     @Test
+    fun `a last known location is flagged on the full SOS and its compact copy`() = runBlocking {
+        val cached = LocationReading(53.5461, -113.4938, 12.0, 1_800_000_000_000L)
+        assertTrue(satelliteQueue.queue(alertId, cached, lastKnown = true))
+
+        assertTrue(SosPayload.fromJson(dao.get(alertId)!!.payloadJson).lastKnown)
+        val copy = SatelliteSosPayload.fromJson(dao.get(OutboxQueue.satelliteClientId(alertId))!!.payloadJson)
+        assertEquals(1_800_000_000L, copy.sos.recordedAtSeconds)
+    }
+
+    @Test
+    fun `without a location the last known flag is dropped`() = runBlocking {
+        assertTrue(satelliteQueue.queue(alertId, null, lastKnown = true))
+
+        assertFalse(SosPayload.fromJson(dao.get(alertId)!!.payloadJson).lastKnown)
+    }
+
+    @Test
     fun `with a cell network only the full SOS is queued`() = runBlocking {
         noCellNetwork = false
 

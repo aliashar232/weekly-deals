@@ -12,6 +12,15 @@
     <!-- Live location sharing runs in a location foreground service only while sharing is on (#57). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
+    <!-- Fake incoming call (story 63): lets the call ring at the chosen minute. The user can turn it off
+         in Alarms & reminders; the app then falls back to an inexact alarm and says the call may be late. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Fake incoming call: shows the call screen over the lock screen. Android 14+ lets the user turn it off;
+         the call is then a pop-up notification and tapping it opens the call screen. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Fake incoming call: vibrates while it rings. Normal permission, no prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Firebase, and the Nearby services lookups (#48: OpenStreetMap, or Google Places with a key). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -75,6 +84,27 @@
             android:name=".data.sound.SoundAlertService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- Fake incoming call (63.2): the alarm fires this receiver. It is not exported, needs no unlocked
+             database, and so works after Quick Exit and over the cover app (63.3). -->
+        <receiver
+            android:name=".data.fakecall.FakeCallReceiver"
+            android:exported="false" />
+        <!-- "Decline" on the call notification. -->
+        <receiver
+            android:name=".data.fakecall.FakeCallDeclineReceiver"
+            android:exported="false" />
+        <!-- The full-screen call. Its own task and affinity, kept out of Recents and never part of the
+             cover or hidden app's task, so Quick Exit does not close it and ending it returns the user
+             to whatever was on screen. Opens over the lock screen and turns the screen on. -->
+        <activity
+            android:name=".data.fakecall.IncomingCallActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity="ca.weeklydeals.app.call"
+            android:turnScreenOn="true" />
         <!-- Live location sharing (#57); started only from the unlocked app, never sticky. -->
         <service
             android:name=".data.location.LocationSharingService"

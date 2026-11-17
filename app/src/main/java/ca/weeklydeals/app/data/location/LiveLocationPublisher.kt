@@ -31,6 +31,14 @@ interface SosQueue {
      */
     suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean
 
+    /**
+     * As [queue], where [lastKnown] marks [reading] as the platform's cached fix rather than a fresh
+     * one, so it is sent with the time it was taken and recipients see its age. Queues that cannot
+     * carry that age send it as an ordinary location.
+     */
+    suspend fun queue(clientAlertId: String, reading: LocationReading?, lastKnown: Boolean): Boolean =
+        queue(clientAlertId, reading)
+
     /** Waits up to [timeoutMillis] for the alert to be delivered or refused. */
     suspend fun awaitOutcome(clientAlertId: String, timeoutMillis: Long): SosOutcome
 

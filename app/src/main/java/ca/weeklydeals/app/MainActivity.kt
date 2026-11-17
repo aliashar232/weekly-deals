@@ -56,6 +56,9 @@ import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.cart.AmazonLinks
+import ca.weeklydeals.app.data.cart.CartRepository
+import ca.weeklydeals.app.data.cart.CheckoutSession
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.remote.ProfileSharing
@@ -80,6 +83,8 @@ import ca.weeklydeals.app.ui.components.LocalDictation
 import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.admin.AdminRoute
 import ca.weeklydeals.app.ui.location.ShareLocationRoute
+import ca.weeklydeals.app.ui.cover.CartViewModel
+import ca.weeklydeals.app.ui.cover.CheckoutScreen
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.cover.CoverStatus
@@ -98,8 +103,10 @@ import ca.weeklydeals.app.data.sound.ListeningStatus
 import ca.weeklydeals.app.data.sound.SoundAlertService
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.ui.alerts.AlertCountdownScreen
-import ca.weeklydeals.app.ui.help.HelpChatScreen
-import ca.weeklydeals.app.ui.help.HelpChatViewModel
+import ca.weeklydeals.app.data.fakecall.FakeCallScheduler
+import ca.weeklydeals.app.ui.fakecall.FakeCallRoute
+import ca.weeklydeals.app.ui.fakecall.FakeCallViewModel
+import ca.weeklydeals.app.ui.fakecall.canUseFullScreenCalls
 import ca.weeklydeals.app.ui.wallet.WalletScreen
 import ca.weeklydeals.app.ui.wallet.WalletViewModel
 import ca.weeklydeals.app.ui.wallet.InMemorySandboxWalletGateway
@@ -158,6 +165,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         container.startPushRegistration()
+        // A checkout the app was killed during must not leave an Amazon session behind (#55).
+        runCatching { container.checkoutSession.clearIfLeftOpen() }
         setContent {
             val authViewModel: AuthViewModel = viewModel {
                 AuthViewModel(container.authManager, container.adminMfaRepository)
@@ -211,6 +220,11 @@ class MainActivity : ComponentActivity() {
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
+                        getCoverVariantStore = { container.coverVariantStore },
+                        getWeatherRepository = { container.weatherRepository },
+                        getCartRepository = { container.cartRepository },
+                        getCheckoutSession = { container.checkoutSession },
+                        getAssistantGateway = { container.assistantGateway },
                         getNoteRepository = { container.noteRepository },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
@@ -244,6 +258,7 @@ class MainActivity : ComponentActivity() {
                         getTrustedDashboardGateway = { container.trustedDashboardGateway },
                         getLastSeenSharing = { container.lastSeenSharing },
                         getWalletGateway = { container.walletGateway },
+                        getFakeCallScheduler = { (application as WeeklyDealsApplication).fakeCallScheduler },
                         onUnlockTrustedVault = container::unlockTrustedVault,
                         offerNotifications = notificationOffer::shouldOffer,
                         onNotificationOfferAnswered = { allow ->
@@ -346,6 +361,11 @@ fun WeeklyDealsApp(
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
+    getCoverVariantStore: () -> ca.weeklydeals.app.data.weather.CoverVariantStore? = { null },
+    getWeatherRepository: () -> ca.weeklydeals.app.data.weather.WeatherRepository? = { null },
+    getCartRepository: () -> CartRepository? = { null },
+    getCheckoutSession: () -> CheckoutSession? = { null },
+    getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
@@ -378,6 +398,8 @@ fun WeeklyDealsApp(
     getLastSeenSharing: () -> LastSeenSharingGateway? = { null },
     /** The Firestore wallet ledger (46.2); null keeps the in-memory sandbox (previews, no Firebase). */
     getWalletGateway: () -> WalletGateway? = { null },
+    /** Schedules the fake incoming call (63.1); needs no unlocked database. */
+    getFakeCallScheduler: () -> FakeCallScheduler? = { null },
     onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
@@ -408,6 +430,11 @@ fun WeeklyDealsApp(
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
+    // The disguise shown while locked. A new choice in Settings applies the next time the app locks.
+    val coverVariantStore = remember { getCoverVariantStore() }
+    val weatherRepository = remember { getWeatherRepository() }
+    var coverVariant by remember { mutableStateOf(coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS) }
+    var coverChoice by remember { mutableStateOf(coverVariant) }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
     var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
@@ -468,6 +495,13 @@ fun WeeklyDealsApp(
     }
 
     LaunchedEffect(dealRepository) { refreshDeals() }
+    // The cover cart (backlog #54); without a repository (previews, some tests) it stays empty.
+    val cartRepository = remember { getCartRepository() }
+    val cartViewModel = cartRepository?.let { repository -> viewModel { CartViewModel(repository) } }
+    val cartQuantities = cartViewModel?.quantities?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    // The Amazon page open in the private checkout browser, if any (#55).
+    var checkoutUrl by remember { mutableStateOf<String?>(null) }
+    val checkoutSession = remember { getCheckoutSession() }
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
@@ -511,6 +545,8 @@ fun WeeklyDealsApp(
         viewingMessages = false
         trustedChatOpen = false
         screen = Screen.Cover
+        coverVariant = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+        coverChoice = coverVariant
         authViewModel.clearMessage()
         onLock()
     }
@@ -1030,7 +1066,31 @@ fun WeeklyDealsApp(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
-                Screen.Cover -> CoverScreen(
+                Screen.Cover -> if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER) {
+                    // Same search state and the same onSearch as the Deals cover, so a typed code goes
+                    // through the same gate and a rejected one reads as "City not found".
+                    ca.weeklydeals.app.ui.cover.weather.WeatherCoverScreen(
+                        query = query,
+                        submittedQuery = submittedQuery,
+                        onQueryChange = {
+                            if (it != query && pendingPinSearch != null) invalidateCoverSearch()
+                            query = it
+                        },
+                        onSearch = ::onSearch,
+                        onClearSearch = {
+                            invalidateCoverSearch()
+                            query = ""
+                            submittedQuery = ""
+                        },
+                        repository = weatherRepository,
+                        signedIn = signedIn,
+                        onOpenAccount = { invalidateCoverSearch(); screen = Screen.CreateAccount },
+                        onSignOut = authViewModel::signOut,
+                        onResetPin = if (resetPin != null) ({ screen = Screen.ResetPin }) else null,
+                    )
+                } else if (checkoutUrl != null) {
+                    CheckoutScreen(url = checkoutUrl!!, session = checkoutSession, onClose = { checkoutUrl = null })
+                } else CoverScreen(
                     onClearSearch = {
                         invalidateCoverSearch()
                         query = ""
@@ -1054,6 +1114,13 @@ fun WeeklyDealsApp(
                     uiState = dealsUiState,
                     onRetry = ::refreshDeals,
                     products = dealProducts,
+                    cartQuantities = cartQuantities,
+                    onAddToCart = { asin -> cartViewModel?.add(asin) },
+                    onDecreaseInCart = { asin -> cartViewModel?.decrease(asin) },
+                    onRemoveFromCart = { asin -> cartViewModel?.remove(asin) },
+                    onCheckout = { lines -> checkoutUrl = AmazonLinks.cart(lines) },
+                    onViewProduct = { asin -> checkoutUrl = AmazonLinks.product(asin) },
+                    assistant = { close -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Shopping, getAssistantGateway(), signedIn, onClose = close) },
                 )
                 Screen.ResetPin -> Column(Modifier.fillMaxSize()) {
                     TextButton(
@@ -1090,6 +1157,7 @@ fun WeeklyDealsApp(
                         authViewModel.createAccount(email, password, inviteCode = inviteCode, role = role)
                     },
                     onLogin = authViewModel::logIn,
+                    onCoverChoice = if (coverVariantStore != null) ({ coverVariantStore.set(it) }) else null,
                     onForgotPassword = authViewModel::sendPasswordReset,
                     busy = authUi.busy,
                     message = authUi.message,
@@ -1185,8 +1253,6 @@ fun WeeklyDealsApp(
                         viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
                     } else null
                     val archiveState = archiveModel?.state?.collectAsStateWithLifecycle()?.value ?: ArchiveUiState()
-                    val help = viewModel<HelpChatViewModel>(viewModelStoreOwner = journalOwner) { HelpChatViewModel() }
-                    val helpState by help.state.collectAsStateWithLifecycle()
                     // The ledger needs a signed-in survivor; otherwise test funds stay in this session only.
                     val walletGateway = remember(signedIn) { if (signedIn) getWalletGateway() else null }
                     val wallet = viewModel<WalletViewModel>(
@@ -1196,6 +1262,20 @@ fun WeeklyDealsApp(
                         WalletViewModel(walletGateway ?: InMemorySandboxWalletGateway())
                     }
                     val walletState by wallet.state.collectAsStateWithLifecycle()
+                    val fakeCallScheduler = remember { getFakeCallScheduler() }
+                    val fakeCallContext = LocalContext.current.applicationContext
+                    val fakeCall = if (fakeCallScheduler != null) {
+                        viewModel<FakeCallViewModel>(viewModelStoreOwner = journalOwner) {
+                            FakeCallViewModel(
+                                scheduler = fakeCallScheduler,
+                                canUseFullScreenIntent = fakeCallContext::canUseFullScreenCalls,
+                                notificationsEnabled = {
+                                    fakeCallContext.getSystemService(android.app.NotificationManager::class.java)
+                                        ?.areNotificationsEnabled() != false
+                                },
+                            )
+                        }
+                    } else null
                     // Guided setup (#56) shows first until it is finished or saved for later.
                     val onboardingRepository = remember { getOnboardingRepository() }
                     ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = ::exitToCover) { setupCard ->
@@ -1270,7 +1350,8 @@ fun WeeklyDealsApp(
                     onSelectChatThread = ::selectChatThread,
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
-                    helpContent = { modifier -> HelpChatScreen(helpState, help::send, help::retry, modifier) },
+                    helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
+                    fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, modifier ->
                         CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {
@@ -1291,6 +1372,11 @@ fun WeeklyDealsApp(
                             onErased = {}, // Completion is owned above even if this page is disposed.
                             onChangePin = change,
                             onAlertCode = alert,
+                            coverVariant = coverChoice,
+                            onCoverVariantChange = { choice ->
+                                coverVariantStore?.set(choice)
+                                coverChoice = choice
+                            },
                             modifier = modifier,
                             soundListening = listeningStatus,
                             onSoundListeningChange = onSoundListeningChange,

@@ -48,6 +48,7 @@
     <string name="trusted_alert_received">Received %s</string>
     <string name="trusted_alert_location">Location: %s</string>
     <string name="trusted_alert_last_shared_location">Last shared location (%2$s): %1$s</string>
+    <string name="trusted_alert_last_known_location">Last known location (%2$s): %1$s</string>
     <string name="trusted_alert_via_simulated_satellite">Sent by satellite (simulated): their phone had no cell network. This is a demo stand-in, not a real satellite link.</string>
     <string name="trusted_alert_short_message">Their message: %s</string>
     <string name="trusted_alert_no_location">No location was sent with this alert.</string>

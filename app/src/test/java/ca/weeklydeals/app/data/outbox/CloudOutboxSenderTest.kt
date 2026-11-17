@@ -86,6 +86,17 @@ class CloudOutboxSenderTest {
     }
 
     @Test
+    fun `only a last known fix is sent with the time it was taken`() = runTest {
+        val item = OutboxItem(ALERT_ID, OutboxKind.SOS, SosPayload(UID, reading, lastKnown = true).toJson(), nextAttemptAt = 0L)
+
+        assertEquals(SendResult.Ok, sender.send(item))
+        sender.send(sos())
+
+        assertEquals(1_000L, calls[0].second!!["recordedAt"])
+        assertTrue("recordedAt" !in calls[1].second!!)
+    }
+
+    @Test
     fun `an SOS without a fix sends only the client id`() = runTest {
         assertEquals(SendResult.Ok, sender.send(sos(reading = null)))
 

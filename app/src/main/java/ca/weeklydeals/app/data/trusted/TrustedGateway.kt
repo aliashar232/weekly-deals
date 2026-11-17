@@ -67,8 +67,10 @@ data class TrustedAlertLocation(
     val accuracyMeters: Double,
     /** True when the phone had no fix and the survivor's last shared position was used. */
     val lastShared: Boolean,
-    /** When that last shared position was taken (epoch ms); null for a fresh fix. */
+    /** When that last shared or last known position was taken (epoch ms); null for a fresh fix. */
     val recordedAt: Long?,
+    /** True when the phone had no fresh fix and sent its last known one (design doc 3.1.1). */
+    val lastKnown: Boolean = false,
 )
 
 sealed interface AlertAcknowledgementResult {

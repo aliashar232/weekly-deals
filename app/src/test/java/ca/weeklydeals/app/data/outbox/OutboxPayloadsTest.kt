@@ -21,6 +21,16 @@ class OutboxPayloadsTest {
     }
 
     @Test
+    fun `a last known SOS location keeps its flag, and older payloads read as fresh`() {
+        val payload = SosPayload("survivor-uid", reading, lastKnown = true)
+        assertEquals(payload, SosPayload.fromJson(payload.toJson()))
+
+        val older = SosPayload("survivor-uid", reading).toJson()
+        assertEquals(false, SosPayload.fromJson(older).lastKnown)
+        assertEquals(false, older.contains("lastKnown"))
+    }
+
+    @Test
     fun `an SOS payload without a location reads back without one`() {
         val payload = SosPayload("survivor-uid", null)
 

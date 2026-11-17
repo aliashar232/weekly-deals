@@ -31,4 +31,16 @@ class FusedLocationSource(
             accuracyMeters = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0,
         )
     }
+
+    // Same permission contract as currentFix.
+    @SuppressLint("MissingPermission")
+    override suspend fun lastKnownFix(): LocationFix? {
+        val location = client.lastLocation.await() ?: return null
+        return LocationFix(
+            latitude = location.latitude,
+            longitude = location.longitude,
+            accuracyMeters = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0,
+            recordedAt = location.time,
+        )
+    }
 }

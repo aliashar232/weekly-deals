@@ -162,7 +162,8 @@ internal fun DocumentSnapshot.toAlertEntry(): AlertEntry = AlertEntry(
     id = id,
     survivorUid = getString("survivorUid").orEmpty(),
     status = getString("status").orEmpty(),
-    location = toReading(timeField = "createdAt"),
+    // A last shared or last known position keeps the time it was taken, so its age shows.
+    location = toReading(timeField = if (getTimestamp("locationRecordedAt") != null) "locationRecordedAt" else "createdAt"),
     createdAt = getTimestamp("createdAt")?.toDate()?.time ?: 0L,
 )
 

@@ -62,6 +62,8 @@ class CloudOutboxSender(
             data["latitude"] = it.latitude
             data["longitude"] = it.longitude
             data["accuracyMeters"] = it.accuracyMeters
+            // Only a cached fix carries its time, so the server marks it last known with its age.
+            if (payload.lastKnown) data["recordedAt"] = it.recordedAt
         }
         payload.medicalInfo?.let { data["medicalInfo"] = it }
         return attempt {

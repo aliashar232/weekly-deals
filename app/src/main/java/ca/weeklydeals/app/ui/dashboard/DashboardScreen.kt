@@ -100,6 +100,7 @@ private enum class DashboardDestination(
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
     AlertReceipts(R.string.alert_receipts_title),
+    FakeCall(R.string.fake_call_title),
     Medical(R.string.preparation_medical_title),
     SafetyPlan(R.string.preparation_plan_title),
     CheckIn(R.string.checkin_title),
@@ -126,6 +127,7 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.hidden_root_documents_687c82, DashboardIcon.Documents, DashboardDestination.Documents),
     DashboardFeature(R.string.hidden_root_notes_incidents_8d00c0, DashboardIcon.Notes, DashboardDestination.Notes),
     DashboardFeature(R.string.hidden_root_resources_87df60, DashboardIcon.Resources, DashboardDestination.Resources),
+    DashboardFeature(R.string.fake_call_title, DashboardIcon.Support, DashboardDestination.FakeCall),
     DashboardFeature(R.string.hidden_root_support_f32d5a, DashboardIcon.Support, DashboardDestination.Support),
 )
 
@@ -205,6 +207,8 @@ fun DashboardScreen(
     settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, Modifier) -> Unit)? = null,
     helpContent: (@Composable (Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
+    /** Fake incoming call scheduling (63.1); null keeps the prototype placeholder on its tile. */
+    fakeCallContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
     homeCard: (@Composable () -> Unit)? = null,
 ) {
@@ -260,6 +264,7 @@ fun DashboardScreen(
                         DashboardDestination.Messages -> stringResource(R.string.hidden_root_a_private_conversation_337a64)
                         DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
+                        DashboardDestination.FakeCall -> stringResource(R.string.fake_call_subtitle)
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
                         DashboardDestination.Medical -> stringResource(R.string.preparation_medical_subtitle)
                         DashboardDestination.SafetyPlan -> stringResource(R.string.preparation_plan_subtitle)
@@ -508,6 +513,8 @@ fun DashboardScreen(
             helpContent(Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Wallet && walletContent != null) {
             walletContent({ destination = DashboardDestination.Home }, Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {
+            fakeCallContent({ destination = DashboardDestination.Home }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && settingsContent != null) {
             settingsContent({ destination = DashboardDestination.ChangePin },
                 { destination = DashboardDestination.AlertCode }, Modifier.fillMaxSize().padding(padding))

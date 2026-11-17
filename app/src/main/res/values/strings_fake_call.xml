@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hidden app: scheduling screen (story 63.1). -->
+    <string name="fake_call_title">Fake call</string>
+    <string name="fake_call_subtitle">Get a call that looks real</string>
+    <string name="fake_call_intro">Schedule a call that looks like an ordinary incoming call. It rings even after you tap Quick Exit, and answering it never opens this space.</string>
+    <string name="fake_call_caller_title">Who is calling</string>
+    <string name="fake_call_preset_mom">Mom</string>
+    <string name="fake_call_preset_work">Work</string>
+    <string name="fake_call_preset_sam">Sam</string>
+    <string name="fake_call_preset_custom">Other name</string>
+    <string name="fake_call_custom_label">Caller name</string>
+    <string name="fake_call_when_title">When</string>
+    <string name="fake_call_when_now">Now</string>
+    <string name="fake_call_when_1_min">In 1 minute</string>
+    <string name="fake_call_when_5_min">In 5 minutes</string>
+    <string name="fake_call_schedule">Schedule call</string>
+    <string name="fake_call_scheduled_for">Call scheduled for %1$s</string>
+    <string name="fake_call_cancel">Cancel scheduled call</string>
+    <string name="fake_call_inexact_notice">This phone does not allow exact alarms for this app, so the call may come a little late. Allow Alarms &amp; reminders for exact timing.</string>
+    <string name="fake_call_open_alarms_settings">Open Alarms &amp; reminders settings</string>
+    <string name="fake_call_fullscreen_notice">Full-screen calls are turned off. The call will show as a pop-up notification, and tapping it opens the call screen.</string>
+    <string name="fake_call_open_fullscreen_settings">Allow full-screen calls</string>
+    <string name="fake_call_notifications_notice">Notifications are turned off for this app, so the call cannot ring. Turn them on to use this feature.</string>
+    <string name="fake_call_open_notification_settings">Open notification settings</string>
+</resources>

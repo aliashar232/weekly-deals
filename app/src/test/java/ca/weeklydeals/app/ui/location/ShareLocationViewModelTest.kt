@@ -7,6 +7,10 @@ import ca.weeklydeals.app.data.location.SosQueue
 import ca.weeklydeals.app.data.location.AlertCanceller
 import ca.weeklydeals.app.data.location.OpenAlert
 import ca.weeklydeals.app.data.location.LiveLocationPublisher
+import ca.weeklydeals.app.data.location.LocationAudience
+import ca.weeklydeals.app.data.location.LocationSharingControl
+import ca.weeklydeals.app.data.location.LocationViewer
+import ca.weeklydeals.app.data.location.LocationViewerSource
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.location.LocationResult
@@ -50,14 +54,249 @@ class ShareLocationViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /** Chose the support staff, so a refresh shares as it did before #57. */
+    private val control = FakeSharingControl(LocationAudience(admins = true))
+    private val viewers = FakeViewerSource()
+
     private fun viewModel(
         repo: LocationRepository? = repository,
         live: LiveLocationPublisher? = publisher,
         alerts: SosQueue? = sender,
         cancel: AlertCanceller? = null,
+        sharing: LocationSharingControl? = control,
+        source: LocationViewerSource? = viewers,
     ): ShareLocationViewModel {
         var n = 0
-        return ShareLocationViewModel(repo, live, alerts, { "alert-${++n}" }, cancel)
+        return ShareLocationViewModel(repo, live, alerts, { "alert-${++n}" }, cancel, source, sharing)
+    }
+
+    // ---- #57 location sharing controls ----
+
+    @Test
+    fun `nobody is chosen by default and a refresh then keeps the location on the phone`() = runTest(dispatcher) {
+        control.saved = LocationAudience()
+        repository.result = LocationResult.Success(reading)
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+        runCurrent()
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertTrue(vm.state.value.audience.isEmpty)
+        assertTrue(publisher.published.isEmpty())
+        assertEquals(ShareLocationViewModel.MSG_SAVED_CHOOSE_PEOPLE, vm.state.value.message)
+    }
+
+    @Test
+    fun `a refresh shares only with the chosen people`() = runTest(dispatcher) {
+        control.saved = LocationAudience(trustedUids = setOf("trusted-a"))
+        repository.result = LocationResult.Success(reading)
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+        runCurrent()
+
+        vm.onUpdateClicked()
+        runCurrent()
+
+        assertEquals(listOf(LocationAudience(trustedUids = setOf("trusted-a"))), publisher.audiences)
+    }
+
+    @Test
+    fun `paired people are listed by name`() = runTest(dispatcher) {
+        viewers.list = listOf(LocationViewer("trusted-a", "Sam"), LocationViewer("trusted-b", "Contact · ab12"))
+        val vm = viewModel()
+        runCurrent()
+
+        assertEquals(listOf("Sam", "Contact · ab12"), vm.state.value.viewers.map { it.label })
+        assertFalse(vm.state.value.viewersFailed)
+    }
+
+    @Test
+    fun `a failed contact list says so and retry loads it`() = runTest(dispatcher) {
+        viewers.fail = true
+        val vm = viewModel()
+        runCurrent()
+        assertTrue(vm.state.value.viewersFailed)
+
+        viewers.fail = false
+        viewers.list = listOf(LocationViewer("trusted-a", "Sam"))
+        vm.loadViewers()
+        runCurrent()
+
+        assertFalse(vm.state.value.viewersFailed)
+        assertEquals(1, vm.state.value.viewers.size)
+    }
+
+    @Test
+    fun `ticking people saves the choice without touching the server while not sharing`() = runTest(dispatcher) {
+        control.saved = LocationAudience()
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onViewerToggled("trusted-a")
+        runCurrent()
+        vm.onAdminsToggled()
+        runCurrent()
+
+        assertEquals(LocationAudience(setOf("trusted-a"), admins = true), control.saved)
+        assertEquals(LocationAudience(setOf("trusted-a"), admins = true), vm.state.value.audience)
+        assertTrue(publisher.audienceChanges.isEmpty())
+    }
+
+    @Test
+    fun `unticking someone while sharing revokes them on the server at once`() = runTest(dispatcher) {
+        control.saved = LocationAudience(setOf("trusted-a", "trusted-b"), admins = true)
+        control.sharing.value = true
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onViewerToggled("trusted-a")
+        runCurrent()
+
+        assertEquals(listOf(LocationAudience(setOf("trusted-b"), admins = true)), publisher.audienceChanges)
+        assertEquals(ShareLocationViewModel.MSG_AUDIENCE_UPDATED, vm.state.value.message)
+    }
+
+    @Test
+    fun `a revoke that cannot reach the server says so`() = runTest(dispatcher) {
+        control.saved = LocationAudience(setOf("trusted-a"), admins = true)
+        control.sharing.value = true
+        publisher.audienceResult = false
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onAdminsToggled()
+        runCurrent()
+
+        assertEquals(ShareLocationViewModel.MSG_AUDIENCE_NOT_UPDATED, vm.state.value.message)
+    }
+
+    @Test
+    fun `unticking the last person while sharing stops sharing and deletes the position`() = runTest(dispatcher) {
+        control.saved = LocationAudience(setOf("trusted-a"))
+        control.sharing.value = true
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onViewerToggled("trusted-a")
+        runCurrent()
+
+        assertEquals(1, control.stopCalls)
+        assertEquals(1, publisher.stopCalls)
+        assertTrue(publisher.audienceChanges.isEmpty())
+    }
+
+    @Test
+    fun `sharing cannot start with nobody chosen`() = runTest(dispatcher) {
+        control.saved = LocationAudience()
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+        runCurrent()
+
+        vm.onSharingToggled(true)
+
+        assertEquals(0, control.startCalls)
+        assertEquals(ShareLocationViewModel.MSG_CHOOSE_PEOPLE_FIRST, vm.state.value.message)
+    }
+
+    @Test
+    fun `turning sharing on with permission starts the service`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+        runCurrent()
+
+        vm.onSharingToggled(true)
+
+        assertEquals(1, control.startCalls)
+        assertEquals(ShareLocationViewModel.MSG_SHARING_STARTED, vm.state.value.message)
+    }
+
+    @Test
+    fun `turning sharing on without permission asks first and starts once granted`() = runTest(dispatcher) {
+        repository.result = LocationResult.Success(reading)
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onSharingToggled(true)
+        assertTrue(vm.state.value.showRationale)
+        assertEquals(0, control.startCalls)
+
+        vm.onPermissionResult(granted = true, precise = true, rationaleBefore = false, rationaleAfter = false)
+        runCurrent()
+
+        assertEquals(1, control.startCalls)
+    }
+
+    @Test
+    fun `a refused permission never starts sharing later`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.onSharingToggled(true)
+        vm.onPermissionResult(granted = false, precise = false, rationaleBefore = false, rationaleAfter = true)
+
+        vm.onPermissionResult(granted = true, precise = true, rationaleBefore = false, rationaleAfter = false)
+        runCurrent()
+
+        assertEquals(0, control.startCalls)
+    }
+
+    @Test
+    fun `a service Android refuses to start shows a message instead of crashing`() = runTest(dispatcher) {
+        control.startError = IllegalStateException("background start")
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+        runCurrent()
+
+        vm.onSharingToggled(true)
+
+        assertEquals(ShareLocationViewModel.MSG_SHARING_NOT_STARTED, vm.state.value.message)
+    }
+
+    @Test
+    fun `turning sharing off stops the service and deletes the position`() = runTest(dispatcher) {
+        control.sharing.value = true
+        val vm = viewModel()
+        runCurrent()
+
+        vm.onSharingToggled(false)
+        runCurrent()
+
+        assertEquals(1, control.stopCalls)
+        assertEquals(1, publisher.stopCalls)
+        assertEquals(ShareLocationViewModel.MSG_STOPPED, vm.state.value.message)
+    }
+
+    @Test
+    fun `the switch follows the service`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        assertFalse(vm.state.value.sharingOn)
+
+        control.sharing.value = true
+        runCurrent()
+
+        assertTrue(vm.state.value.sharingOn)
+    }
+
+    @Test
+    fun `stop sharing also stops the background service`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+
+        vm.stopSharing()
+        runCurrent()
+
+        assertEquals(1, control.stopCalls)
+        assertEquals(1, publisher.stopCalls)
+    }
+
+    @Test
+    fun `without the sharing control the switch is hidden`() = runTest(dispatcher) {
+        val vm = viewModel(sharing = null)
+        runCurrent()
+
+        assertFalse(vm.state.value.canControlSharing)
     }
 
     @Test
@@ -522,17 +761,58 @@ class ShareLocationViewModelTest {
         var error: Exception? = null
         var stopResult = true
         var stopCalls = 0
+        var audienceResult = true
         val published = mutableListOf<LocationReading>()
+        val audiences = mutableListOf<LocationAudience>()
+        val audienceChanges = mutableListOf<LocationAudience>()
 
-        override suspend fun publish(reading: LocationReading): Boolean {
+        override suspend fun publish(reading: LocationReading, audience: LocationAudience): Boolean {
             error?.let { throw it }
             published += reading
+            audiences += audience
             return result
+        }
+
+        override suspend fun setAudience(audience: LocationAudience): Boolean {
+            audienceChanges += audience
+            return audienceResult
         }
 
         override suspend fun stopSharing(): Boolean {
             stopCalls++
             return stopResult
+        }
+    }
+
+    private class FakeSharingControl(var saved: LocationAudience) : LocationSharingControl {
+        override val sharing = MutableStateFlow(false)
+        var startCalls = 0
+        var stopCalls = 0
+        var startError: Exception? = null
+
+        override suspend fun audience(): LocationAudience = saved
+
+        override suspend fun saveAudience(audience: LocationAudience) {
+            saved = audience
+        }
+
+        override fun start() {
+            startError?.let { throw it }
+            startCalls++
+        }
+
+        override fun stop() {
+            stopCalls++
+        }
+    }
+
+    private class FakeViewerSource : LocationViewerSource {
+        var list: List<LocationViewer> = emptyList()
+        var fail = false
+
+        override suspend fun viewers(): List<LocationViewer> {
+            if (fail) throw IllegalStateException("offline")
+            return list
         }
     }
 

@@ -10,10 +10,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import ca.weeklydeals.app.R
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
+import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.ui.export.EvidenceExportRoute
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.sound.ListeningStatus
 
-private enum class SettingsPage { Home, SosMessage, History, Language, Theme, Trigger, Microphone, Erase }
+private enum class SettingsPage { Home, SosMessage, History, Language, Theme, Trigger, Microphone, Export, Erase }
 
 @Composable
 fun PrivateSettingsNavigation(
@@ -29,6 +31,7 @@ fun PrivateSettingsNavigation(
     onSoundListeningChange: (Boolean) -> Unit = {},
     phraseListening: ListeningStatus = ListeningStatus.Off,
     onPhraseListeningChange: (Boolean) -> Unit = {},
+    notes: NoteRepository? = null,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Home) }
     BackHandler(page != SettingsPage.Home) { page = SettingsPage.Home }
@@ -39,7 +42,8 @@ fun PrivateSettingsNavigation(
         when (page) {
             SettingsPage.Home -> SprintSettingsScreen(onChangePin, onAlertCode, { page = SettingsPage.SosMessage },
                 { page = SettingsPage.History }, { page = SettingsPage.Language }, { page = SettingsPage.Theme },
-                { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f))
+                { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f),
+                onExportEvidence = { page = SettingsPage.Export })
             SettingsPage.SosMessage -> SosMessageRoute(settings, Modifier.weight(1f))
             SettingsPage.History -> if (history != null) LoginHistoryRoute(history, Modifier.weight(1f))
                 else Text(stringResource(R.string.private_history_unavailable))
@@ -52,6 +56,8 @@ fun PrivateSettingsNavigation(
                 onListeningChange = onSoundListeningChange,
             )
             SettingsPage.Erase -> EraseDataRoute(verifyPin, eraseData, onErased, Modifier.weight(1f))
+            SettingsPage.Export -> if (notes != null) EvidenceExportRoute(notes, verifyPin, Modifier.weight(1f))
+                else Text(stringResource(R.string.evidence_unavailable))
         }
     }
 }

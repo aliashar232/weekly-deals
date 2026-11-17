@@ -103,6 +103,7 @@ private enum class DashboardDestination(
     FakeCall(R.string.fake_call_title),
     Medical(R.string.preparation_medical_title),
     SafetyPlan(R.string.preparation_plan_title),
+    CheckIn(R.string.checkin_title),
 }
 
 private data class DashboardFeature(
@@ -115,6 +116,7 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.alert_receipts_title, DashboardIcon.Messages, DashboardDestination.AlertReceipts),
     DashboardFeature(R.string.preparation_medical_title, DashboardIcon.Notes, DashboardDestination.Medical),
     DashboardFeature(R.string.preparation_plan_title, DashboardIcon.Notes, DashboardDestination.SafetyPlan),
+    DashboardFeature(R.string.checkin_title, DashboardIcon.Notes, DashboardDestination.CheckIn),
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
     DashboardFeature(R.string.hidden_root_share_location_4c2bf5, DashboardIcon.Location, DashboardDestination.ShareLocation),
@@ -134,6 +136,7 @@ fun DashboardScreen(
     onQuickExit: () -> Unit,
     startInDocuments: Boolean = false,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     startInSafetyPlan: Boolean = false,
     safetyPlanLinks: ca.weeklydeals.app.ui.preparation.SafetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(),
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
@@ -206,6 +209,8 @@ fun DashboardScreen(
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** Fake incoming call scheduling (63.1); null keeps the prototype placeholder on its tile. */
     fakeCallContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
+    /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
+    homeCard: (@Composable () -> Unit)? = null,
 ) {
     var destination by remember {
         mutableStateOf(
@@ -260,6 +265,9 @@ fun DashboardScreen(
                         DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
                         DashboardDestination.FakeCall -> stringResource(R.string.fake_call_subtitle)
+                        DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
+                        DashboardDestination.Medical -> stringResource(R.string.preparation_medical_subtitle)
+                        DashboardDestination.SafetyPlan -> stringResource(R.string.preparation_plan_subtitle)
                         DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
                         DashboardDestination.Resources -> stringResource(R.string.hidden_root_find_local_support_f4f468)
                         DashboardDestination.NearbyServices ->
@@ -273,7 +281,10 @@ fun DashboardScreen(
                             if (changePinContent != null) stringResource(R.string.hidden_root_your_space_your_way_a0198f) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.ChangePin -> stringResource(R.string.hidden_root_keep_your_code_private_dea611)
                         DashboardDestination.AlertCode -> stringResource(R.string.hidden_root_send_an_alert_without_opening_this_space_bba1e3)
-                        else -> stringResource(R.string.hidden_root_prototype_preview_43b282)
+                        DashboardDestination.Archive -> stringResource(R.string.hidden_root_archive_subtitle)
+                        DashboardDestination.Documents -> stringResource(R.string.hidden_root_documents_subtitle)
+                        DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
+                        // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
@@ -298,6 +309,7 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxSize().testTag("dashboardFeatures"),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 ) {
+                    homeCard?.let { card -> item(key = "homeCard") { card() } }
                     items(dashboardFeatures.chunked(2)) { features ->
                         Row(Modifier.fillMaxWidth()) {
                             features.forEach { feature ->
@@ -420,6 +432,12 @@ fun DashboardScreen(
                     onRetry = onRetryResources,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        } else if (destination == DashboardDestination.CheckIn) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                if (checkInContent != null) checkInContent({ destination = DashboardDestination.ShareLocation }, Modifier.weight(1f))
+                else Text(stringResource(R.string.checkin_unavailable))
             }
         } else if (destination == DashboardDestination.ShareLocation && shareLocationContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {

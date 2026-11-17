@@ -27,6 +27,12 @@ public class NoteRepository(
 
     public suspend fun get(id: String): NoteEntity? = noteDao.get(id)
 
+    /** Inclusive start, exclusive end; creation dates are never replaced by export time. */
+    public suspend fun exportSnapshot(start: Long, end: Long, types: Set<NoteType>): ca.weeklydeals.app.data.local.dao.NoteExportSnapshot {
+        require(start < end && types.isNotEmpty())
+        return noteDao.exportSnapshot(start, end, types.toList())
+    }
+
     /** Creates a note whose creation and update times come from one clock read. */
     public suspend fun create(
         type: NoteType = NoteType.NOTE,

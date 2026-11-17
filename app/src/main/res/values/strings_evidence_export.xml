@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="evidence_title">Export evidence</string>
+    <string name="evidence_settings_detail">Create a PDF of your notes, security events, and photos</string>
+    <string name="evidence_intro">Choose what to include, confirm your privacy PIN, then choose where to share or save the PDF.</string>
+    <string name="evidence_dates">1. Choose creation dates</string>
+    <string name="evidence_week">Last 7 days</string>
+    <string name="evidence_month">Last 30 days</string>
+    <string name="evidence_from">From: %1$s</string>
+    <string name="evidence_through">Through: %1$s</string>
+    <string name="evidence_date_detail">Includes the entire last day in %1$s. Entries are selected by their original creation date.</string>
+    <string name="evidence_dates_invalid">Choose an end date on or after the start date.</string>
+    <string name="evidence_types">2. Choose entries</string>
+    <string name="evidence_notes">Notes</string>
+    <string name="evidence_events">Security events</string>
+    <string name="evidence_type_required">Select at least one entry type.</string>
+    <string name="evidence_included">Included in your PDF</string>
+    <string name="evidence_included_detail">Current saved text, original creation times, last update times, and attached photos. Photo timestamps show when they were attached.</string>
+    <string name="evidence_privacy">Nothing uploads automatically. The temporary PDF expires after 10 minutes or when the app process ends. A new export replaces it. An app you choose can keep or upload its own copy.</string>
+    <string name="evidence_action">Create and share PDF</string>
+    <string name="evidence_preview">Create PDF to preview</string>
+    <string name="evidence_continue">Continue</string>
+    <string name="evidence_working">Checking PIN and preparing your PDF…</string>
+    <string name="evidence_pin_title">Confirm your privacy PIN</string>
+    <string name="evidence_pin_detail">This PDF contains private information. Enter your six-digit privacy PIN to continue.</string>
+    <string name="evidence_pin">Privacy PIN</string>
+    <string name="evidence_pin_format">Enter your six-digit privacy PIN.</string>
+    <string name="evidence_pin_wrong">That PIN is incorrect. No PDF was created.</string>
+    <string name="evidence_pin_failed">Could not check your PIN. No PDF was created. Please try again.</string>
+    <string name="evidence_cancel">Cancel</string>
+    <string name="evidence_choose_date">Choose date</string>
+    <string name="evidence_share_title">Share or save PDF</string>
+    <string name="evidence_empty">No entries match these dates and types. Try a different selection.</string>
+    <string name="evidence_too_large">This export is too large. Choose a shorter date range or one entry type.</string>
+    <string name="evidence_failed">Could not create the PDF. Your saved entries are unchanged. Please try again.</string>
+    <string name="evidence_share_failed">Could not open the share sheet. Please try creating the PDF again.</string>
+    <string name="evidence_unavailable">Unlock your private store to export entries.</string>
+</resources>

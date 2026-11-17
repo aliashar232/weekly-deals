@@ -8,7 +8,9 @@ import ca.weeklydeals.app.data.remote.FirestorePaths
 import ca.weeklydeals.app.data.remote.dto.AlertDto
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.functions.FirebaseFunctions
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.tasks.await
+import java.util.Date
 
 /**
  * [AdminRepository] backed by Firestore listeners and the admin callables. Each flow fails with
@@ -63,6 +66,29 @@ class FirestoreAdminRepository(
                 )
             }
         }
+
+    // A single-field range query, so it needs no composite index; admins may read every alert.
+    override fun observeRecentAlerts(sinceMillis: Long): Flow<List<AlertEntry>> =
+        firestore.collection(FirestorePaths.ALERTS)
+            .whereGreaterThanOrEqualTo(CREATED_AT_FIELD, Timestamp(Date(sinceMillis)))
+            .snapshots("recentAlerts") { snapshot -> AdminData.sortAlerts(snapshot.documents.map { it.toAlertEntry() }) }
+
+    override fun observeAlertMedical(alertId: String): Flow<AlertMedical?> = callbackFlow {
+        val registration = firestore.collection(FirestorePaths.ALERTS).document(alertId)
+            .collection(MEDICAL_COLLECTION).document(MEDICAL_DOCUMENT)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                when {
+                    error != null -> {
+                        log("alertMedical listener failed: ${error::class.simpleName}")
+                        close(AdminDataException("alertMedical", error))
+                    }
+                    // Only what the server confirms: a cached copy may outlive the alert.
+                    snapshot == null || snapshot.metadata.isFromCache || !snapshot.exists() -> trySend(null)
+                    else -> trySend(snapshot.toAlertMedical().takeUnless { it.isEmpty })
+                }
+            }
+        awaitClose { registration.remove() }
+    }
 
     override suspend fun resolveAlert(alertId: String): Boolean =
         call("resolveAlert", CloudFunctions.RESOLVE_ALERT, mapOf("alertId" to alertId))
@@ -113,6 +139,9 @@ class FirestoreAdminRepository(
         const val ROLE_FIELD = "role"
         const val SURVIVOR_ROLE = "survivor"
         const val STATUS_FIELD = "status"
+        const val CREATED_AT_FIELD = "createdAt"
+        const val MEDICAL_COLLECTION = "medical"
+        const val MEDICAL_DOCUMENT = "info"
         const val TAG = "AdminRepository"
 
         fun debugLog(message: String) {
@@ -133,8 +162,16 @@ internal fun DocumentSnapshot.toAlertEntry(): AlertEntry = AlertEntry(
     id = id,
     survivorUid = getString("survivorUid").orEmpty(),
     status = getString("status").orEmpty(),
-    location = toReading(timeField = "createdAt"),
+    // A last shared or last known position keeps the time it was taken, so its age shows.
+    location = toReading(timeField = if (getTimestamp("locationRecordedAt") != null) "locationRecordedAt" else "createdAt"),
     createdAt = getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+)
+
+internal fun DocumentSnapshot.toAlertMedical(): AlertMedical = AlertMedical(
+    allergies = getString("allergies")?.takeIf { it.isNotBlank() },
+    conditions = getString("conditions")?.takeIf { it.isNotBlank() },
+    medications = getString("medications")?.takeIf { it.isNotBlank() },
+    notes = getString("notes")?.takeIf { it.isNotBlank() },
 )
 
 /** Null when coordinates are missing or both zero (an alert sent without a fix). */

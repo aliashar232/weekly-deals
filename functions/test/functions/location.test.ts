@@ -9,6 +9,7 @@ let c: Client;
 const call = (name: string, data?: unknown) => httpsCallable(c.functions, name)(data);
 const updateLiveLocation = (data: unknown) => call("updateLiveLocation", data);
 const stopLiveLocation = () => call("stopLiveLocation");
+const setLocationViewers = (data: unknown) => call("setLocationViewers", data);
 const sendDistressAlert = (data: unknown) => call("sendDistressAlert", data);
 const relaySatelliteSos = (data: unknown) => call("relaySatelliteSos", data);
 
@@ -75,10 +76,11 @@ describe("updateLiveLocation", () => {
 
     const result = await updateLiveLocation({ ...HERE, viewers: ["attacker"], extra: "ignored" });
 
-    expect(result.data).toEqual({ viewerCount: 2 });
+    expect(result.data).toEqual({ viewerCount: 2, adminsCanView: true });
     expect(await doc(`liveLocations/${uid}`)).toEqual({
       ...HERE,
       viewers: ["trusted-a", "trusted-b"],
+      adminsCanView: true,
       updatedAt: expect.any(Timestamp),
     });
     expect(await doc(`userStatus/${uid}`)).toEqual({
@@ -123,6 +125,119 @@ describe("updateLiveLocation", () => {
     await updateLiveLocation(HERE);
 
     expect((await doc(`liveLocations/${uid}`))?.viewers).toEqual(["trusted-a"]);
+  });
+});
+
+describe("updateLiveLocation with a chosen audience (#57)", () => {
+  it("shares only with the chosen accepted contacts and never with a stranger or a pending pairing", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await updateLiveLocation({ ...HERE, trustedUids: ["trusted-a", "trusted-pending", "stranger"], admins: false });
+
+    expect(result.data).toEqual({ viewerCount: 1, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE,
+      viewers: ["trusted-a"],
+      adminsCanView: false,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("can share with the support staff only", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    await updateLiveLocation({ ...HERE, trustedUids: [], admins: true });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ viewers: [], adminsCanView: true });
+  });
+
+  it("an omitted admins choice means no support staff", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    await updateLiveLocation({ ...HERE, trustedUids: ["trusted-b"] });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ viewers: ["trusted-b"], adminsCanView: false });
+  });
+
+  it("sharing with nobody deletes the position instead of storing it", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation(HERE);
+
+    const result = await updateLiveLocation({ ...HERE, trustedUids: [], admins: false });
+
+    expect(result.data).toEqual({ viewerCount: 0, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it.each([
+    ["not a list", { trustedUids: "trusted-a" }],
+    ["a non-string entry", { trustedUids: [42] }],
+    ["a malformed uid", { trustedUids: ["../users/x"] }],
+    ["too many contacts", { trustedUids: Array.from({ length: 51 }, (_, i) => `t${i}`) }],
+    ["a non-boolean admins choice", { trustedUids: [], admins: "yes" }],
+  ])("rejects an audience with %s", async (_label, audience) => {
+    const uid = await signInAs(c, "survivor", "survivor");
+
+    await expectCallableError(updateLiveLocation({ ...HERE, ...audience }), "invalid-argument");
+
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+});
+
+describe("setLocationViewers (#57.2)", () => {
+  it("rejects a caller who is not a survivor, or no audience", async () => {
+    await signInAs(c, "trusted", "trusted");
+    await expectCallableError(setLocationViewers({ trustedUids: [], admins: true }), "permission-denied");
+
+    await signInAs(c, "survivor", "survivor");
+    await expectCallableError(setLocationViewers({}), "invalid-argument");
+  });
+
+  it("revokes a contact and the staff at once, keeping the position and its time", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation({ ...HERE, trustedUids: ["trusted-a", "trusted-b"], admins: true });
+    const before = await doc(`liveLocations/${uid}`);
+
+    const result = await setLocationViewers({ trustedUids: ["trusted-b"], admins: false });
+
+    expect(result.data).toEqual({ sharing: true, viewerCount: 1, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({ ...before, viewers: ["trusted-b"], adminsCanView: false });
+  });
+
+  it("can add an accepted contact but never a stranger", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation({ ...HERE, trustedUids: [], admins: true });
+
+    await setLocationViewers({ trustedUids: ["trusted-a", "trusted-other"], admins: true });
+
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ viewers: ["trusted-a"], adminsCanView: true });
+  });
+
+  it("choosing nobody deletes the position", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation(HERE);
+
+    const result = await setLocationViewers({ trustedUids: [], admins: false });
+
+    expect(result.data).toEqual({ sharing: false, viewerCount: 0, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
+  });
+
+  it("does nothing when the survivor is not sharing", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+
+    const result = await setLocationViewers({ trustedUids: ["trusted-a"], admins: true });
+
+    expect(result.data).toEqual({ sharing: false, viewerCount: 0, adminsCanView: false });
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
   });
 });
 
@@ -215,6 +330,22 @@ describe("sendDistressAlert", () => {
     expect(await doc(`liveLocations/${uid}`)).toEqual({
       ...HERE,
       viewers: ["trusted-a", "trusted-b"],
+      adminsCanView: true,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("keeps the audience the survivor chose when they were already sharing (#57)", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    await updateLiveLocation({ latitude: 1, longitude: 2, accuracyMeters: 3, trustedUids: ["trusted-a"], admins: false });
+
+    await sendDistressAlert({ clientAlertId: "client-alert-57", ...HERE });
+
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE,
+      viewers: ["trusted-a"],
+      adminsCanView: false,
       updatedAt: expect.any(Timestamp),
     });
   });
@@ -317,6 +448,72 @@ describe("sendDistressAlert notifies trusted contacts and falls back to the last
     expect(alert).toMatchObject(HERE);
     expect(alert).not.toHaveProperty("locationSource");
     expect(alert).not.toHaveProperty("locationRecordedAt");
+  });
+});
+
+describe("sendDistressAlert with the phone's last known fix and its age (design doc 3.1.1)", () => {
+  const alertOf = async (result: { data: unknown }) => doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+
+  it("marks a last known fix with the time it was taken, and stamps the live location with it too", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const takenAt = Date.now() - 12 * 60_000;
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k1", ...HERE, recordedAt: takenAt }));
+
+    expect(alert).toMatchObject({ ...HERE, locationSource: "last_known", locationRecordedAt: Timestamp.fromMillis(takenAt) });
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ ...HERE, updatedAt: Timestamp.fromMillis(takenAt) });
+  });
+
+  it("keeps the chosen audience and stamps the old time when the survivor was already sharing an older position", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    await seedPairings(uid);
+    const takenAt = Date.now() - 5 * 60_000;
+    await adminDb().doc(`liveLocations/${uid}`).set({
+      latitude: 1, longitude: 2, accuracyMeters: 3, viewers: ["trusted-a"], adminsCanView: false,
+      updatedAt: Timestamp.fromMillis(takenAt - 60_000),
+    });
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k2", ...HERE, recordedAt: takenAt }));
+
+    expect(alert).toMatchObject({ ...HERE, locationSource: "last_known" });
+    expect(await doc(`liveLocations/${uid}`)).toEqual({
+      ...HERE, viewers: ["trusted-a"], adminsCanView: false, updatedAt: Timestamp.fromMillis(takenAt),
+    });
+  });
+
+  it("uses the last shared position instead when it is newer than the phone's last known fix", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const sharedAt = Timestamp.fromMillis(Date.now() - 60_000);
+    const shared = { latitude: 1, longitude: 2, accuracyMeters: 3, viewers: [], updatedAt: sharedAt };
+    await adminDb().doc(`liveLocations/${uid}`).set(shared);
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k3", ...HERE, recordedAt: Date.now() - 20 * 60_000 }));
+
+    expect(alert).toMatchObject({ latitude: 1, longitude: 2, locationSource: "last_shared", locationRecordedAt: sharedAt });
+    expect(await doc(`liveLocations/${uid}`)).toEqual(shared);
+  });
+
+  it("caps a time ahead of the server's clock at now instead of refusing the SOS", async () => {
+    await signInAs(c, "survivor", "survivor");
+    const before = Date.now();
+
+    const alert = await alertOf(await sendDistressAlert({ clientAlertId: "client-alert-k4", ...HERE, recordedAt: Date.now() + 10 * 60_000 }));
+
+    expect(alert?.locationSource).toBe("last_known");
+    const recorded = (alert?.locationRecordedAt as Timestamp).toMillis();
+    expect(recorded).toBeGreaterThanOrEqual(before);
+    expect(recorded).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("drops a fix whose time is not believable instead of showing it as current, and still raises the alert", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    for (const [id, recordedAt] of [["client-alert-k5", "yesterday"], ["client-alert-k6", 1_700_000_000]] as const) {
+      const alert = await alertOf(await sendDistressAlert({ clientAlertId: id, ...HERE, recordedAt }));
+      expect(alert).toMatchObject({ status: "active", accuracyMeters: 0 });
+      expect(alert).not.toHaveProperty("latitude");
+    }
+    expect(await doc(`liveLocations/${uid}`)).toBeUndefined();
   });
 });
 
@@ -544,6 +741,23 @@ describe("relaySatelliteSos, the simulated satellite channel (47.2)", () => {
     const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
     expect(alert).toMatchObject({ ...HERE, locationSource: "last_shared", via: "satellite_simulated" });
     expect(alert).not.toHaveProperty("shortMessage");
+  });
+
+  it("marks a last known position from `at` (epoch seconds) with its age", async () => {
+    const uid = await signInAs(c, "survivor", "survivor");
+    const takenAtSeconds = Math.floor((Date.now() - 8 * 60_000) / 1000);
+
+    const result = await relaySatelliteSos({ ...COMPACT, clientAlertId: "client-alert-s9", at: takenAtSeconds });
+
+    const alert = await doc(`alerts/${(result.data as { alertId: string }).alertId}`);
+    expect(alert).toMatchObject({
+      latitude: 53.54612,
+      longitude: -113.49385,
+      locationSource: "last_known",
+      locationRecordedAt: Timestamp.fromMillis(takenAtSeconds * 1000),
+      via: "satellite_simulated",
+    });
+    expect(await doc(`liveLocations/${uid}`)).toMatchObject({ updatedAt: Timestamp.fromMillis(takenAtSeconds * 1000) });
   });
 
   it("then sendDistressAlert: one alert, notified once, and medical details still attach", async () => {

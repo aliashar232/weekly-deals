@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live location sharing controls (#57). Shown only inside the unlocked private app. -->
+<resources>
+    <string name="location_sharing_title">Who can see my location</string>
+    <string name="location_sharing_switch">Share my location</string>
+    <string name="location_sharing_explainer">Off by default. While it is on, your location updates about once a minute, even after you leave the app, and only the people you tick can see it. Untick someone to stop their access straight away.</string>
+    <string name="location_sharing_on_note">Sharing is on. A \"Checking nearby store prices\" notice stays on the phone until you turn it off.</string>
+    <string name="location_sharing_support_staff">Support staff</string>
+    <string name="location_sharing_support_staff_detail">Your support organization\'s staff</string>
+    <string name="location_sharing_no_contacts">No paired trusted contacts yet. Pair one from Messages to share with them.</string>
+    <string name="location_sharing_contacts_failed">Couldn\'t load your trusted contacts. Check your connection.</string>
+    <string name="location_sharing_retry">Try again</string>
+    <string name="location_saved_choose_people">Saved on this device. Choose who can see your location to share it.</string>
+    <string name="location_choose_people_first">Choose at least one person to share with first.</string>
+    <string name="location_sharing_started">Sharing your location with the people you chose.</string>
+    <string name="location_sharing_not_started">Couldn\'t start sharing. Keep the app open and try again.</string>
+    <string name="location_audience_updated">Updated who can see your location.</string>
+    <string name="location_audience_not_updated">Saved, but couldn\'t update who can see it. Check your connection.</string>
+    <string name="location_audience_not_saved">Couldn\'t save your choice. Try again.</string>
+    <string name="location_shared_with_chosen">Shared with the people you chose</string>
+</resources>

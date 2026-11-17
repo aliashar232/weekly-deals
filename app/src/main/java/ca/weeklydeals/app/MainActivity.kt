@@ -199,6 +199,9 @@ class MainActivity : ComponentActivity() {
                         alertReceiptsContent = { modifier ->
                             ca.weeklydeals.app.ui.alerts.AlertReceiptsScreen(container.medicalAlertFirestore, container.medicalAlertViewerUid, container.contactRepository, modifier)
                         },
+                        checkInContent = { openLocation, modifier ->
+                            ca.weeklydeals.app.ui.checkin.CheckInRoute(container.checkIns, openLocation, modifier, showTitle = false)
+                        },
                         preparationContent = { medical, links, modifier ->
                             if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
                             else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
@@ -231,6 +234,7 @@ class MainActivity : ComponentActivity() {
                         },
                         getResourceRepository = { container.resourceRepository },
                         getProfileRepository = { container.profileRepository },
+                        getOnboardingRepository = { container.onboardingRepository },
                         getDocumentRepository = { container.documentRepository },
                         getDocumentSharing = { container.documentSharing },
                         getProfileSharing = { container.profileSharing },
@@ -258,6 +262,8 @@ class MainActivity : ComponentActivity() {
                                 getSosQueue = { container.sosQueue },
                                 modifier = modifier,
                                 getAlertCanceller = { container.alertCanceller },
+                                getViewerSource = { container.locationViewerSource },
+                                getSharingControl = { container.locationSharingControl },
                             )
                         },
                         nearbyServicesContent = { modifier ->
@@ -341,6 +347,7 @@ fun WeeklyDealsApp(
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
@@ -360,6 +367,7 @@ fun WeeklyDealsApp(
     onPhraseListeningChange: (Boolean) -> Unit = {},
     getResourceRepository: () -> ResourceRepository? = { null },
     getProfileRepository: () -> ProfileRepository? = { null },
+    getOnboardingRepository: () -> ca.weeklydeals.app.data.onboarding.OnboardingRepository? = { null },
     getDocumentRepository: () -> DocumentRepository? = { null },
     getDocumentSharing: () -> FirebaseDocumentSharing? = { null },
     getProfileSharing: () -> ProfileSharing? = { null },
@@ -1209,7 +1217,11 @@ fun WeeklyDealsApp(
                             )
                         }
                     } else null
+                    // Guided setup (#56) shows first until it is finished or saved for later.
+                    val onboardingRepository = remember { getOnboardingRepository() }
+                    ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = ::exitToCover) { setupCard ->
                     DashboardScreen(
+                    homeCard = setupCard,
                     startInDocuments = pendingDocumentUri != null,
                     startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,
                     safetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(
@@ -1227,6 +1239,7 @@ fun WeeklyDealsApp(
                     ),
                     preparationContent = preparationContent,
                     alertReceiptsContent = alertReceiptsContent,
+                    checkInContent = checkInContent,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
@@ -1286,6 +1299,7 @@ fun WeeklyDealsApp(
                         PrivateSettingsNavigation(
                             settings = privateSettings,
                             history = getUnlockHistoryRepository(),
+                            notes = getNoteRepository(),
                             verifyPin = verifyPrivacyPin,
                             eraseData = {
                                 runLocalErase({
@@ -1528,6 +1542,7 @@ fun WeeklyDealsApp(
                         }
                     } else null,
                 )
+                    }
                 }
                 Screen.TrustedDashboard -> {
                     // Cleared on leaving, so nothing about the people supported outlives the screen.

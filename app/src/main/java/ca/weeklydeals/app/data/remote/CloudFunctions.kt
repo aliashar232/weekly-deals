@@ -7,6 +7,7 @@ object CloudFunctions {
 
     /** No arguments; deletes the caller's `liveLocations` doc (backlog 3.4). */
     const val STOP_LIVE_LOCATION = "stopLiveLocation"
+    const val SET_LOCATION_VIEWERS = "setLocationViewers"
 
     /** `{ clientAlertId, latitude?, longitude?, accuracyMeters? }`, survivor only (35.6 demo). */
     const val SEND_DISTRESS_ALERT = "sendDistressAlert"
@@ -37,4 +38,10 @@ object CloudFunctions {
 
     /** `{ deleteAccount? }`, survivor only; deletes the caller's cloud data, keeping evidence (13.3). */
     const val ERASE_MY_CLOUD_DATA = "eraseMyCloudData"
+
+    /** `{ order }`, survivor only; the paired contacts' uids, most important first (45.2). */
+    const val SET_ESCALATION_ORDER = "setEscalationOrder"
+
+    /** `{ alertId }`, trusted only, for an alert the caller received (44.1/45.2). */
+    const val ACKNOWLEDGE_ALERT = "acknowledgeAlert"
 }

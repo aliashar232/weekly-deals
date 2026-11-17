@@ -1,6 +1,7 @@
 package ca.weeklydeals.app.data.settings
 
 import ca.weeklydeals.app.data.crypto.WrapKeyProvider
+import ca.weeklydeals.app.data.location.LocationAudience
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -147,23 +148,70 @@ class PrivateSettingsStoreTest {
         assertEquals(PrivateSettingsState(HiddenAppLanguage.SPANISH, "purple umbrella", HiddenAppTheme.DARK, "SOS - I need help."), reopened.state.value)
     }
 
+    @Test fun `the location audience survives reopening, keeps the other settings and is not stored in plain text`() = runTest {
+        val first = store()
+        first.setSosMessage("SOS - I need help.")
+        first.setLocationAudience(LocationAudience(setOf("trustedUidAlpha", "trustedUidBeta"), admins = true))
+        val second = store()
+        second.load()
+        assertEquals(LocationAudience(setOf("trustedUidAlpha", "trustedUidBeta"), admins = true), second.state.value.locationAudience)
+        assertEquals("SOS - I need help.", second.state.value.sosMessage)
+        assertFalse(file().readBytes().toString(Charsets.ISO_8859_1).contains("trustedUidAlpha"))
+    }
+
+    @Test fun `the location audience is read from the file without loading first, and nobody is the default`() = runTest {
+        assertEquals(LocationAudience(), store().locationAudience())
+        store().setLocationAudience(LocationAudience(setOf("trustedUidAlpha")))
+
+        assertEquals(LocationAudience(setOf("trustedUidAlpha")), store().locationAudience())
+    }
+
+    @Test fun `an invalid audience never replaces the saved one`() = runTest {
+        val first = store()
+        first.setLocationAudience(LocationAudience(setOf("trustedUidAlpha")))
+        listOf(
+            LocationAudience(setOf("../users/x")),
+            LocationAudience(setOf("")),
+            LocationAudience((1..51).map { "uid$it" }.toSet()),
+        ).forEach { assertTrue(runCatching { first.setLocationAudience(it) }.isFailure) }
+        assertEquals(LocationAudience(setOf("trustedUidAlpha")), store().locationAudience())
+    }
+
+    @Test fun `the most contacts an audience allows still fit in the file`() = runTest {
+        val many = LocationAudience((1..PrivateSettingsStore.MAX_AUDIENCE).map { "u".repeat(127) + it % 10 + it }.map { it.takeLast(128) }.toSet(), admins = true)
+        store().setLocationAudience(many)
+        assertEquals(many, store().locationAudience())
+    }
+
+    @Test fun `a file saved before the audience keeps its settings and shares with nobody`() = runTest {
+        writeLegacyFile("es", "purple umbrella", theme = "dark", sosMessage = "SOS - I need help.")
+        val opened = store()
+        opened.load()
+        assertEquals(
+            PrivateSettingsState(HiddenAppLanguage.SPANISH, "purple umbrella", HiddenAppTheme.DARK, "SOS - I need help."),
+            opened.state.value,
+        )
+        assertEquals(LocationAudience(), opened.locationAudience())
+    }
+
     /**
-     * The version 1 format, or version 2 with a [theme], frozen here so a later format change
-     * cannot strand old files.
+     * The version 1 format, version 2 with a [theme], or version 3 with an [sosMessage], frozen
+     * here so a later format change cannot strand old files.
      */
-    private fun writeLegacyFile(language: String, phrase: String, theme: String? = null) {
+    private fun writeLegacyFile(language: String, phrase: String, theme: String? = null, sosMessage: String? = null) {
         val secret = ByteArrayOutputStream().also { bytes ->
             DataOutputStream(bytes).use {
                 it.writeUTF(language)
                 it.writeUTF(phrase)
                 theme?.let(it::writeUTF)
+                sosMessage?.let(it::writeUTF)
             }
         }.toByteArray()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
         val ciphertext = cipher.doFinal(secret)
         DataOutputStream(file().outputStream()).use {
             it.writeInt(0x44505354)
-            it.writeByte(if (theme == null) 1 else 2)
+            it.writeByte(if (sosMessage != null) 3 else if (theme == null) 1 else 2)
             it.writeByte(cipher.iv.size)
             it.write(cipher.iv)
             it.write(ciphertext)

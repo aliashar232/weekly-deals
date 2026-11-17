@@ -13,6 +13,7 @@ export {
   relaySatelliteSos,
   resolveAlert,
   sendDistressAlert,
+  setLocationViewers,
   stopLiveLocation,
   updateLiveLocation,
 } from "./location";
@@ -27,3 +28,4 @@ export { createDocumentCaseInvite, acceptDocumentCaseInvite, listDocumentCases, 
 export { addSandboxFunds } from "./wallet";
 export { eraseMyCloudData } from "./erase";
 export { acknowledgeAlert } from "./acknowledgements";
+export { escalateAlerts, setEscalationOrder } from "./escalation";

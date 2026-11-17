@@ -7,6 +7,10 @@ import androidx.lifecycle.viewModelScope
 import ca.weeklydeals.app.data.admin.AdminData
 import ca.weeklydeals.app.data.admin.AdminRepository
 import ca.weeklydeals.app.data.admin.AlertEntry
+import ca.weeklydeals.app.data.admin.AlertMedical
+import ca.weeklydeals.app.data.admin.CaseCounts
+import ca.weeklydeals.app.data.admin.CasePriority
+import ca.weeklydeals.app.data.admin.CaseTier
 import ca.weeklydeals.app.data.admin.LiveLocationEntry
 import ca.weeklydeals.app.data.admin.StaffProfile
 import ca.weeklydeals.app.data.admin.UserStatusEntry
@@ -51,19 +55,26 @@ data class EnrollmentUiState(
     val signInAgain: Boolean = false,
 )
 
-/** An active alert with the position to show: its own fix, or else the user's last shared location. */
+/**
+ * An active alert with the position to show (its own fix, or else the user's last shared location)
+ * and the medical details attached to it, when the server has confirmed them (62.3).
+ */
 data class AlertUiModel(
     val alert: AlertEntry,
     val position: LocationReading?,
     val fromLiveLocation: Boolean,
+    val medical: AlertMedical? = null,
 )
 
 data class DashboardUiState(
     val adminUid: String = "",
     val loading: Boolean = true,
     val loadError: Boolean = false,
+    /** Most urgent first (62.1). */
     val users: List<UserStatusEntry> = emptyList(),
     val alerts: List<AlertUiModel> = emptyList(),
+    val priorities: Map<String, CasePriority> = emptyMap(),
+    val counts: CaseCounts = CaseCounts(),
     val staff: Map<String, StaffProfile> = emptyMap(),
     val tab: AdminTab = AdminTab.Users,
     val selectedUid: String? = null,
@@ -76,6 +87,11 @@ data class DashboardUiState(
     val message: UiText? = null,
 ) {
     val selectedUser: UserStatusEntry? get() = users.firstOrNull { it.uid == selectedUid }
+
+    fun tierOf(uid: String): CaseTier = priorities[uid]?.tier ?: CaseTier.QUIET
+
+    /** The user's newest active alert, or null. [alerts] is already newest first. */
+    fun activeAlertFor(uid: String): AlertUiModel? = alerts.firstOrNull { it.alert.survivorUid == uid }
 }
 
 data class AdminUiState(
@@ -96,6 +112,7 @@ fun AuthState.isAdmin(): Boolean = this is AuthState.SignedIn && role == Role.AD
 class AdminViewModel(
     private val repository: AdminRepository,
     private val mfa: AdminMfaRepository,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AdminUiState())
@@ -223,20 +240,38 @@ class AdminViewModel(
 
     private fun subscribe() {
         _state.update { it.copy(dashboard = it.dashboard.copy(loading = true, loadError = false)) }
+        // The recent tier is extra: if its query fails, the dashboard still loads without it.
+        val recent = repository.observeRecentAlerts(clock() - AdminData.RECENT_WINDOW_MS).catch { emit(emptyList()) }
         dataJob = viewModelScope.launch {
-            combine(repository.observeUserStatuses(), alertsWithPositions(), repository.observeStaff()) { users, alerts, staff ->
-                Triple(users, alerts, staff)
+            combine(
+                repository.observeUserStatuses(),
+                alertsWithPositions(),
+                repository.observeStaff(),
+                recent,
+            ) { users, alerts, staff, recentAlerts ->
+                val now = clock()
+                val active = alerts.map { it.alert }
+                val priorities = AdminData.priorities(users, active, recentAlerts, now)
+                DashboardData(
+                    users = AdminData.sortByPriority(users, priorities),
+                    alerts = alerts,
+                    staff = staff,
+                    priorities = priorities,
+                    counts = AdminData.counts(users, active, priorities, now),
+                )
             }
                 .catch { _state.update { it.copy(dashboard = it.dashboard.copy(loading = false, loadError = true)) } }
-                .collect { (users, alerts, staff) ->
+                .collect { data ->
                     _state.update {
                         it.copy(
                             dashboard = it.dashboard.copy(
                                 loading = false,
                                 loadError = false,
-                                users = AdminData.sortUserStatuses(users),
-                                alerts = alerts,
-                                staff = staff,
+                                users = data.users,
+                                alerts = data.alerts,
+                                staff = data.staff,
+                                priorities = data.priorities,
+                                counts = data.counts,
                             ),
                         )
                     }
@@ -244,8 +279,18 @@ class AdminViewModel(
         }
     }
 
+    private data class DashboardData(
+        val users: List<UserStatusEntry>,
+        val alerts: List<AlertUiModel>,
+        val staff: Map<String, StaffProfile>,
+        val priorities: Map<String, CasePriority>,
+        val counts: CaseCounts,
+    )
+
     // Each alert is pinned at the newer of its own fix and the user's last shared location, so the
     // pin follows a survivor who keeps sharing; an alert sent without a fix uses the shared one.
+    // Medical details are read only for alerts in this active list, so a resolved alert's listener
+    // stops at once (62.3); a failed read just shows no medical details.
     private fun alertsWithPositions(): Flow<List<AlertUiModel>> =
         repository.observeActiveAlerts().flatMapLatest { alerts ->
             val sorted = AdminData.sortAlerts(alerts)
@@ -253,16 +298,17 @@ class AdminViewModel(
             if (uids.isEmpty()) {
                 flowOf(emptyList())
             } else {
-                val lives = uids.map { uid -> repository.observeLiveLocation(uid).catch { emit(null) } }
-                combine(lives) { locations ->
-                    val byUid = uids.zip(locations.toList()).toMap()
-                    sorted.map { alert ->
+                val lives = combine(uids.map { uid -> repository.observeLiveLocation(uid).catch { emit(null) } }) { it.toList() }
+                val medicals = combine(sorted.map { alert -> repository.observeAlertMedical(alert.id).catch { emit(null) } }) { it.toList() }
+                combine(lives, medicals) { locations, medical ->
+                    val byUid = uids.zip(locations).toMap()
+                    sorted.mapIndexed { index, alert ->
                         val live = byUid[alert.survivorUid]?.reading
                         val own = alert.location
                         if (live != null && (own == null || live.recordedAt > own.recordedAt)) {
-                            AlertUiModel(alert, live, fromLiveLocation = true)
+                            AlertUiModel(alert, live, fromLiveLocation = true, medical = medical[index])
                         } else {
-                            AlertUiModel(alert, own, fromLiveLocation = false)
+                            AlertUiModel(alert, own, fromLiveLocation = false, medical = medical[index])
                         }
                     }
                 }

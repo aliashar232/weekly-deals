@@ -209,10 +209,11 @@ service cloud.firestore {
     }
 
     // Live location is read by its owner, the viewers or admins (design doc 3.3.3.d). Only the
-    // updateLiveLocation / stopLiveLocation / sendDistressAlert functions write it, so the server
+    // updateLiveLocation / setLocationViewers / stopLiveLocation / sendDistressAlert functions write it, so the server
     // sets the field set and the viewers from accepted pairings (backlog 3.4, audit SEC-3).
     match /liveLocations/{uid} {
-      allow read: if isUser(uid) || isListed(resource.data.get('viewers', [])) || isAdmin();
+      // Admins only when the survivor chose them (#57); a missing doc just means not sharing.
+      allow read: if isUser(uid) || isListed(resource.data.get('viewers', [])) || (isAdmin() && (resource == null || resource.data.get('adminsCanView', false) == true));
       allow write: if false;
     }
 

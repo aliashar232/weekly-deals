@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -238,8 +240,7 @@ class ScreenPrivacyTest {
 
     @Test fun sandboxWalletAndLocalHelpAreInteractiveInsideTheSecureSpace() {
         openPrivateSpace()
-        ui.onNodeWithText(context.getString(R.string.hidden_root_emergency_wallet_912584))
-            .performScrollTo().performClick()
+        openTile(R.string.hidden_root_emergency_wallet_912584)
         assertSecureFlag(expected = true)
         ui.waitUntil(10_000) { ui.onAllNodesWithTag("walletAmount").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithTag("walletAmount").performScrollTo().performTextReplacement("12.50")
@@ -248,7 +249,7 @@ class ScreenPrivacyTest {
             ui.onAllNodesWithText(context.getString(R.string.wallet_add_success)).fetchSemanticsNodes().isNotEmpty()
         }
         ui.onNodeWithTag("walletBack").performScrollTo().performClick()
-        ui.onNodeWithText(context.getString(R.string.hidden_root_app_help_6029e8)).performScrollTo().performClick()
+        openTile(R.string.hidden_root_app_help_6029e8)
         assertSecureFlag(expected = true)
         ui.onNodeWithTag("helpPrompt_PAIRING").performScrollTo().performClick()
         ui.waitUntil(10_000) {
@@ -257,6 +258,13 @@ class ScreenPrivacyTest {
         ui.onNodeWithTag("quickExitButton").performClick()
         ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
         assertSecureFlag(expected = false)
+    }
+
+    /** The tiles are in a lazy grid, so a tile further down only exists once it's scrolled to. */
+    private fun openTile(label: Int) {
+        val text = context.getString(label)
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText(text))
+        ui.onNodeWithText(text).performClick()
     }
 
     private fun openPrivateSpace() {

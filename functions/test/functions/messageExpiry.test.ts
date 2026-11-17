@@ -1,6 +1,7 @@
 import { getStorage } from "firebase-admin/storage";
 import { Timestamp } from "firebase-admin/firestore";
 import { deleteExpiredMessages } from "../../src/messageExpiry";
+import { deleteMessageAudio } from "../../src/voiceCleanup";
 import { adminDb, clearEmulators } from "../support/emulator";
 
 /** Server deletion of disappearing messages (backlog 18.2); the scheduler only calls this helper. */
@@ -66,10 +67,35 @@ describe("deleteExpiredMessages", () => {
     const path = `conversations/ttl-chat/messages/${id}`;
     await sendMessage(path, TRUSTED, T0 - HOUR_MS);
     await adminDb().doc(path).delete();
-    for (let attempt = 0; attempt < 30 && (await object.exists())[0]; attempt++) {
+    // The trigger's first run can take several seconds to start in the emulator (its metadata
+    // lookup has to time out first), so wait up to 25 s rather than 7.5 s.
+    for (let attempt = 0; attempt < 100 && (await object.exists())[0]; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     expect((await object.exists())[0]).toBe(false);
+  }, 40_000);
+
+  it("skips audio for a voice message with an invalid sender and still sweeps it and the next one", async () => {
+    const bad = "conversations/bad-sender/messages/voice-12345678-1234-4234-8234-123456789abc";
+    const good = "conversations/bad-sender/messages/later-message";
+    await sendMessage(bad, "not/a/uid", T0 + HOUR_MS);
+    await sendMessage(good, TRUSTED, T0 + HOUR_MS + 1);
+
+    expect(await deleteExpiredMessages(new Date(T0 + HOUR_MS + 1))).toBe(2);
+    expect(await exists(bad)).toBe(false);
+    expect(await exists(good)).toBe(false);
+  });
+
+  it("never touches Storage for an invalid voice identity", async () => {
+    const bucket = jest.spyOn(getStorage(), "bucket");
+    try {
+      const id = "voice-12345678-1234-4234-8234-123456789abc";
+      await expect(deleteMessageAudio("chat", id, 42)).resolves.toBeUndefined();
+      await expect(deleteMessageAudio("bad/chat", id, TRUSTED)).resolves.toBeUndefined();
+      expect(bucket).not.toHaveBeenCalled();
+    } finally {
+      bucket.mockRestore();
+    }
   });
 
   it("retains the expired message when Storage fails so the sweep can retry", async () => {

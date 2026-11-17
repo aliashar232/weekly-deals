@@ -40,10 +40,22 @@ class OutboxQueue(
     /** Alerts that also went to the simulated satellite channel in this process, for the screen. */
     private val satelliteAlerts = ConcurrentHashMap.newKeySet<String>()
 
-    override suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean {
+    override suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean =
+        queue(clientAlertId, reading, lastKnown = false)
+
+    override suspend fun queue(clientAlertId: String, reading: LocationReading?, lastKnown: Boolean): Boolean {
         val uid = currentUid() ?: return false
-        upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medicalForAlert()?.toMap()).toJson())
-        queueSatelliteCopy(uid, clientAlertId, reading)
+        return queueForOwner(clientAlertId, reading, uid, lastKnown)
+    }
+
+    /** A persisted check-in must never be sent under a different account after sign-in changes. */
+    suspend fun queueForOwner(clientAlertId: String, reading: LocationReading?, uid: String, lastKnown: Boolean = false): Boolean {
+        if (currentUid() != uid) return false
+        val medical = medicalForAlert()?.toMap()
+        if (currentUid() != uid) return false
+        val located = lastKnown && reading != null
+        upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medical, lastKnown = located).toJson())
+        queueSatelliteCopy(uid, clientAlertId, reading, located)
         schedule()
         return true
     }
@@ -54,10 +66,10 @@ class OutboxQueue(
      * The compact copy for the simulated satellite channel, only without a cell network. It never
      * stops the full SOS, which is already queued: any failure here just skips the copy.
      */
-    private suspend fun queueSatelliteCopy(uid: String, clientAlertId: String, reading: LocationReading?) {
+    private suspend fun queueSatelliteCopy(uid: String, clientAlertId: String, reading: LocationReading?, lastKnown: Boolean) {
         try {
             if (!needsSatellite()) return
-            val payload = SatelliteSosPayload(uid, CompactSos.from(clientAlertId, reading, satelliteMessageOrDefault()))
+            val payload = SatelliteSosPayload(uid, CompactSos.from(clientAlertId, reading, satelliteMessageOrDefault(), lastKnown))
             upsert(satelliteClientId(clientAlertId), OutboxKind.SATELLITE_SOS, payload.toJson())
             satelliteAlerts += clientAlertId
         } catch (e: CancellationException) {

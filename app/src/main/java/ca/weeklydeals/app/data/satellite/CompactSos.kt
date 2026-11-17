@@ -13,7 +13,8 @@ import org.json.JSONObject
  * a real satellite message allows only a few hundred bytes, so the encoded form stays within
  * [MAX_WIRE_BYTES]. No medical details or accuracy ever go in here.
  *
- * Field names match the `relaySatelliteSos` callable: `clientAlertId`, `lat`, `lng`, `msg`.
+ * Field names match the `relaySatelliteSos` callable: `clientAlertId`, `lat`, `lng`, `msg`, and
+ * `at` (epoch seconds) only when the position is the phone's last known fix rather than a fresh one.
  * [clientAlertId] is the same id as the full SOS, so both make one alert on the server.
  */
 data class CompactSos(
@@ -21,6 +22,8 @@ data class CompactSos(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val message: String? = DEFAULT_MESSAGE,
+    /** When a last known (cached) position was taken, in epoch seconds; null for a fresh fix. */
+    val recordedAtSeconds: Long? = null,
 ) {
     init {
         require(CLIENT_ALERT_ID.matches(clientAlertId)) { "Invalid alert id" }
@@ -28,6 +31,7 @@ data class CompactSos(
         require(latitude == null || latitude in -90.0..90.0) { "Latitude out of range" }
         require(longitude == null || longitude in -180.0..180.0) { "Longitude out of range" }
         require(message == null || isValidMessage(message)) { "Message must be 1 to $MAX_MESSAGE_CHARS plain characters" }
+        require(recordedAtSeconds == null || (latitude != null && recordedAtSeconds > 0)) { "A position time needs a position" }
     }
 
     /** The callable's arguments; absent fields are left out rather than sent as null. */
@@ -36,6 +40,7 @@ data class CompactSos(
         latitude?.let { put(LAT, it) }
         longitude?.let { put(LNG, it) }
         message?.let { put(MSG, it) }
+        recordedAtSeconds?.let { put(AT, it) }
     }
 
     fun toJson(): String = JSONObject(toCallableData()).toString()
@@ -53,6 +58,7 @@ data class CompactSos(
         private const val LAT = "lat"
         private const val LNG = "lng"
         private const val MSG = "msg"
+        private const val AT = "at"
 
         /** Same rule as the server: letters, digits, spaces and a little punctuation, no quotes. */
         private val MESSAGE = Regex("^[A-Za-z0-9 .,!?'():-]{1,$MAX_MESSAGE_CHARS}$")
@@ -72,9 +78,15 @@ data class CompactSos(
                 .replace('’', '\'').replace('‘', '\'')
                 .trim().replace(Regex("\\s+"), " ")
 
-        /** The compact form of an SOS with [clientAlertId] and the fix [reading], if any. */
-        fun from(clientAlertId: String, reading: LocationReading?, message: String? = DEFAULT_MESSAGE) =
-            CompactSos(clientAlertId, reading?.latitude?.let(::round), reading?.longitude?.let(::round), message)
+        /**
+         * The compact form of an SOS with [clientAlertId] and the fix [reading], if any. A [lastKnown]
+         * reading also carries the second it was taken.
+         */
+        fun from(clientAlertId: String, reading: LocationReading?, message: String? = DEFAULT_MESSAGE, lastKnown: Boolean = false) =
+            CompactSos(
+                clientAlertId, reading?.latitude?.let(::round), reading?.longitude?.let(::round), message,
+                recordedAtSeconds = reading?.takeIf { lastKnown }?.let { it.recordedAt / 1000 },
+            )
 
         /** Rounds to 5 decimals, about a metre, which is all the compact SOS carries. */
         fun round(coordinate: Double): Double = (coordinate * 100_000).roundToLong() / 100_000.0
@@ -88,6 +100,7 @@ data class CompactSos(
                     latitude = if (obj.has(LAT)) obj.getDouble(LAT) else null,
                     longitude = if (obj.has(LNG)) obj.getDouble(LNG) else null,
                     message = if (obj.has(MSG)) obj.getString(MSG) else null,
+                    recordedAtSeconds = if (obj.has(AT)) obj.getLong(AT) else null,
                 )
             } catch (e: IllegalArgumentException) {
                 throw JSONException("Invalid compact SOS")

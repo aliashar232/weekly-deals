@@ -1,13 +1,19 @@
 package ca.weeklydeals.app.data.location
 
 /**
- * Shares the survivor's location with their authorised viewers (backlog 3.4) through the
- * `updateLiveLocation` / `stopLiveLocation` Cloud Functions. The server, not the client, decides
- * who the viewers are: the survivor's accepted trusted-contact pairings, plus admins.
+ * Shares the survivor's location with the people they chose (backlog 3.4, #57) through the
+ * `updateLiveLocation` / `setLocationViewers` / `stopLiveLocation` Cloud Functions. The server
+ * keeps only chosen people who are accepted trusted-contact pairings, plus the admins if chosen.
  */
 interface LiveLocationPublisher {
-    /** Returns false if the upload failed (e.g. offline); the reading stays in the local cache. */
-    suspend fun publish(reading: LocationReading): Boolean
+    /**
+     * Shares [reading] with [audience]. Returns false if the upload failed (e.g. offline); the
+     * reading stays in the local cache. An empty audience deletes the shared position instead.
+     */
+    suspend fun publish(reading: LocationReading, audience: LocationAudience): Boolean
+
+    /** Changes who can see the shared position straight away, without a new fix (57.2). */
+    suspend fun setAudience(audience: LocationAudience): Boolean
 
     /** Deletes `liveLocations/{uid}`, so nobody can read the last shared position. */
     suspend fun stopSharing(): Boolean
@@ -24,6 +30,14 @@ interface SosQueue {
      * Returns false when it cannot be queued, for example while signed out.
      */
     suspend fun queue(clientAlertId: String, reading: LocationReading?): Boolean
+
+    /**
+     * As [queue], where [lastKnown] marks [reading] as the platform's cached fix rather than a fresh
+     * one, so it is sent with the time it was taken and recipients see its age. Queues that cannot
+     * carry that age send it as an ordinary location.
+     */
+    suspend fun queue(clientAlertId: String, reading: LocationReading?, lastKnown: Boolean): Boolean =
+        queue(clientAlertId, reading)
 
     /** Waits up to [timeoutMillis] for the alert to be delivered or refused. */
     suspend fun awaitOutcome(clientAlertId: String, timeoutMillis: Long): SosOutcome

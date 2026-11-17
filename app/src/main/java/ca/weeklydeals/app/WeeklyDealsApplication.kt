@@ -22,6 +22,12 @@ class WeeklyDealsApplication : Application(), Configuration.Provider {
 
     /** The fake-call scheduler (63.1). Kept apart from the container: it needs no unlocked database. */
     val fakeCallScheduler: FakeCallScheduler by lazy { FakeCallScheduler(AndroidFakeCallAlarms(this), SharedPreferencesFakeCallTimeStore(this)) }
+    override fun onCreate() {
+        super.onCreate()
+        if (java.io.File(noBackupFilesDir, ca.weeklydeals.app.data.checkin.EncryptedCheckInStore.FILE_NAME).isFile) {
+            ca.weeklydeals.app.data.checkin.CheckInWork.recover(this)
+        }
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

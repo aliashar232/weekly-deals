@@ -123,7 +123,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -201,6 +201,28 @@ class DealsDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 9 to 10 SQL matches the exported version 10 schema`() {
+        val expected = schema(10).entity("onboarding").getString("createSql")
+            .replace("\${TABLE_NAME}", "onboarding")
+        val recorder = RecordingDatabase()
+        DealsDatabase.MIGRATION_9_10.migrate(recorder.proxy)
+        assertEquals(listOf(expected), recorder.statements)
+    }
+
+    /** #56: an existing survivor keeps their answers and starts with no onboarding row, so setup decides on unlock. */
+    @Test fun version9KeepsTheProfileAndStartsWithNoOnboardingProgress() = runTest {
+        createDatabase(9) { db ->
+            db.execSQL("INSERT INTO profile (id, situationSummary, documentsToGather, medicalInfo, sharedFields, emergencyAddress) VALUES ('me', 'private', 'Test documents', '', '', '')")
+        }
+        assertMigratedToCurrent { db ->
+            assertEquals("Test documents", db.profileDao.get()?.documentsToGather)
+            assertEquals(null, db.onboardingDao.get())
+            db.onboardingDao.upsert(ca.weeklydeals.app.data.local.entity.OnboardingEntity(step = 2, checkedDocuments = setOf("id")))
+            assertEquals(setOf("id"), db.onboardingDao.get()?.checkedDocuments)
+        }
+    }
+
     @Test fun productionVersion8KeepsNearbySearchAndAddsPrivateAddress() = runTest {
         createDatabase(8) { db ->
             db.execSQL("INSERT INTO nearby_places VALUES ('p1', 'POLICE', 'Station', NULL, NULL, 53.5, -113.5, 0, 42, 'OpenStreetMap')")
@@ -232,7 +254,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(9, db.openHelper.writableDatabase.version)
+            assertEquals(10, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 

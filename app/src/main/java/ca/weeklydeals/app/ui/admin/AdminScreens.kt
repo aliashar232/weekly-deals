@@ -60,6 +60,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ca.weeklydeals.app.data.admin.AdminData
 import ca.weeklydeals.app.data.admin.AlertEntry
+import ca.weeklydeals.app.data.admin.AlertMedical
+import ca.weeklydeals.app.data.admin.CaseCounts
+import ca.weeklydeals.app.data.admin.CasePriority
+import ca.weeklydeals.app.data.admin.CaseTier
 import ca.weeklydeals.app.data.admin.LiveLocationEntry
 import ca.weeklydeals.app.data.admin.StaffProfile
 import ca.weeklydeals.app.data.admin.UserStatus
@@ -285,6 +289,7 @@ fun AdminDashboardScreen(
             state.loadError -> LoadError(actions.onRetry)
             state.selectedUid != null -> UserDetail(state, now, actions, mapContent)
             else -> {
+                if (!state.loading) CaseCountsRow(state.counts)
                 val tabs = AdminTab.entries
                 PrimaryTabRow(selectedTabIndex = tabs.indexOf(state.tab), containerColor = MaterialTheme.colorScheme.surface, contentColor = DealsGreen) {
                     tabs.forEach { tab ->
@@ -336,18 +341,39 @@ private fun UsersList(state: DashboardUiState, now: Long, actions: DashboardActi
     }
     LazyColumn(Modifier.fillMaxSize().testTag("adminUserList")) {
         items(state.users, key = { it.uid }) { user ->
-            UserRow(user, state.staff[user.assignedStaffUid], now, onClick = { actions.onSelectUser(user.uid) })
+            UserRow(
+                user = user,
+                staff = state.staff[user.assignedStaffUid],
+                now = now,
+                priority = state.priorities[user.uid],
+                activeAlert = state.activeAlertFor(user.uid),
+                onClick = { actions.onSelectUser(user.uid) },
+            )
             HorizontalDivider(color = DealsBorder)
         }
     }
 }
 
 @Composable
-private fun UserRow(user: UserStatusEntry, staff: StaffProfile?, now: Long, onClick: () -> Unit) {
+private fun UserRow(
+    user: UserStatusEntry,
+    staff: StaffProfile?,
+    now: Long,
+    priority: CasePriority?,
+    activeAlert: AlertUiModel?,
+    onClick: () -> Unit,
+) {
     val label = shortUserLabel(user.uid)
+    val tier = priority?.tier ?: CaseTier.QUIET
+    val active = tier == CaseTier.ACTIVE_ALERT
+    // Active cases stand out (62.3); theme colours keep the contrast in dark mode too.
+    val background = if (active) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.background
+    val strong = if (active) MaterialTheme.colorScheme.onErrorContainer else DealsText
+    val muted = if (active) MaterialTheme.colorScheme.onErrorContainer else DealsMuted
     Row(
         Modifier
             .fillMaxWidth()
+            .background(background)
             .heightIn(min = 64.dp)
             .clickable(onClickLabel = stringResource(R.string.admin_open_details), onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -355,15 +381,163 @@ private fun UserRow(user: UserStatusEntry, staff: StaffProfile?, now: Long, onCl
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleSmall, color = DealsText)
-            Text(stringResource(R.string.admin_last_seen, lastSeen(user.lastSeenAt, now)), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+            Text(label, style = MaterialTheme.typography.titleSmall, color = strong)
+            val alertAt = activeAlert?.alert?.createdAt ?: priority?.lastAlertAt
+            when {
+                active && alertAt != null -> Text(
+                    stringResource(R.string.admin_case_active, lastSeen(alertAt, now)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = strong,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("adminCaseTier_${user.uid}"),
+                )
+                active -> Text(
+                    stringResource(R.string.admin_active_alert),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = strong,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("adminCaseTier_${user.uid}"),
+                )
+                tier == CaseTier.RECENT_ALERT && alertAt != null -> Text(
+                    stringResource(R.string.admin_case_recent, lastSeen(alertAt, now)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DealsText,
+                    modifier = Modifier.testTag("adminCaseTier_${user.uid}"),
+                )
+            }
+            Text(stringResource(R.string.admin_last_seen, lastSeen(user.lastSeenAt, now)), style = MaterialTheme.typography.bodySmall, color = muted)
             Text(
                 staffLine(user.assignedStaffUid, staff),
                 style = MaterialTheme.typography.bodySmall,
-                color = DealsMuted,
+                color = muted,
             )
         }
-        StatusChip(user.status, Modifier.testTag("adminStatus_${user.uid}"))
+        Column(horizontalAlignment = Alignment.End) {
+            StatusChip(user.status, Modifier.testTag("adminStatus_${user.uid}"))
+            if (activeAlert?.medical != null) {
+                MedicalBadge(Modifier.padding(top = 4.dp).testTag("adminMedicalBadge_${user.uid}"))
+            }
+        }
+    }
+}
+
+/** Open alerts, users in danger and users active this week (62.2). */
+@Composable
+private fun CaseCountsRow(counts: CaseCounts) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("adminCaseCounts"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CountTile(
+            label = stringResource(R.string.admin_count_open_alerts),
+            value = counts.openAlerts.toString(),
+            urgent = counts.openAlerts > 0,
+            modifier = Modifier.weight(1f).testTag("adminCountOpenAlerts"),
+        )
+        CountTile(
+            label = stringResource(R.string.admin_count_in_danger),
+            value = counts.inDanger.toString(),
+            urgent = counts.inDanger > 0,
+            modifier = Modifier.weight(1f).testTag("adminCountInDanger"),
+        )
+        CountTile(
+            label = stringResource(R.string.admin_count_active_week),
+            value = stringResource(R.string.admin_count_of_total, counts.activeThisWeek, counts.totalUsers),
+            urgent = false,
+            modifier = Modifier.weight(1f).testTag("adminCountActiveWeek"),
+        )
+    }
+}
+
+@Composable
+private fun CountTile(label: String, value: String, urgent: Boolean, modifier: Modifier = Modifier) {
+    val background = if (urgent) MaterialTheme.colorScheme.errorContainer else DealsSoftGreen
+    val foreground = if (urgent) MaterialTheme.colorScheme.onErrorContainer else DealsGreen
+    val description = stringResource(R.string.admin_count_description, label, value)
+    Column(
+        modifier
+            .background(background, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+    ) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = foreground)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = foreground)
+    }
+}
+
+@Composable
+private fun MedicalBadge(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.admin_medical_badge),
+        color = MaterialTheme.colorScheme.onError,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.error, RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** The newest active alert's time, position and medical details, first on the case page (62.3). */
+@Composable
+private fun EmergencyCard(model: AlertUiModel, now: Long) {
+    val onCard = MaterialTheme.colorScheme.onErrorContainer
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("adminEmergencyCard"),
+    ) {
+        Text(
+            stringResource(R.string.admin_emergency_info),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = onCard,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(stringResource(R.string.admin_sent, lastSeen(model.alert.createdAt, now)), style = MaterialTheme.typography.bodyMedium, color = onCard)
+        val position = model.position
+        Text(
+            when {
+                position == null -> stringResource(R.string.admin_no_location)
+                model.fromLiveLocation -> stringResource(R.string.admin_location_last_shared, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
+                isOlderThanAlert(position, model.alert) -> stringResource(R.string.admin_location_last_known, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
+                else -> stringResource(R.string.admin_location_at_alert, AdminFormat.coordinates(position).asString())
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = onCard,
+        )
+        val medical = model.medical
+        if (medical == null) {
+            Text(
+                stringResource(R.string.admin_medical_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = onCard,
+                modifier = Modifier.padding(top = 8.dp).testTag("adminMedicalNone"),
+            )
+        } else {
+            MedicalFields(medical, onCard)
+        }
+        Text(stringResource(R.string.admin_medical_scope), style = MaterialTheme.typography.bodySmall, color = onCard, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun MedicalFields(medical: AlertMedical, color: androidx.compose.ui.graphics.Color) {
+    Column(Modifier.padding(top = 8.dp).testTag("adminMedicalFields")) {
+        listOf(
+            R.string.admin_medical_allergies to medical.allergies,
+            R.string.admin_medical_conditions to medical.conditions,
+            R.string.admin_medical_medications to medical.medications,
+            R.string.admin_medical_notes to medical.notes,
+        ).forEach { (label, value) ->
+            if (!value.isNullOrBlank()) {
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = color)
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.padding(bottom = 4.dp))
+            }
+        }
     }
 }
 
@@ -441,6 +615,7 @@ private fun AlertRow(model: AlertUiModel, now: Long, busy: Boolean, actions: Das
                 when {
                     position == null -> stringResource(R.string.admin_no_location)
                     model.fromLiveLocation -> stringResource(R.string.admin_location_last_shared, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
+                    isOlderThanAlert(position, alert) -> stringResource(R.string.admin_location_last_known, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
                     else -> stringResource(R.string.admin_location_at_alert, AdminFormat.coordinates(position).asString())
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -489,6 +664,7 @@ private fun UserDetail(state: DashboardUiState, now: Long, actions: DashboardAct
             color = DealsMuted,
             modifier = Modifier.padding(top = 4.dp),
         )
+        state.activeAlertFor(uid)?.let { model -> EmergencyCard(model, now) }
         user?.activeAlertId?.let { alertId ->
             val busy = alertId in state.busyKeys
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -596,6 +772,15 @@ private fun LocationCard(location: LiveLocationEntry?, error: Boolean, now: Long
         }
     }
 }
+
+/**
+ * The alert's position was taken well before the alert: the phone's last known fix or the last
+ * shared position (design doc 3.1.1), so its age is shown rather than "At alert".
+ */
+internal fun isOlderThanAlert(position: LocationReading, alert: AlertEntry): Boolean =
+    position.recordedAt in 1 until alert.createdAt - STALE_POSITION_MS
+
+private const val STALE_POSITION_MS = 60_000L
 
 @Composable
 private fun shortUserLabel(uid: String): String = stringResource(R.string.admin_user_label, uid.takeLast(4))

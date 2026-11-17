@@ -79,6 +79,9 @@ class FirebaseTrustedAlertSourceTest {
             document("shared", AlertDto(survivorUid = "s", createdAt = Timestamp(2, 0),
                 latitude = 53.4, longitude = -113.4, accuracyMeters = 30.0,
                 locationSource = AlertDto.LOCATION_LAST_SHARED, locationRecordedAt = Timestamp(1, 0))),
+            document("known", AlertDto(survivorUid = "s", createdAt = Timestamp(2, 0),
+                latitude = 53.3, longitude = -113.3, accuracyMeters = 20.0,
+                locationSource = AlertDto.LOCATION_LAST_KNOWN, locationRecordedAt = Timestamp(1, 500_000_000))),
             document("none", AlertDto(survivorUid = "s", createdAt = Timestamp(1, 0))),
         )
 
@@ -86,6 +89,7 @@ class FirebaseTrustedAlertSourceTest {
 
         assertEquals(TrustedAlertLocation(53.5, -113.5, 12.0, lastShared = false, recordedAt = null), alerts["fresh"]?.location)
         assertEquals(TrustedAlertLocation(53.4, -113.4, 30.0, lastShared = true, recordedAt = 1_000L), alerts["shared"]?.location)
+        assertEquals(TrustedAlertLocation(53.3, -113.3, 20.0, lastShared = false, recordedAt = 1_500L, lastKnown = true), alerts["known"]?.location)
         assertNull(alerts["none"]?.location)
     }
 
@@ -136,4 +140,5 @@ class FirebaseTrustedAlertSourceTest {
         assertEquals(AlertAcknowledgementResult.Acknowledged, source.acknowledgeAlert("alert-1"))
         assertEquals("alert-1", submittedId)
     }
+
 }

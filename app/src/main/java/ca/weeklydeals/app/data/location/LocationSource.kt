@@ -5,11 +5,15 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 
-/** A raw position from the platform, before the repository stamps and stores it. */
+/**
+ * A raw position from the platform, before the repository stamps and stores it. [recordedAt] is
+ * when the platform took it (epoch ms), set only for a cached fix from [LocationSource.lastKnownFix].
+ */
 data class LocationFix(
     val latitude: Double,
     val longitude: Double,
     val accuracyMeters: Double,
+    val recordedAt: Long? = null,
 )
 
 /** Which location permission the user has granted. */
@@ -35,6 +39,12 @@ interface LocationSource {
      * [precise] selects high accuracy (fine permission) vs. a balanced, approximate fix.
      */
     suspend fun currentFix(precise: Boolean): LocationFix?
+
+    /**
+     * The platform's most recent cached fix with the time it was taken, without asking for a new
+     * one, or null when there is none. Used only when a fresh fix cannot be had in time.
+     */
+    suspend fun lastKnownFix(): LocationFix? = null
 }
 
 /** [LocationPermissions] backed by `ContextCompat.checkSelfPermission`. */

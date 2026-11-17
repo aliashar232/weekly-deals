@@ -220,6 +220,8 @@ class MainActivity : ComponentActivity() {
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
+                        getCoverVariantStore = { container.coverVariantStore },
+                        getWeatherRepository = { container.weatherRepository },
                         getCartRepository = { container.cartRepository },
                         getCheckoutSession = { container.checkoutSession },
                         getAssistantGateway = { container.assistantGateway },
@@ -359,6 +361,8 @@ fun WeeklyDealsApp(
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
+    getCoverVariantStore: () -> ca.weeklydeals.app.data.weather.CoverVariantStore? = { null },
+    getWeatherRepository: () -> ca.weeklydeals.app.data.weather.WeatherRepository? = { null },
     getCartRepository: () -> CartRepository? = { null },
     getCheckoutSession: () -> CheckoutSession? = { null },
     getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
@@ -426,6 +430,11 @@ fun WeeklyDealsApp(
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
+    // The disguise shown while locked. A new choice in Settings applies the next time the app locks.
+    val coverVariantStore = remember { getCoverVariantStore() }
+    val weatherRepository = remember { getWeatherRepository() }
+    var coverVariant by remember { mutableStateOf(coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS) }
+    var coverChoice by remember { mutableStateOf(coverVariant) }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
     var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
@@ -536,6 +545,8 @@ fun WeeklyDealsApp(
         viewingMessages = false
         trustedChatOpen = false
         screen = Screen.Cover
+        coverVariant = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+        coverChoice = coverVariant
         authViewModel.clearMessage()
         onLock()
     }
@@ -1055,7 +1066,29 @@ fun WeeklyDealsApp(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
-                Screen.Cover -> if (checkoutUrl != null) {
+                Screen.Cover -> if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER) {
+                    // Same search state and the same onSearch as the Deals cover, so a typed code goes
+                    // through the same gate and a rejected one reads as "City not found".
+                    ca.weeklydeals.app.ui.cover.weather.WeatherCoverScreen(
+                        query = query,
+                        submittedQuery = submittedQuery,
+                        onQueryChange = {
+                            if (it != query && pendingPinSearch != null) invalidateCoverSearch()
+                            query = it
+                        },
+                        onSearch = ::onSearch,
+                        onClearSearch = {
+                            invalidateCoverSearch()
+                            query = ""
+                            submittedQuery = ""
+                        },
+                        repository = weatherRepository,
+                        signedIn = signedIn,
+                        onOpenAccount = { invalidateCoverSearch(); screen = Screen.CreateAccount },
+                        onSignOut = authViewModel::signOut,
+                        onResetPin = if (resetPin != null) ({ screen = Screen.ResetPin }) else null,
+                    )
+                } else if (checkoutUrl != null) {
                     CheckoutScreen(url = checkoutUrl!!, session = checkoutSession, onClose = { checkoutUrl = null })
                 } else CoverScreen(
                     onClearSearch = {
@@ -1124,6 +1157,7 @@ fun WeeklyDealsApp(
                         authViewModel.createAccount(email, password, inviteCode = inviteCode, role = role)
                     },
                     onLogin = authViewModel::logIn,
+                    onCoverChoice = if (coverVariantStore != null) ({ coverVariantStore.set(it) }) else null,
                     onForgotPassword = authViewModel::sendPasswordReset,
                     busy = authUi.busy,
                     message = authUi.message,
@@ -1338,6 +1372,11 @@ fun WeeklyDealsApp(
                             onErased = {}, // Completion is owned above even if this page is disposed.
                             onChangePin = change,
                             onAlertCode = alert,
+                            coverVariant = coverChoice,
+                            onCoverVariantChange = { choice ->
+                                coverVariantStore?.set(choice)
+                                coverChoice = choice
+                            },
                             modifier = modifier,
                             soundListening = listeningStatus,
                             onSoundListeningChange = onSoundListeningChange,

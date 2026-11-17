@@ -87,6 +87,8 @@ fun AuthScreen(
     mfaPending: Boolean = false,
     onSubmitMfaCode: (code: String) -> Unit = {},
     onCancelMfa: () -> Unit = {},
+    /** Sign-up asks which look the locked app should have; null hides the choice. */
+    onCoverChoice: ((ca.weeklydeals.app.data.weather.CoverVariant) -> Unit)? = null,
 ) {
     if (mfaPending && mode == AuthMode.Login) {
         MfaCodeStep(onBack = onBack, onSubmit = onSubmitMfaCode, onCancel = onCancelMfa, busy = busy, message = message)
@@ -298,6 +300,25 @@ fun AuthScreen(
                     imeAction = ImeAction.Done,
                     onDone = submit,
                 )
+                if (onCoverChoice != null) {
+                    var cover by remember(mode) { mutableStateOf(ca.weeklydeals.app.data.weather.CoverVariant.DEALS) }
+                    Spacer(Modifier.height(16.dp))
+                    Text("App style", fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = cover == ca.weeklydeals.app.data.weather.CoverVariant.DEALS,
+                            onClick = { cover = ca.weeklydeals.app.data.weather.CoverVariant.DEALS; onCoverChoice(cover) },
+                            label = { Text("Grocery deals") },
+                            modifier = Modifier.testTag("coverChoiceDeals"),
+                        )
+                        FilterChip(
+                            selected = cover == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER,
+                            onClick = { cover = ca.weeklydeals.app.data.weather.CoverVariant.WEATHER; onCoverChoice(cover) },
+                            label = { Text("Weather") },
+                            modifier = Modifier.testTag("coverChoiceWeather"),
+                        )
+                    }
+                }
             }
             if (creatingAccount) {
                 Spacer(Modifier.height(18.dp))

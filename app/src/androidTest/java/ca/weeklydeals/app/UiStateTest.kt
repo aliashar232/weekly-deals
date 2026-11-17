@@ -84,10 +84,10 @@ class UiStateTest {
                 }
             }
         }
-        ui.onNodeWithTag("grocerySearch").performTextInput("strawberries")
+        ui.onNodeWithTag("grocerySearch").performTextInput("diapers")
         ui.onNodeWithTag("submitSearch").performClick()
-        ui.onNodeWithText("Strawberries").assertIsDisplayed()
-        ui.onNodeWithText("Whole Milk").assertDoesNotExist()
+        ui.onNodeWithText("Pampers Swaddlers Diapers").assertIsDisplayed()
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertDoesNotExist()
         ui.onNodeWithTag("grocerySearch").performTextClearance()
         ui.onNodeWithTag("grocerySearch").performTextInput("not a deal")
         ui.onNodeWithTag("submitSearch").performClick()

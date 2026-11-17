@@ -56,6 +56,9 @@ import ca.weeklydeals.app.data.repository.MessageRepository
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.data.repository.ResourceRepository
 import ca.weeklydeals.app.data.repository.ProfileRepository
+import ca.weeklydeals.app.data.cart.AmazonLinks
+import ca.weeklydeals.app.data.cart.CartRepository
+import ca.weeklydeals.app.data.cart.CheckoutSession
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.DemoDeals
 import ca.weeklydeals.app.data.remote.ProfileSharing
@@ -80,6 +83,8 @@ import ca.weeklydeals.app.ui.components.LocalDictation
 import ca.weeklydeals.app.ui.auth.AuthViewModel
 import ca.weeklydeals.app.ui.admin.AdminRoute
 import ca.weeklydeals.app.ui.location.ShareLocationRoute
+import ca.weeklydeals.app.ui.cover.CartViewModel
+import ca.weeklydeals.app.ui.cover.CheckoutScreen
 import ca.weeklydeals.app.ui.cover.CoverScreen
 import ca.weeklydeals.app.ui.cover.CoverTab
 import ca.weeklydeals.app.ui.cover.CoverStatus
@@ -98,8 +103,6 @@ import ca.weeklydeals.app.data.sound.ListeningStatus
 import ca.weeklydeals.app.data.sound.SoundAlertService
 import ca.weeklydeals.app.data.sound.SoundAlertState
 import ca.weeklydeals.app.ui.alerts.AlertCountdownScreen
-import ca.weeklydeals.app.ui.help.HelpChatScreen
-import ca.weeklydeals.app.ui.help.HelpChatViewModel
 import ca.weeklydeals.app.data.fakecall.FakeCallScheduler
 import ca.weeklydeals.app.ui.fakecall.FakeCallRoute
 import ca.weeklydeals.app.ui.fakecall.FakeCallViewModel
@@ -162,6 +165,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         container.startPushRegistration()
+        // A checkout the app was killed during must not leave an Amazon session behind (#55).
+        runCatching { container.checkoutSession.clearIfLeftOpen() }
         setContent {
             val authViewModel: AuthViewModel = viewModel {
                 AuthViewModel(container.authManager, container.adminMfaRepository)
@@ -217,6 +222,9 @@ class MainActivity : ComponentActivity() {
                         getDealRepository = { container.dealRepository },
                         getCoverVariantStore = { container.coverVariantStore },
                         getWeatherRepository = { container.weatherRepository },
+                        getCartRepository = { container.cartRepository },
+                        getCheckoutSession = { container.checkoutSession },
+                        getAssistantGateway = { container.assistantGateway },
                         getNoteRepository = { container.noteRepository },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
@@ -355,6 +363,9 @@ fun WeeklyDealsApp(
     getDealRepository: () -> DealRepository? = { null },
     getCoverVariantStore: () -> ca.weeklydeals.app.data.weather.CoverVariantStore? = { null },
     getWeatherRepository: () -> ca.weeklydeals.app.data.weather.WeatherRepository? = { null },
+    getCartRepository: () -> CartRepository? = { null },
+    getCheckoutSession: () -> CheckoutSession? = { null },
+    getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
@@ -484,6 +495,13 @@ fun WeeklyDealsApp(
     }
 
     LaunchedEffect(dealRepository) { refreshDeals() }
+    // The cover cart (backlog #54); without a repository (previews, some tests) it stays empty.
+    val cartRepository = remember { getCartRepository() }
+    val cartViewModel = cartRepository?.let { repository -> viewModel { CartViewModel(repository) } }
+    val cartQuantities = cartViewModel?.quantities?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    // The Amazon page open in the private checkout browser, if any (#55).
+    var checkoutUrl by remember { mutableStateOf<String?>(null) }
+    val checkoutSession = remember { getCheckoutSession() }
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
@@ -1066,6 +1084,8 @@ fun WeeklyDealsApp(
                         },
                         repository = weatherRepository,
                     )
+                } else if (checkoutUrl != null) {
+                    CheckoutScreen(url = checkoutUrl!!, session = checkoutSession, onClose = { checkoutUrl = null })
                 } else CoverScreen(
                     onClearSearch = {
                         invalidateCoverSearch()
@@ -1090,6 +1110,13 @@ fun WeeklyDealsApp(
                     uiState = dealsUiState,
                     onRetry = ::refreshDeals,
                     products = dealProducts,
+                    cartQuantities = cartQuantities,
+                    onAddToCart = { asin -> cartViewModel?.add(asin) },
+                    onDecreaseInCart = { asin -> cartViewModel?.decrease(asin) },
+                    onRemoveFromCart = { asin -> cartViewModel?.remove(asin) },
+                    onCheckout = { lines -> checkoutUrl = AmazonLinks.cart(lines) },
+                    onViewProduct = { asin -> checkoutUrl = AmazonLinks.product(asin) },
+                    assistant = { close -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Shopping, getAssistantGateway(), signedIn, onClose = close) },
                 )
                 Screen.ResetPin -> Column(Modifier.fillMaxSize()) {
                     TextButton(
@@ -1221,8 +1248,6 @@ fun WeeklyDealsApp(
                         viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
                     } else null
                     val archiveState = archiveModel?.state?.collectAsStateWithLifecycle()?.value ?: ArchiveUiState()
-                    val help = viewModel<HelpChatViewModel>(viewModelStoreOwner = journalOwner) { HelpChatViewModel() }
-                    val helpState by help.state.collectAsStateWithLifecycle()
                     // The ledger needs a signed-in survivor; otherwise test funds stay in this session only.
                     val walletGateway = remember(signedIn) { if (signedIn) getWalletGateway() else null }
                     val wallet = viewModel<WalletViewModel>(
@@ -1320,7 +1345,7 @@ fun WeeklyDealsApp(
                     onSelectChatThread = ::selectChatThread,
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
-                    helpContent = { modifier -> HelpChatScreen(helpState, help::send, help::retry, modifier) },
+                    helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, modifier ->

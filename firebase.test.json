@@ -9,7 +9,7 @@
       "source": "functions",
       "codebase": "default",
       "runtime": "nodejs22",
-      "ignore": ["node_modules", "test", "scripts", "coverage", "*.log", "jest.config.js", "tsconfig.dev.json"]
+      "ignore": ["node_modules", "test", "scripts", "coverage", "*.log", "jest.config.js", "tsconfig.dev.json", ".secret.local", ".env.local", ".env.*.local", ".emulator-data"]
     }
   ],
   "emulators": {

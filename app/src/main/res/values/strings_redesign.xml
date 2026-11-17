@@ -1,0 +1,13 @@
+<resources>
+    <string name="nav_safety">Safety</string>
+    <string name="nav_people">People</string>
+    <string name="nav_records">Records</string>
+    <string name="nav_safety_subtitle">Your tools, ready when you need them.</string>
+    <string name="nav_people_subtitle">Stay connected with the people you choose.</string>
+    <string name="nav_records_subtitle">Keep your important information together.</string>
+    <string name="nav_safety_intro">One step at a time.</string>
+    <string name="nav_people_intro">Your circle of support.</string>
+    <string name="nav_records_intro">A space for what matters.</string>
+    <string name="nav_private_control">You choose what to open and what to share. Quick Exit is always above.</string>
+    <string name="nav_open_feature">Open →</string>
+</resources>

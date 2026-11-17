@@ -147,6 +147,8 @@ class SafetyPlanTest {
             Triple(R.string.alert_receipts_title, R.string.alert_receipts_subtitle, R.string.preparation_back),
             Triple(R.string.hidden_root_documents_687c82, R.string.hidden_root_documents_subtitle, R.string.hidden_root_your_space_63050c),
         ).forEach { (title, subtitle, back) ->
+            val tab = if (title == R.string.preparation_medical_title || title == R.string.hidden_root_documents_687c82) "dashboardTabRecords" else "dashboardTabHome"
+            ui.onNodeWithTag(tab).performClick()
             ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText(context.getString(title)))
             ui.onNodeWithText(context.getString(title)).performClick()
             ui.onNodeWithText(context.getString(subtitle)).assertIsDisplayed()

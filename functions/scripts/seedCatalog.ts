@@ -23,7 +23,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const CATALOG_FILE = resolve(__dirname, "catalog.json");
 const ASIN = /^[A-Z0-9]{10}$/;
-const COMPARED_FIELDS = ["asin", "name", "unit", "category", "description", "sortOrder"] as const;
+const COMPARED_FIELDS = ["asin", "name", "unit", "category", "description", "imageUrl", "sampleDiscountPercent", "sortOrder"] as const;
 
 export interface CatalogEntry {
   asin: string;
@@ -31,6 +31,8 @@ export interface CatalogEntry {
   unit: string;
   category: string;
   description: string;
+  imageUrl?: string;
+  sampleDiscountPercent?: number;
 }
 
 export interface SeedOptions {
@@ -120,7 +122,15 @@ export function validateCatalog(entries: unknown): CatalogEntry[] {
     if (typeof e.description !== "string" || e.description.length > 300) {
       throw new Error(`${where}: description must be at most 300 characters.`);
     }
-    return { asin: e.asin, name: e.name, unit: e.unit, category: e.category, description: e.description };
+    if (e.imageUrl !== undefined && (typeof e.imageUrl !== "string" || !/^https:\/\/(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images-eu\.ssl-images-amazon\.com)\/images\/I\/[A-Za-z0-9+_.,%~-]+\.(jpg|jpeg|png|webp)$/.test(e.imageUrl))) {
+      throw new Error(`${where}: imageUrl must be an Amazon product photo URL.`);
+    }
+    if (e.sampleDiscountPercent !== undefined && (!Number.isInteger(e.sampleDiscountPercent) || e.sampleDiscountPercent < 0 || e.sampleDiscountPercent > 80)) {
+      throw new Error(`${where}: sampleDiscountPercent must be an integer from 0 to 80.`);
+    }
+    return { asin: e.asin, name: e.name, unit: e.unit, category: e.category, description: e.description,
+      ...(e.imageUrl === undefined ? {} : { imageUrl: e.imageUrl }),
+      ...(e.sampleDiscountPercent === undefined ? {} : { sampleDiscountPercent: e.sampleDiscountPercent }) };
   });
 }
 

@@ -10,6 +10,13 @@ import ca.weeklydeals.app.ui.dashboard.DashboardScreen
 import ca.weeklydeals.app.ui.help.*
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
 import org.junit.Assert.assertEquals
+import org.junit.Before
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.ColorImage
+import coil3.asImage
+import coil3.test.FakeImageLoaderEngine
+import org.robolectric.RuntimeEnvironment
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +31,16 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RedesignFlowTest {
     @get:Rule val ui = createComposeRule()
+
+    @Before fun configurePhotos() {
+        val engine = FakeImageLoaderEngine.Builder().default(ColorImage(android.graphics.Color.rgb(245, 240, 229)))
+        val directory = System.getenv("WEEKLY_DEALS_PHOTO_FIXTURES")?.takeIf { it.isNotBlank() }?.let(::File)
+        if (directory != null) demoProducts.forEach { product ->
+            val photo = File(directory, "${product.asin}.jpg")
+            if (photo.isFile) android.graphics.BitmapFactory.decodeFile(photo.absolutePath)?.let { engine.intercept(product.imageUrl, it.asImage()) }
+        }
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(RuntimeEnvironment.getApplication()).components { add(engine.build()) }.build())
+    }
 
     private lateinit var rootView: android.view.View
 
@@ -51,12 +68,14 @@ class RedesignFlowTest {
         screenshot("cover-home")
         val product = demoProducts.first()
         ui.onNodeWithTag("coverTabDeals").performClick()
+        screenshot("cover-collection")
         ui.onNodeWithTag("coverProducts").performScrollToNode(hasTestTag("dealCard_${product.id}"))
         ui.onNodeWithContentDescription("Save ${product.name}").performClick()
         ui.onNodeWithTag("addToCart_${product.asin}").performClick()
         ui.onNodeWithTag("coverTabSaved").performClick()
         ui.onNodeWithTag("dealCard_${product.id}").assertExists()
         screenshot("saved-finds")
+        ui.onNodeWithText("Sample ${product.sampleDiscountPercent}% off").assertExists()
         ui.onNodeWithTag("coverTabCart").performClick()
         ui.onNodeWithTag("cartLine_${product.asin}").assertExists()
         ui.onNodeWithTag("checkoutButton").assertIsEnabled()

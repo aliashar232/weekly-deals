@@ -4,20 +4,647 @@
     "name": "Sony WH-CH720N Headphones",
     "unit": "Wireless, noise cancelling",
     "category": "Electronics",
-    "description": "Lightweight over-ear headphones with noise cancelling and a built-in microphone."
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51rpbVmi9XL._SL600_.jpg",
+    "sampleDiscountPercent": 10
   },
   {
     "asin": "B0CSDVLYVS",
     "name": "Pampers Swaddlers Diapers",
-    "unit": "Choose size and count",
+    "unit": "Size 2, 144 count",
     "category": "Baby",
-    "description": "Soft diapers for newborns and babies. Pick the size and pack count on Amazon."
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81kTpeOh6HL._SL600_.jpg",
+    "sampleDiscountPercent": 25
   },
   {
     "asin": "B08D6J85L8",
-    "name": "Tcamp Multicolour Christmas Lights",
-    "unit": "Waterproof, connectable",
-    "category": "Holiday",
-    "description": "Colourful string lights for the tree, windows or porch. Link several strings together."
+    "name": "Tcamp Colour Changing Lights",
+    "unit": "105 ft, 300 LED lights",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/811C7U5gbjL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B010BRDUOE",
+    "name": "Quaker Life Original Cereal, 450 g",
+    "unit": "450 g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81FxeCxT3XL._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B010BRDTMM",
+    "name": "Quaker Oatmeal Squares Cereal, 500 g",
+    "unit": "500 g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81YZ9Td7nzL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B00FOHS560",
+    "name": "Quaker Life Original Cereal, Multi-Pack, 450g (Pack of 12)",
+    "unit": "450g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81JFizB59KL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B08ZNW5MTS",
+    "name": "Quaker Life Cinnamon Whole Grain Cereal, 455g",
+    "unit": "455g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/7146TRKHm6L._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B00LM8WS18",
+    "name": "Post Shreddies Original Cereal, Whole Grain, High Fibre, 1.24kg",
+    "unit": "1.24kg",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81jshZ3FfuL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B0CW9YJMRW",
+    "name": "Post Honey Shreddies Cereal, Whole Grain, High Fibre, 635g",
+    "unit": "635g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81okbB+qt9L._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B0BR8FYVV7",
+    "name": "Kellogg's* Mini-Wheats* Cereal Original Family Size, 650 g",
+    "unit": "650 g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81tchH-rWKL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B084ZPFCGY",
+    "name": "Oatmeal Crisp - Family Size Pack - Triple Berry Cereal Box, Whole Grain is the First Ingredient, 570 Grams Package",
+    "unit": "570 Grams",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81I+pL+dF6L._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B07F1DDN8D",
+    "name": "Quaker Life Multigrains Cereal, Multi-Pack, 425g (Pack of 12)",
+    "unit": "425g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81YubJqVHuL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B01LWU9LB5",
+    "name": "CHEERIOS - JUMBO SIZE PACK Cereal Box, Original, Whole Grain is the First Ingredient, No Artificial Colours, No…",
+    "unit": "See details and options",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81+UF6CeiTL._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B0CGCNXJGZ",
+    "name": "Quaker Oatmeal Squares Maple & Brown Sugar Flavour Crunchy Oat Cereal, 500g",
+    "unit": "500g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81xUpRHACQL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B010BRDTKO",
+    "name": "Quaker Corn Squares Cereal, 375 g",
+    "unit": "375 g",
+    "category": "Pantry",
+    "description": "A breakfast and pantry find. Check Amazon for ingredients, pack size, current price and availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71Xcfpy07WL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B0002E2GQU",
+    "name": "Lavazza Crema E Aroma Whole Bean Coffee Blend, Medium Roast, 1 kg Bag , Balanced medium roast with an intense,",
+    "unit": "1 kg",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/7136P+GaSuL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B000SDKDM4",
+    "name": "Lavazza Super Crema Whole Bean Coffee Blend, Medium Espresso Roast, 2.2 Pound (Pack of 1) Authentic Italian, Blended…",
+    "unit": "See details and options",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71oJ1yoS-xL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B00LM8W0U2",
+    "name": "Tetley Chai Vanilla Tea, Black Tea - 20 Tea Bags, 40 Grams, Contains Caffeine, Kosher",
+    "unit": "40 Grams",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61rMUXDZcLL._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B00FEAHVDA",
+    "name": "Twinings Pure Green Tea, 20 Count (Pack of 6)",
+    "unit": "20 Count",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81wb1ntA-cL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B082VXLF3H",
+    "name": "Lavazza Crema E Gusto Whole Bean Coffee Dark Roast 1 kg Bag, Authentic Italian, Full-Bodied with Spice Notes, 1 kg",
+    "unit": "1 kg",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61q6Ii9ahGL._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B07Q37YLQT",
+    "name": "Kimbo Crema Intensa Whole Bean Espresso | Med Dark Roast 11/13 | 1 Kg",
+    "unit": "1 Kg",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71hAn4bhgIL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B08T3JYR52",
+    "name": "Starbucks Pike Place Whole Bean Medium Roast Coffee, 907 Gram",
+    "unit": "907 Gram",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71lebOLmayL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B07PFXCG9M",
+    "name": "Lavazza Crema E Aroma Whole Bean Coffee Blend, Medium Roast, 6 x 1 kg Bags, Balanced medium roast with an",
+    "unit": "1 kg",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81Li+kROcNL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B0C78PZB66",
+    "name": "Caffe Borbone Whole Bean Coffee, Espresso Intenso, Medium Roast, Full-Bodied and Strong, Premium Robusta Coffee…",
+    "unit": "See details and options",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71C2h5dtBLL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B00AE229DA",
+    "name": "Kicking Horse Coffee, Whole Bean, 1 lb - Certified Organic, Fairtrade, Kosher Coffee, Grizzly Claw - Dark Roast, 454 g",
+    "unit": "454 g",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61Mh7ytsPlL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B081J91X3D",
+    "name": "Club Coffee Craft Roasters Creamy Caramel - Flavoured Light Roast Single Serve Coffee K-Cup Pods, Compostable Coffee…",
+    "unit": "20 Count",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51+AQugDXmL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B07KWXWLLK",
+    "name": "Espresso Coffee Pods, Variety Pack 100 For Nespresso Original Line Machines",
+    "unit": "See details and options",
+    "category": "Drinks",
+    "description": "Explore this coffee or tea selection. Check the listing for preparation, pack size and current availability.",
+    "imageUrl": "https://m.media-amazon.com/images/I/816mBJi7P3L._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B0088LR592",
+    "name": "Oxo 0719812035215 Good Grips 3-in-1 Avocado Slicer, Green, Multi",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61COEY4FndL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B00CRYJI1E",
+    "name": "HENCKELS Stainless Steel Cooking Soup Ladle",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51L8LnenFxL._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B00FYL4MY0",
+    "name": "OXO Good Grips Egg Slicer, White/Black",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71S2fb0aWzL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B01NH0EIDV",
+    "name": "Joseph Joseph 7020102GR Helix Garlic Press-Green Medium",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/41Y6WgsnkNL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B0CYG4BVN2",
+    "name": "Badiano Silicone Cooking Spoon for Nonstick Cookware, Multi-function,11.4in",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71ESkrk8-JL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B0GTTSZL33",
+    "name": "Kitchen Collapsible Colander Set with Draining Base, Edge of Sink Strainer - Space-Saving Food-Grade Silicone Basket…",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/613NhykQo+L._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B0CHTPH61F",
+    "name": "Starfrit Cubing Pro Mandoline Slicer & Dicer, 4 Blades, 10 Settings, White",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/716d-aols2L._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B0G2RV4LBD",
+    "name": "KITCHENDAO Replaceable Egg Slicer with Stainless Steel Wires, Egg Cutter for Hard-Boiled Eggs, Dual-Direction…",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/6199VIismSL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B0FKMSK8WD",
+    "name": "Anatole Professional French Fry Cutter Potato Slicer 1/2'' Blade",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71nD9uRFA1L._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B0H34GP393",
+    "name": "2026 New Premium Vegetable Peeler with Wooden Handle and Bottle Opener, Multi-Functional Vegetable Peeler for…",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/517mSBIXGKL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B0DHVZYR5T",
+    "name": "3-in-1 Watermelon Slicer and Fork Cutter - 2024 Upgraded Stainless Steel Fruit Cutter Tool, Quickly Cut Watermelon…",
+    "unit": "See details and options",
+    "category": "Home & Kitchen",
+    "description": "A find for your home or kitchen. Review dimensions, materials and options on the product page.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51QBH4YMx1L._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B00940DUEK",
+    "name": "OXO 1334280CM Compact Dustpan and Brush Set",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61vYtWuEhrL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B00940DV6W",
+    "name": "Oxo 1335180CM Microfiber Hand Duster",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61wijq4RfFL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B003M8GMS6",
+    "name": "Oxo 1285700CM Deep Clean Brush Set",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51sc-N1tGAL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B07YCYZQVJ",
+    "name": "Amazon Basics All Purpose Rectangular Scrub Brush, 2-pack, White & Black",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61fpYZoUVqL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B0957ZYBLF",
+    "name": "Peleg Design Dustache Small Dustpan and Brush Set – Mini Broom and Dustpan with Mustache Design, Compact Cleaning…",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51dOsYrHpIL._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B07N1T38L6",
+    "name": "Amazon Basics Dustpan Broom Set, Blue and White",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51Q0GZxz6HL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B0DMNV9KJG",
+    "name": "MR.SIGA Dustpan and Brush Set, Bamboo Handle, Black, 1 Set",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71DLMMekC4L._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B07N1QTQV4",
+    "name": "Amazon Basics Heavy-Duty Broom, Blue and White",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71c7EboTB0L._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B08KZXKB27",
+    "name": "Dust Pan Broom Brush Set - Mini Dust Pans with Brush, Dust Pan and Brush Set for Table, Keyboard, Pets,",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51jYVZt8kUL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B0DQTN3YGZ",
+    "name": "Broom and Dustpan Set with 54\" Long Handle, 180 Degree Rotating Broom and Dust pan with Comb Teeth, Indoor Broom",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71hSESQDLxL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B0FJ85CP2K",
+    "name": "Cleangor Vegetable Brush, Black Stiff Bristles & White Soft Bristles",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/615dFsJQ5AL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B0BXKTKW38",
+    "name": "JEHONN Dustpan and Brush Set with 54 Inch Long Handle, Tall Sweeping Broom with 180 Degree Swivel Head, Unique Garden",
+    "unit": "See details and options",
+    "category": "Household",
+    "description": "A practical household find. Check product details and suitability for your surfaces before ordering.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71P0NyA8b4L._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B079KFB4NR",
+    "name": "OXO Tot Transitions Straw Cup, Teal, 9 Ounce",
+    "unit": "See details and options",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/51zeMrPDNeL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B0BJ13XWDD",
+    "name": "Pampers Aqua Pure Baby Wipes, 99% Water, Fragrance Free, 672 Baby Wipes Total (12X Flip-Top Packs)",
+    "unit": "See details and options",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71PJxO8J0YL._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B0752WW3ZY",
+    "name": "Pampers Baby Dry Diapers, Size 2, Absorbent Disposable Diapers, 1 Pack (Count of 180)",
+    "unit": "1 Pack",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71zKSiFoM5L._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B0FJBH5MLB",
+    "name": "Pampers Baby Dry Ultra Diapers, Size 2 (12-18 lbs), 120 Count, Absorbent Disposable Diapers",
+    "unit": "120 Count",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71TO-9rgGrL._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B0DJWR74XH",
+    "name": "Huggies Size 2 Diapers, Snug & Dry Baby Diapers, Size 2 (12-18 lbs), 234 Count, Packaging May Vary",
+    "unit": "234 Count",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/819ivo9LraL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B0GKCWYXD9",
+    "name": "Pampers AMORE, Size 2, Our Best Diaper, 1 Pack (Count of 74)",
+    "unit": "1 Pack",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81aKcOTDejL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B0GKBGNFBY",
+    "name": "Pampers AMORE, Size 2, Our Best Diaper – Hypoallergenic & Fragrance Free, Up to 100% Leakproof, Soft as Cashmere, 1",
+    "unit": "1 Pack",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81j-j8wxCXL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B07VY9JFR1",
+    "name": "HUGGIES Little Snugglers Baby Diapers, Size 2, 12-18 Lb., 148 Count",
+    "unit": "148 Count",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81XtS-e-jIL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B0D45T83NF",
+    "name": "Nora's Nursery Morning Dew Cloth Diapers 7 Pack with 7 Inserts & 1 Wet Bag - Waterproof Cover, Washable, Reusable",
+    "unit": "7 Pack",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81RQONyfUiL._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B09PQJDGZL",
+    "name": "Biodegradable Bamboo Diaper Liners, 600 sheets, 6 rolls x 100 sheets, For Cloth Baby Diapers, Disposable, Unscented,…",
+    "unit": "See details and options",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71fF2YQqbnL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B072BGBM7R",
+    "name": "ALVABABY Baby Swim Diaper Reusable Toddler Boy Girl Swim Diapers Adjustable Washable 2 Pack 0-2T for Swimming…",
+    "unit": "2 Pack",
+    "category": "Baby",
+    "description": "Review age, size, materials and care instructions on Amazon before choosing an item for your family.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71tGt0AGLyL._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B0FD9KMFML",
+    "name": "Case Compatible with Tune 510BT 520BT 720BT 770NC 670NC, Sony WH-CH720N WH-CH520 Noise Canceling Wireless…",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71wAe3kZsvL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B0CTBCDD6D",
+    "name": "JBL Tune 720BT - Wireless Over-Ear Headphones with JBL Pure Bass Sound, Bluetooth 5.3, Up to 76H Battery Life and",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61EL2AKKcBL._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B0BS1QB15L",
+    "name": "Sony WH-CH520 Wireless Headphones Bluetooth On-Ear Headset with Microphone, White",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/41PA8xgXx4L._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B0C3KWT5V6",
+    "name": "Anker soundcore Q20i Hybrid ANC Headphones, 40H Playtime, Bluetooth 5.0",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71drLqUR7QL._SL600_.jpg",
+    "sampleDiscountPercent": 15
+  },
+  {
+    "asin": "B0DH4CLDTX",
+    "name": "XANAD Hard Case for Sony WH-CH720N/ WH-CH520/ WH-CH730 / WH-CH530 Headphones, Pink",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71ABF2-fcAL._SL600_.jpg",
+    "sampleDiscountPercent": 30
+  },
+  {
+    "asin": "B0GHYKY79N",
+    "name": "JBL Go 5 - Ultra-Portable Waterproof & Drop-Proof Speaker with JBL Legendary Sound & Ambient Edge Lighting, AirTouch…",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/81PNJk-fBLL._SL600_.jpg",
+    "sampleDiscountPercent": 10
+  },
+  {
+    "asin": "B0CGR586KV",
+    "name": "Sennheiser ACCENTUM Wireless Bluetooth Headphones - 50-Hour Battery Life, Audio, Hybrid Noise Cancelling (ANC),…",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71St1R5DFGL._SL600_.jpg",
+    "sampleDiscountPercent": 25
+  },
+  {
+    "asin": "B0CR9R3PJY",
+    "name": "Bluetooth Headset with Microphone, Trucker Headset Bluetooth Wireless Noise Cancelling & Mute Button, 55 Hours…",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61r9AK4vkrL._SL600_.jpg",
+    "sampleDiscountPercent": 40
+  },
+  {
+    "asin": "B0CH17X7FS",
+    "name": "Noise Cancelling Headphones for Adults, Bluetooth Headphones with Mic",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/611m3p6H+1L._SL600_.jpg",
+    "sampleDiscountPercent": 20
+  },
+  {
+    "asin": "B0F5PXZYWB",
+    "name": "Edifier ES850NB Active Noise Cancelling Over-Ear Headphones, Brown",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/71I1Pe8ViEL._SL600_.jpg",
+    "sampleDiscountPercent": 35
+  },
+  {
+    "asin": "B0CS6TQXPX",
+    "name": "Bluetooth Headset with Dual Microphone Noise Cancelling for Computer",
+    "unit": "See details and options",
+    "category": "Electronics",
+    "description": "Check specifications, device compatibility, included accessories and current availability on Amazon.",
+    "imageUrl": "https://m.media-amazon.com/images/I/61LwbuDkguL._SL600_.jpg",
+    "sampleDiscountPercent": 15
   }
 ]

@@ -20,6 +20,8 @@ class FirebaseDealDataSource(private val firestore: FirebaseFirestore) : DealSou
                     unit = value.unit,
                     category = value.category,
                     description = value.description,
+                    imageUrl = value.imageUrl.takeIf { ca.weeklydeals.app.data.deals.isAmazonImageUrl(it) }.orEmpty(),
+                    sampleDiscountPercent = value.sampleDiscountPercent.coerceIn(0, 80),
                 )
             }
             // Sorted here rather than with orderBy, which would drop documents missing sortOrder.

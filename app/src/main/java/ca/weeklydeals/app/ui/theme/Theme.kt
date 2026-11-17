@@ -13,11 +13,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-private val LightGreen = Color(0xFF23664C)
+private val LightGreen = Color(0xFF224B37)
 private val LightText = Color(0xFF1D2521)
 private val LightMuted = Color(0xFF65716A)
 private val LightBorder = Color(0xFFD5DCD7)
-private val LightSoftGreen = Color(0xFFF0F6F2)
+private val LightSoftGreen = Color(0xFFE8EEE3)
 
 /** The only palette the cover, log-in and PIN reset screens use (design doc 3.3.7). */
 internal val DealsLightColors = lightColorScheme(
@@ -47,13 +47,13 @@ internal val DealsLightColors = lightColorScheme(
     onErrorContainer = Color(0xFF9D2B22),
 )
 
-private val DarkGreen = Color(0xFF7FD4AC)
+private val DarkGreen = Color(0xFFBAD8B9)
 private val DarkOnGreen = Color(0xFF06382A)
 private val DarkText = Color(0xFFE4E9E5)
 private val DarkMuted = Color(0xFFA9B6AE)
 private val DarkBorder = Color(0xFF4A5750)
 private val DarkSoftGreen = Color(0xFF1F3A2F)
-private val DarkBackground = Color(0xFF111513)
+private val DarkBackground = Color(0xFF101C17)
 
 /** The real app in dark mode. Every role the screens read is set, so no default purple shows. */
 internal val DealsDarkColors = darkColorScheme(

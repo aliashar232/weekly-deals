@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                             else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         },
                         onDarkScreenChanged = { dark ->
-                            // The cover stays white on a dark phone, so its bar icons must stay dark.
+                            // Match system-bar icons to the current cover or private screen palette.
                             WindowCompat.getInsetsController(window, window.decorView).apply {
                                 isAppearanceLightStatusBars = !dark
                                 isAppearanceLightNavigationBars = !dark
@@ -963,7 +963,7 @@ fun WeeklyDealsApp(
         onDispose { }
     }
     val hiddenScreen = screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)
-    val darkScreen = hiddenScreen && privateSettingsState.theme.isDark(isSystemInDarkTheme())
+    val darkScreen = (screen == Screen.Cover && checkoutUrl == null) || (hiddenScreen && privateSettingsState.theme.isDark(isSystemInDarkTheme()))
     DisposableEffect(darkScreen) {
         onDarkScreenChanged(darkScreen)
         onDispose { }

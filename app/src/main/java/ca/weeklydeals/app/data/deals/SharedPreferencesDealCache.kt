@@ -26,6 +26,8 @@ class SharedPreferencesDealCache(private val preferences: SharedPreferences) : D
                         unit = item.optString("unit"),
                         category = category,
                         description = item.optString("description"),
+                        imageUrl = item.optString("imageUrl").takeIf(::isAmazonImageUrl).orEmpty(),
+                        sampleDiscountPercent = item.optInt("sampleDiscountPercent", 0).coerceIn(0, 80),
                     ),
                 )
             }
@@ -42,7 +44,9 @@ class SharedPreferencesDealCache(private val preferences: SharedPreferences) : D
                     .put("name", deal.name)
                     .put("unit", deal.unit)
                     .put("category", deal.category)
-                    .put("description", deal.description),
+                    .put("description", deal.description)
+                    .put("imageUrl", deal.imageUrl)
+                    .put("sampleDiscountPercent", deal.sampleDiscountPercent),
             )
         }
         // The v1 copy held typed prices, which the cover must never show again (backlog #53).

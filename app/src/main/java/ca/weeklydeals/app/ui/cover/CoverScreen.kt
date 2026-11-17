@@ -10,8 +10,12 @@ enum class CoverTab(val label: String, val symbol: DealsSymbol) {
 
 val demoProducts = DemoDeals.products
 
-/** Generic category icons stand in for product photos; Amazon's photos are not used (backlog #53). */
+/** Fallback symbols while an Amazon product photo is unavailable. */
 internal fun categorySymbol(category: String): DealsSymbol = when (category) {
+    "Pantry" -> DealsSymbol.Bakery
+    "Drinks" -> DealsSymbol.Dairy
+    "Home & Kitchen" -> DealsSymbol.Home
+    "Household" -> DealsSymbol.All
     "Produce" -> DealsSymbol.Produce
     "Dairy" -> DealsSymbol.Dairy
     "Bakery" -> DealsSymbol.Bakery

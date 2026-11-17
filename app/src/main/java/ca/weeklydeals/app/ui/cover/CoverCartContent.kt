@@ -142,18 +142,14 @@ private fun CartLineRow(
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("cartLine_${product.asin}"),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, DealsBorder.copy(alpha = .8f)),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF4F6F2)),
-                contentAlignment = Alignment.Center,
-            ) {
-                DealsIcon(categorySymbol(product.category), DealsGreen, Modifier.size(32.dp))
-            }
+            ProductPhoto(product, Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
+                if (product.sampleDiscountPercent > 0) Text("Sample ${product.sampleDiscountPercent}% off", color = ShopGold, fontSize = 10.sp)
                 Text(product.name, color = DealsText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2)
                 if (product.unit.isNotBlank()) {
                     Text(product.unit, color = DealsMuted, fontSize = 12.sp, maxLines = 1)

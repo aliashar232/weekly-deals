@@ -971,6 +971,15 @@ describe("deals catalogue (backlog #53)", () => {
     updatedAt: serverTimestamp(),
   });
 
+  it("accepts Amazon photos and bounded sample percentages", async () => {
+    const db = asAdmin();
+    const product = { ...deal(), imageUrl: "https://m.media-amazon.com/images/I/51rpbVmi9XL._SL600_.jpg", sampleDiscountPercent: 25 };
+    await assertSucceeds(db.doc(`shoppingCatalog/${ASIN}`).set(product));
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...product, imageUrl: "https://example.test/photo.jpg" }));
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...product, imageUrl: "https://m.media-amazon.com.evil.test/images/I/x.jpg" }));
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...product, sampleDiscountPercent: 100 }));
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...product, sampleDiscountPercent: 12.5 }));
+  });
   it("lets an admin with a second factor add, edit and remove a product", async () => {
     await assertSucceeds(asAdmin().doc(`shoppingCatalog/${ASIN}`).set(deal()));
     await assertSucceeds(asAdmin().doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), name: "Renamed" }));

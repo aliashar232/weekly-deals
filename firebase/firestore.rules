@@ -404,13 +404,17 @@ service cloud.firestore {
 
     // A hand-picked Amazon.ca product, stored under its ASIN, with no price (backlog #53).
     function validDeal(dealId, deal) {
-      return deal.keys().hasOnly(['asin', 'name', 'unit', 'category', 'description', 'sortOrder', 'updatedAt'])
+      return deal.keys().hasOnly(['asin', 'name', 'unit', 'category', 'description', 'imageUrl', 'sampleDiscountPercent', 'sortOrder', 'updatedAt'])
         && deal.keys().hasAll(['asin', 'name', 'unit', 'category', 'description', 'sortOrder', 'updatedAt'])
         && deal.asin is string && deal.asin.matches('^[A-Z0-9]{10}$') && deal.asin == dealId
         && deal.name is string && deal.name.size() > 0 && deal.name.size() <= 120
         && deal.unit is string && deal.unit.size() <= 60
         && deal.category is string && deal.category.size() > 0 && deal.category.size() <= 30
         && deal.description is string && deal.description.size() <= 300
+        && (!('imageUrl' in deal) || (deal.imageUrl is string && deal.imageUrl.size() <= 1000
+          && deal.imageUrl.matches('^https://(m\\.media-amazon\\.com|images-na\\.ssl-images-amazon\\.com|images-eu\\.ssl-images-amazon\\.com)/images/I/[A-Za-z0-9+_.,%~-]+\\.(jpg|jpeg|png|webp)$')))
+        && (!('sampleDiscountPercent' in deal) || (deal.sampleDiscountPercent is int
+          && deal.sampleDiscountPercent >= 0 && deal.sampleDiscountPercent <= 80))
         && deal.sortOrder is int
         && deal.updatedAt == request.time;
     }

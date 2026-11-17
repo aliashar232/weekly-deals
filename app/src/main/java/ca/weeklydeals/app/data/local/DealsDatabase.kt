@@ -60,7 +60,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.NearbyPlaceEntity::class,
         ca.weeklydeals.app.data.local.entity.OnboardingEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -192,10 +192,24 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Both version 10 layouts converge without rewriting any rows. */
+        val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_9_10.migrate(db)
+                val hasHours = db.query("PRAGMA table_info(resources)").use { cursor ->
+                    val name = cursor.getColumnIndexOrThrow("name")
+                    var found = false
+                    while (cursor.moveToNext()) if (cursor.getString(name) == "weeklyHours") found = true
+                    found
+                }
+                if (!hasHours) db.execSQL("ALTER TABLE resources ADD COLUMN weeklyHours TEXT")
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10,
+            MIGRATION_9_10, MIGRATION_10_11,
         )
 
         /**

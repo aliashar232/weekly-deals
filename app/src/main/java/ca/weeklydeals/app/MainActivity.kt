@@ -173,7 +173,8 @@ class MainActivity : ComponentActivity() {
             }
             val dictation: DictationViewModel = viewModel { DictationViewModel(container.speechDictation) }
             CompositionLocalProvider(LocalDictation provides dictation,
-                ca.weeklydeals.app.ui.voice.LocalVoiceMessaging provides remember(container) { container.voiceMessagingService }) {
+                ca.weeklydeals.app.ui.voice.LocalVoiceMessaging provides remember(container) { container.voiceMessagingService },
+                ca.weeklydeals.app.ui.entries.LocalSharedEntries provides container.sharedEntryStore) {
             WeeklyDealsTheme {
                 // Keyboard edits count as activity for the auto lock (#14).
                 ReportTyping(onTyping = autoLock::touch) {
@@ -220,6 +221,8 @@ class MainActivity : ComponentActivity() {
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
+                        getCoverVariantStore = { container.coverVariantStore },
+                        getWeatherRepository = { container.weatherRepository },
                         getCartRepository = { container.cartRepository },
                         getCheckoutSession = { container.checkoutSession },
                         getAssistantGateway = { container.assistantGateway },
@@ -359,6 +362,8 @@ fun WeeklyDealsApp(
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
+    getCoverVariantStore: () -> ca.weeklydeals.app.data.weather.CoverVariantStore? = { null },
+    getWeatherRepository: () -> ca.weeklydeals.app.data.weather.WeatherRepository? = { null },
     getCartRepository: () -> CartRepository? = { null },
     getCheckoutSession: () -> CheckoutSession? = { null },
     getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
@@ -426,6 +431,11 @@ fun WeeklyDealsApp(
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
+    // The disguise shown while locked. A new choice in Settings applies the next time the app locks.
+    val coverVariantStore = remember { getCoverVariantStore() }
+    val weatherRepository = remember { getWeatherRepository() }
+    var coverVariant by remember { mutableStateOf(coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS) }
+    var coverChoice by remember { mutableStateOf(coverVariant) }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
     var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
@@ -536,6 +546,8 @@ fun WeeklyDealsApp(
         viewingMessages = false
         trustedChatOpen = false
         screen = Screen.Cover
+        coverVariant = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+        coverChoice = coverVariant
         authViewModel.clearMessage()
         onLock()
     }
@@ -963,7 +975,7 @@ fun WeeklyDealsApp(
         onDispose { }
     }
     val hiddenScreen = screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)
-    val darkScreen = (screen == Screen.Cover && checkoutUrl == null) || (hiddenScreen && privateSettingsState.theme.isDark(isSystemInDarkTheme()))
+    val darkScreen = (screen == Screen.Cover && coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.DEALS && checkoutUrl == null) || (hiddenScreen && privateSettingsState.theme.isDark(isSystemInDarkTheme()))
     DisposableEffect(darkScreen) {
         onDarkScreenChanged(darkScreen)
         onDispose { }
@@ -1055,7 +1067,29 @@ fun WeeklyDealsApp(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
-                Screen.Cover -> if (checkoutUrl != null) {
+                Screen.Cover -> if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER) {
+                    // Same search state and the same onSearch as the Deals cover, so a typed code goes
+                    // through the same gate and a rejected one reads as "City not found".
+                    ca.weeklydeals.app.ui.cover.weather.WeatherCoverScreen(
+                        query = query,
+                        submittedQuery = submittedQuery,
+                        onQueryChange = {
+                            if (it != query && pendingPinSearch != null) invalidateCoverSearch()
+                            query = it
+                        },
+                        onSearch = ::onSearch,
+                        onClearSearch = {
+                            invalidateCoverSearch()
+                            query = ""
+                            submittedQuery = ""
+                        },
+                        repository = weatherRepository,
+                        signedIn = signedIn,
+                        onOpenAccount = { invalidateCoverSearch(); screen = Screen.CreateAccount },
+                        onSignOut = authViewModel::signOut,
+                        onResetPin = if (resetPin != null) ({ screen = Screen.ResetPin }) else null,
+                    )
+                } else if (checkoutUrl != null) {
                     CheckoutScreen(url = checkoutUrl!!, session = checkoutSession, onClose = { checkoutUrl = null })
                 } else CoverScreen(
                     onClearSearch = {
@@ -1124,6 +1158,7 @@ fun WeeklyDealsApp(
                         authViewModel.createAccount(email, password, inviteCode = inviteCode, role = role)
                     },
                     onLogin = authViewModel::logIn,
+                    onCoverChoice = if (coverVariantStore != null) ({ coverVariantStore.set(it) }) else null,
                     onForgotPassword = authViewModel::sendPasswordReset,
                     busy = authUi.busy,
                     message = authUi.message,
@@ -1141,9 +1176,12 @@ fun WeeklyDealsApp(
                         onDispose { journalOwner.viewModelStore.clear() }
                     }
                     val repository = remember { getNoteRepository() }
+                    val entrySharing = ca.weeklydeals.app.ui.entries.LocalSharedEntries.current
                     val journal = if (repository != null) {
                         viewModel<SecurityEventsViewModel>(viewModelStoreOwner = journalOwner) {
-                            SecurityEventsViewModel(repository)
+                            SecurityEventsViewModel(repository) { id ->
+                                checkNotNull(entrySharing).confirmDeletion(id)
+                            }
                         }
                     } else null
                     val journalState = journal?.state?.collectAsStateWithLifecycle()?.value
@@ -1272,7 +1310,7 @@ fun WeeklyDealsApp(
                     onCreateDocumentInvite = { documentModel?.createInvite() },
                     onAcceptDocumentInvite = { documentModel?.acceptInvite(it) },
                     onRefreshDocuments = { documentModel?.refresh() },
-                    onShareDocument = { id, case -> documentModel?.share(id, case) },
+                    onShareDocument = { id, case, trusted -> documentModel?.share(id, case, trusted) },
                     onRevokeDocument = { documentModel?.revoke(it) },
                     onPreviewDocument = { documentModel?.preview(it) },
                     onPreviewSharedDocument = { documentModel?.previewShared(it) },
@@ -1338,6 +1376,11 @@ fun WeeklyDealsApp(
                             onErased = {}, // Completion is owned above even if this page is disposed.
                             onChangePin = change,
                             onAlertCode = alert,
+                            coverVariant = coverChoice,
+                            onCoverVariantChange = { choice ->
+                                coverVariantStore?.set(choice)
+                                coverChoice = choice
+                            },
                             modifier = modifier,
                             soundListening = listeningStatus,
                             onSoundListeningChange = onSoundListeningChange,
@@ -1585,6 +1628,19 @@ fun WeeklyDealsApp(
                             TrustedDashboardViewModel(gateway)
                         }
                     } else null
+                    var trustedDocumentsOpen by remember { mutableStateOf(false) }
+                    val trustedDocumentContext = LocalContext.current.applicationContext
+                    val trustedSharing = remember { getDocumentSharing() }
+                    val trustedDocuments = if (trustedSharing != null) {
+                        viewModel<DocumentsViewModel>(viewModelStoreOwner = trustedOwner) {
+                            DocumentsViewModel(trustedDocumentContext, null, trustedSharing, getCurrentRole)
+                        }
+                    } else null
+                    val trustedDocumentsState = trustedDocuments?.state?.collectAsStateWithLifecycle()?.value
+                        ?: DocumentsUiState(role = Role.TRUSTED, error = UiText.Resource(R.string.hidden_root_document_sharing_is_unavailable_50db96))
+                    BackHandler(enabled = trustedDocumentsOpen) {
+                        if (trustedDocumentsState.preview != null) trustedDocuments?.closePreview() else trustedDocumentsOpen = false
+                    }
                     val dashboardState = dashboard?.state?.collectAsStateWithLifecycle()?.value
                         ?: TrustedDashboardUiState(
                             loading = false,
@@ -1610,6 +1666,22 @@ fun WeeklyDealsApp(
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                    } else if (trustedDocumentsOpen) {
+                        DocumentsScreen(
+                            state = trustedDocumentsState,
+                            pendingUri = null,
+                            onPick = {},
+                            onImport = { _, _, _ -> },
+                            onCreateInvite = {},
+                            onAcceptInvite = {},
+                            onRefresh = { trustedDocuments?.refresh() },
+                            onShare = { _, _, _ -> },
+                            onRevoke = {},
+                            onPreview = {},
+                            onPreviewShared = { trustedDocuments?.previewShared(it) },
+                            onClosePreview = { trustedDocuments?.closePreview() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     } else {
                         TrustedDashboardScreen(
                             medicalAlertsContent = medicalAlertsContent?.let { content -> { back -> content(false, back) } },
@@ -1617,6 +1689,7 @@ fun WeeklyDealsApp(
                             onRefresh = { dashboard?.refresh() },
                             onSelectPerson = { dashboard?.selectPerson(it) },
                             onAcknowledgeAlert = { dashboard?.acknowledgeAlert(it) },
+                            onOpenDocuments = { trustedDocuments?.refresh(); trustedDocumentsOpen = true },
                             onBack = { dashboard?.clearSelection() },
                             onOpenMessages = { conversationId ->
                                 selectedChatThreadId = conversationId
@@ -1689,7 +1762,7 @@ fun WeeklyDealsApp(
                                 onCreateInvite = {},
                                 onAcceptInvite = { documents?.acceptInvite(it) },
                                 onRefresh = { documents?.refresh() },
-                                onShare = { _, _ -> },
+                                onShare = { _, _, _ -> },
                                 onRevoke = {},
                                 onPreview = {},
                                 onPreviewShared = { documents?.previewShared(it) },

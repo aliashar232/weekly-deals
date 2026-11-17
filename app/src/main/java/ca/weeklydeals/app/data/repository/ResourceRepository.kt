@@ -172,6 +172,33 @@ public class ResourceRepository(
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
+            ResourceEntity(
+                id = "default-lurana",
+                name = "Lurana Shelter — emergency line",
+                category = ResourceCategory.SHELTER,
+                phone = "780-424-5875",
+                website = "https://www.cssalberta.ca/Our-Services/Domestic-Abuse-Shelters-Support/Lurana-Shelter",
+                open24h = true,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-legal-aid-alberta",
+                name = "Legal Aid Alberta — phone applications",
+                category = ResourceCategory.LEGAL,
+                phone = "1-866-845-3425",
+                website = "https://www.legalaid.ab.ca/contact/",
+                weeklyHours = "1-5 08:15-16:15",
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-drop-in-cmha-edmonton",
+                name = "Drop-in Counselling — CMHA Edmonton",
+                category = ResourceCategory.COUNSELLING,
+                address = "10232 106 St, Edmonton, AB",
+                website = "https://www.dropinyeg.ca/locations/",
+                weeklyHours = "2 12:00-15:00",
+                source = ResourceSource.DEFAULT,
+            ),
         )
     }
 }

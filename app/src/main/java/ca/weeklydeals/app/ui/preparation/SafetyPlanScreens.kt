@@ -283,12 +283,24 @@ private fun StepFields(
 }
 
 @Composable
+private fun PlanSafeToStayBadge(state: SafetyPlanState, phone: String) {
+    val number = ContactRepository.normalizePhone(phone)
+    val contact = state.trusted.singleOrNull { it.phoneE164 == number }
+    if (contact?.safeToStay == ca.weeklydeals.app.data.local.entity.SafeToStay.YES) {
+        ca.weeklydeals.app.ui.dashboard.SafeToStayBadge(Modifier.testTag("planSafeToStay"))
+    }
+}
+
+@Composable
 private fun PeopleEditor(state: SafetyPlanState, model: SafetyPlanViewModel, links: SafetyPlanLinks) {
     var choosingTrusted by remember { mutableStateOf(false) }
     var confirmingPhone by remember { mutableStateOf(false) }
     state.contacts.forEach { person ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("${person.name}: ${person.phone}", Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("${person.name}: ${person.phone}")
+                PlanSafeToStayBadge(state, person.phone)
+            }
             TextButton(onClick = { model.removeContact(person.id) }, modifier = Modifier.testTag("planRemove-${person.id}")) {
                 Text(stringResource(R.string.safety_plan_remove))
             }
@@ -403,6 +415,7 @@ private fun MyPlanScreen(
         PlanMessage(state.message)
         state.contacts.forEach { person ->
             CallRow("${person.name}: ${person.phone}", "planCall-${person.id}") { onCall(person.phone) }
+            PlanSafeToStayBadge(state, person.phone)
         }
         CrisisLineRows(onCall)
         HorizontalDivider()

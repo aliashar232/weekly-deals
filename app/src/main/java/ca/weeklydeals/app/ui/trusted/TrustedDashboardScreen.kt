@@ -87,6 +87,7 @@ fun TrustedDashboardScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     onAcknowledgeAlert: (alertId: String) -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
     medicalAlertsContent: (@Composable (() -> Unit) -> Unit)? = null,
     mapContent: AdminMapContent = { pins, mapModifier -> AdminMap(pins, mapModifier) },
 ) {
@@ -132,7 +133,8 @@ fun TrustedDashboardScreen(
         medicalAlertsContent?.let { TextButton(onClick = { showMedical = true }) { Text("Active alert medical information") } }
         if (selected != null) {
             PersonDetail(person = selected, state = state, onOpenMessages = onOpenMessages,
-                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh, mapContent = mapContent)
+                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh, mapContent = mapContent,
+                onOpenDocuments = onOpenDocuments)
         } else {
             PeopleList(state = state, onRefresh = onRefresh, onSelectPerson = onSelectPerson)
         }
@@ -216,6 +218,7 @@ private fun PersonDetail(
     onAcknowledgeAlert: (String) -> Unit,
     onRefresh: () -> Unit,
     mapContent: AdminMapContent,
+    onOpenDocuments: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -250,6 +253,14 @@ private fun PersonDetail(
                 ) {
                     Text(stringResource(R.string.trusted_message))
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenDocuments,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedDocuments"),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(stringResource(R.string.documents_shared_with_me))
+                }
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -260,6 +271,7 @@ private fun PersonDetail(
         Text(stringResource(R.string.trusted_shared_heading), color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.trusted_shared_explanation), color = DealsMuted, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
+        ca.weeklydeals.app.ui.entries.ReceivedEntries(person.conversationId, person.survivorUid)
         if (person.sharedFields.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth().testTag("trustedNothingShared"),

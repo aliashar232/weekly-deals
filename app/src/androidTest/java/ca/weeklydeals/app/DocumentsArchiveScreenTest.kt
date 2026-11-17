@@ -26,7 +26,7 @@ class DocumentsArchiveScreenTest {
             DocumentsScreen(DocumentsUiState(documents = listOf(document), role = Role.SURVIVOR,
                 verifiedIds = setOf(document.id), cases = listOf(DocumentCase("case", "authorized-admin"))),
                 android.net.Uri.parse("content://fictional/document"), {}, { _, _, _ -> }, {}, {}, {},
-                onShare = { _, _ -> shared = true }, onRevoke = { revoked = true },
+                onShare = { _, _, _ -> shared = true }, onRevoke = { revoked = true },
                 onPreview = {}, onPreviewShared = {}, onClosePreview = {})
         } }
         ui.onNodeWithTag("privateDocumentImport").performScrollTo().assertIsSelected().performClick()
@@ -39,7 +39,7 @@ class DocumentsArchiveScreenTest {
         ui.setContent { WeeklyDealsTheme {
             DocumentsScreen(DocumentsUiState(documents = listOf(document), role = Role.SURVIVOR,
                 cases = listOf(DocumentCase("case", "authorized-admin"))), null, {}, { _, _, _ -> }, {}, {}, {},
-                onShare = { id, case -> assertEquals("document", id); assertEquals("authorized-admin", case.partnerUid); shared = true },
+                onShare = { id, case, _ -> assertEquals("document", id); assertEquals("authorized-admin", case?.partnerUid); shared = true },
                 onRevoke = {}, onPreview = {}, onPreviewShared = {}, onClosePreview = {})
         } }
         ui.onNodeWithTag("shareDocument-document").performScrollTo().assertIsOff().performClick()
@@ -53,7 +53,7 @@ class DocumentsArchiveScreenTest {
         ui.setContent { WeeklyDealsTheme {
             DocumentsScreen(DocumentsUiState(documents = listOf(document), role = Role.ADMIN,
                 shared = listOf(SharedDocument("shared", "owner", "authorized.pdf", "application/pdf", "LEGAL", "case", "path", "wrapped"))),
-                null, {}, { _, _, _ -> }, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+                null, {}, { _, _, _ -> }, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {})
         } }
         ui.onNodeWithText("authorized.pdf").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("fictional.txt").assertDoesNotExist()

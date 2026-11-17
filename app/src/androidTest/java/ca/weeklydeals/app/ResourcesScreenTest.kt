@@ -18,6 +18,23 @@ import org.junit.runner.RunWith
 class ResourcesScreenTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun openNowShowsTwentyFourHourServicesAndHidesUnknownHours() {
+        val verified = ResourceRepository.DEFAULTS.filter { it.id in setOf("default-winhouse", "default-victim-services") }
+        ui.setContent {
+            WeeklyDealsTheme {
+                ResourcesScreen(ResourcesUiState(directory = verified, isLoading = false), onRefresh = {}, onRetry = {})
+            }
+        }
+        val list = ui.onNodeWithTag("resourcesList")
+        list.performScrollToNode(hasTestTag("resource-default-victim-services"))
+        ui.onNodeWithText("Hours unknown").assertIsDisplayed()
+        list.performScrollToNode(hasTestTag("resourcesOpenNow"))
+        ui.onNodeWithTag("resourcesOpenNow").performClick()
+        list.performScrollToNode(hasTestTag("resource-default-winhouse"))
+        ui.onNodeWithText("Available 24/7").assertIsDisplayed()
+        ui.onNodeWithTag("resource-default-victim-services").assertDoesNotExist()
+    }
+
     @Test fun demoGroupedServicesOpenDialerAndWebsite() {
         val intents = mutableListOf<Intent>()
         ui.setContent {

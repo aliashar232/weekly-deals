@@ -38,6 +38,53 @@ const asAdminWithoutMfa = () =>
 const asSignedOut = () => testEnv.unauthenticatedContext().firestore();
 const asTrusted = (uid: string) => testEnv.authenticatedContext(uid, { role: "trusted" }).firestore();
 
+describe("selected encrypted journal entries", () => {
+  const path = (trusted: string) => `conversations/${ALICE}:${trusted}/sharedEntries/${ALICE}/entries`;
+  const encrypted = "A".repeat(64);
+  const share = (recipientUid: string) => ({
+    ownerUid: ALICE, entryId: "chosen", recipientUid, body: encrypted, sharedAt: serverTimestamp(),
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const recipient of [BOB, CAROL]) {
+        await db.doc(`conversations/${ALICE}:${recipient}`).set({ members: [ALICE, recipient] });
+        await db.doc(`pairings/${ALICE}:${recipient}`).set({ survivorUid: ALICE, trustedUid: recipient, status: "accepted" });
+      }
+    });
+  });
+
+  it("only returns the selected ciphertext to the chosen contact and removes it on unshare", async () => {
+    const owner = asSurvivor(ALICE).doc(`${path(BOB)}/chosen`);
+    await assertSucceeds(owner.set(share(BOB)));
+    await assertSucceeds(asSurvivor(ALICE).doc(`${path(CAROL)}/chosen`).set(share(CAROL)));
+    const received = await assertSucceeds(asTrusted(BOB).collection(path(BOB)).get());
+    expect(received.docs.map((doc) => [doc.id, doc.get("body")])).toEqual([["chosen", encrypted]]);
+    await assertFails(asTrusted(CAROL).collection(path(BOB)).get());
+    await assertFails(asAdmin().doc(owner.path).get());
+    await assertFails(asSignedOut().doc(owner.path).get());
+    await assertFails(asTrusted(BOB).doc(owner.path).delete());
+    await assertSucceeds(owner.delete());
+    expect((await assertSucceeds(asTrusted(BOB).collection(path(BOB)).get())).empty).toBe(true);
+    expect((await assertSucceeds(asTrusted(CAROL).collection(path(CAROL)).get())).size).toBe(1);
+  });
+
+  it("rejects wrong-recipient and plaintext fields and rechecks pairing on read and write", async () => {
+    const owner = asSurvivor(ALICE).doc(`${path(BOB)}/chosen`);
+    await assertFails(owner.set(share(CAROL)));
+    await assertFails(owner.set({ ...share(BOB), title: "private" }));
+    await assertFails(asTrusted(BOB).doc(owner.path).set(share(BOB)));
+    await assertSucceeds(owner.set(share(BOB)));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`pairings/${ALICE}:${BOB}`).delete();
+    });
+    await assertFails(asTrusted(BOB).doc(owner.path).get());
+    await assertFails(owner.set(share(BOB)));
+    await assertSucceeds(owner.delete());
+  });
+});
+
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
@@ -299,6 +346,15 @@ describe("sharedDocs", () => {
   it("lets the owner and an allowed uid read a shared doc", async () => {
     await assertSucceeds(asSurvivor(ALICE).doc("sharedDocs/doc-1").get());
     await assertSucceeds(asTrusted(BOB).doc("sharedDocs/doc-1").get());
+  });
+
+  it("keeps a case document from a listed non-admin unless they hold a wrapped key (29.3)", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("sharedDocs/case-doc").set({ ownerUid: ALICE, allowedUids: [BOB], caseId: "c1" });
+      await context.firestore().doc("sharedDocs/trusted-doc").set({ ownerUid: ALICE, allowedUids: [BOB], caseId: "c1", trustedKeys: { [BOB]: "x" } });
+    });
+    await assertFails(asTrusted(BOB).doc("sharedDocs/case-doc").get());
+    await assertSucceeds(asTrusted(BOB).doc("sharedDocs/trusted-doc").get());
   });
 
   it("stops a stranger or signed-out caller reading a shared doc", async () => {

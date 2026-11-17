@@ -27,9 +27,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Lives only for the unlocked session; records persist in the encrypted Room store. */
-class SecurityEventsViewModel(private val noteRepository: NoteRepository) : ViewModel() {
+class SecurityEventsViewModel(
+    private val noteRepository: NoteRepository,
+    private val confirmCloudDeletion: (suspend (String) -> Unit)? = null,
+) : ViewModel() {
     private val notes = MutableStateFlow<List<NoteEntity>>(emptyList())
     private val mutableState = MutableStateFlow(NotesIncidentsUiState(isLoading = true))
     val state = mutableState.asStateFlow()
@@ -92,10 +96,10 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
     ) {
         if (state.value.isSaving) return
         if (draft.body.isBlank()) {
-            mutableState.update { it.copy(actionError = UiText.Resource(R.string.hidden_add_some_details_before_saving_0f3f)) }
+            mutableState.update { it.copy(failedDeletionId = null, actionError = UiText.Resource(R.string.hidden_add_some_details_before_saving_0f3f)) }
             return
         }
-        mutableState.update { it.copy(isSaving = true, actionError = null) }
+        mutableState.update { it.copy(isSaving = true, actionError = null, failedDeletionId = null) }
         viewModelScope.launch {
             val photos = mutableListOf<NotePhotoInput>()
             try {
@@ -133,7 +137,7 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                mutableState.update { it.copy(actionError = UiText.Resource(R.string.hidden_could_not_open_this_photo_eaac)) }
+                mutableState.update { it.copy(failedDeletionId = null, actionError = UiText.Resource(R.string.hidden_could_not_open_this_photo_eaac)) }
             }
         }
     }
@@ -150,8 +154,24 @@ class SecurityEventsViewModel(private val noteRepository: NoteRepository) : View
 
     fun deleteEntry(id: String) {
         if (state.value.isSaving) return
-        mutableState.update { it.copy(isSaving = true, actionError = null) }
+        mutableState.update { it.copy(isSaving = true, actionError = null, failedDeletionId = null) }
         viewModelScope.launch {
+            if (confirmCloudDeletion != null) {
+                val confirmed = try {
+                    withTimeoutOrNull(20_000) { confirmCloudDeletion.invoke(id); true } ?: false
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    false
+                }
+                if (!confirmed) {
+                    mutableState.update {
+                        it.copy(isSaving = false, failedDeletionId = id,
+                            actionError = UiText.Resource(R.string.entry_cloud_delete_failed))
+                    }
+                    return@launch
+                }
+            }
             try {
                 noteRepository.delete(id)
                 mutableState.update { it.copy(isSaving = false) }

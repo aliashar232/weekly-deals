@@ -57,7 +57,7 @@
     <string name="hjc_photo_open_error">This photo could not be opened.</string>
     <string name="hjc_photo_preview_description">Attached photo preview</string>
     <string name="hjc_close">Close</string>
-    <string name="hjc_notes_privacy">Notes and attached photos stay on this device in your encrypted private store. They are not synced or shared.</string>
+    <string name="hjc_notes_privacy">Your journal stays encrypted on this device. You can explicitly share an encrypted copy of an entry’s text with a paired contact. Photos stay on this device.</string>
     <string name="hjc_notes_loading">Loading your entries...</string>
     <string name="hjc_notes_load_title">Couldn\'t load your entries</string>
     <string name="hjc_notes_empty">No notes yet</string>

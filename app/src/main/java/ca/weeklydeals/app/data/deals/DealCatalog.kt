@@ -18,9 +18,9 @@ data class GroceryDeal(
 )
 
 enum class DealOrigin(val label: String) {
-    LIVE("Live deals"),
+    LIVE("Online collection"),
     CACHE("Saved deals · offline"),
-    DEMO("Sample deals"),
+    DEMO("Bundled collection"),
 }
 
 data class DealLoadResult(val deals: List<GroceryDeal>, val origin: DealOrigin)

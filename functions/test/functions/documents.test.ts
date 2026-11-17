@@ -48,6 +48,52 @@ const storageRef = (c: Client, path: string) => ref(getStorage(c.app, "gs://demo
 const metadata = (docId: string, caseId: string) => ({ docId, caseId, wrappedKey: randomBytes(64).toString("base64"),
   fileName: "fictional.txt", mimeType: "text/plain", category: "LEGAL" });
 
+describe("documents shared with paired trusted contacts (29.3)", () => {
+  async function upload(uid: string) {
+    const docId = randomUUID();
+    await uploadBytes(storageRef(owner, `shared/${uid}/${docId}`), randomBytes(64), { contentType: "application/octet-stream" });
+    return docId;
+  }
+  const wrapped = () => randomBytes(64).toString("base64");
+  const trustedMeta = (docId: string, trustedKeys: Record<string, string>) =>
+    ({ docId, trustedKeys, fileName: "fictional.txt", mimeType: "text/plain", category: "LEGAL" });
+  async function pairTrusted(uid: string) {
+    const trustedUid = await signInAs(stranger, "document-trusted", "trusted");
+    await adminDb().doc(`pairings/${uid}:${trustedUid}`).set({ survivorUid: uid, trustedUid, status: "accepted" });
+    return trustedUid;
+  }
+
+  it("lets a paired trusted contact and the admin open the same document", async () => {
+    const pairing = await pair();
+    const trustedUid = await pairTrusted(pairing.uid);
+    const docId = await upload(pairing.uid);
+    await httpsCallable(owner.functions, "publishSharedDocument")({ ...metadata(docId, pairing.caseId), trustedKeys: { [trustedUid]: wrapped() } });
+    const row = (await getDoc(doc(getFirestore(stranger.app), "sharedDocs", docId))).data()!;
+    expect(row.allowedUids).toEqual([pairing.adminUid, trustedUid]);
+    await expect(getBytes(storageRef(stranger, `shared/${pairing.uid}/${docId}`))).resolves.toBeDefined();
+    await expect(getBytes(storageRef(admin, `shared/${pairing.uid}/${docId}`))).resolves.toBeDefined();
+  });
+
+  it("shares with a trusted contact without any support case, and revoking ends access", async () => {
+    const uid = await signInAs(owner, "document-owner", "survivor");
+    const trustedUid = await pairTrusted(uid);
+    const docId = await upload(uid);
+    await httpsCallable(owner.functions, "publishSharedDocument")(trustedMeta(docId, { [trustedUid]: wrapped() }));
+    await expect(getBytes(storageRef(stranger, `shared/${uid}/${docId}`))).resolves.toBeDefined();
+    await httpsCallable(owner.functions, "revokeSharedDocument")({ docId });
+    await expect(getDoc(doc(getFirestore(stranger.app), "sharedDocs", docId))).rejects.toMatchObject({ code: "permission-denied" });
+  });
+
+  it("refuses an unpaired uid and a share with no recipient", async () => {
+    const uid = await signInAs(owner, "document-owner", "survivor");
+    const unpaired = await signInAs(stranger, "document-stranger", "trusted");
+    const docId = await upload(uid);
+    await expectCallableError(httpsCallable(owner.functions, "publishSharedDocument")(trustedMeta(docId, { [unpaired]: wrapped() })), "permission-denied");
+    await expectCallableError(httpsCallable(owner.functions, "publishSharedDocument")(trustedMeta(docId, {})), "invalid-argument");
+    await expect(getBytes(storageRef(stranger, `shared/${uid}/${docId}`))).rejects.toMatchObject({ code: "storage/unauthorized" });
+  });
+});
+
 describe("encrypted documents and owner-approved support-case access", () => {
   it("lets a paired admin access only an explicitly shared encrypted document and revokes access", async () => {
     const pairing = await pair(true);

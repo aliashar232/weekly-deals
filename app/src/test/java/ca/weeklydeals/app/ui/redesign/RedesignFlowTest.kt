@@ -32,6 +32,7 @@ import java.io.File
 class RedesignFlowTest {
     @get:Rule val ui = createComposeRule()
 
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
     @Before fun configurePhotos() {
         val engine = FakeImageLoaderEngine.Builder().default(ColorImage(android.graphics.Color.rgb(245, 240, 229)))
         val directory = System.getenv("WEEKLY_DEALS_PHOTO_FIXTURES")?.takeIf { it.isNotBlank() }?.let(::File)

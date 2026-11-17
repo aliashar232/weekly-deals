@@ -7,16 +7,19 @@ import ca.weeklydeals.app.data.local.DealsDatabase
 import ca.weeklydeals.app.data.local.entity.NoteType
 import ca.weeklydeals.app.data.repository.NoteRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +61,30 @@ class SecurityEventsViewModelTest {
         store.clear()
         Dispatchers.resetMain()
         db.close()
+    }
+
+    @Test
+    fun `failed cloud cleanup preserves entry and successful retry deletes it`() = runTest {
+        val saved = repository.create(NoteType.SECURITY_EVENT, "Fictional", "Private test body")
+        val serverConfirmed = CompletableDeferred<Unit>()
+        var attempts = 0
+        val guarded = SecurityEventsViewModel(repository) { id ->
+            assertEquals(saved.id, id)
+            if (++attempts == 1) error("Offline")
+            serverConfirmed.await()
+        }
+        store.put("guarded", guarded)
+        guarded.deleteEntry(saved.id)
+        advanceUntilIdle()
+        assertEquals(saved, repository.get(saved.id))
+        assertEquals(UiText.Resource(R.string.entry_cloud_delete_failed), guarded.state.value.actionError)
+        guarded.deleteEntry(saved.id)
+        runCurrent()
+        assertTrue(guarded.state.value.isSaving)
+        serverConfirmed.complete(Unit)
+        runCurrent()
+        assertEquals(null, repository.observe(saved.id).first { it == null })
+        assertEquals(2, attempts)
     }
 
     @Test

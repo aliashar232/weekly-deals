@@ -44,4 +44,5 @@ object CloudFunctions {
 
     /** `{ alertId }`, trusted only, for an alert the caller received (44.1/45.2). */
     const val ACKNOWLEDGE_ALERT = "acknowledgeAlert"
+    const val DELETE_SHARED_JOURNAL_ENTRY = "deleteSharedJournalEntry"
 }

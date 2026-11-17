@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "entries",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "ownerUid", "order": "ASCENDING" },
+        { "fieldPath": "entryId", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "pairings",
       "queryScope": "COLLECTION",
       "fields": [

@@ -121,7 +121,7 @@ internal fun CoverCartContent(
             colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
         ) { Text("Check out on Amazon", fontWeight = FontWeight.SemiBold) }
         Text(
-            "You'll sign in to Amazon.ca to see today's prices and pay.",
+            "Sample discounts are fictional. Amazon.ca confirms the actual price before you pay.",
             color = DealsMuted,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,

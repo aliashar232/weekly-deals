@@ -6,7 +6,7 @@ The private survivor dashboard groups the existing features under Safety, People
 
 ## Shopping data and checkout
 
-The existing story 53–55 branches supply ASIN validation, the public catalog model, a separate Room cart database, bounded quantities, checkout links and a private WebView session. The new client reads `shoppingCatalog`, leaving `deals` and older installed apps' grocery data untouched. Only administrators can maintain shopping products. The first collection uses the three products already supplied by the shopping branches. Adding more products is a catalog task, not an app release.
+The existing story 53–55 branches supply ASIN validation, the public catalog model, a separate Room cart database, bounded quantities, checkout links and a private WebView session. The new client reads `shoppingCatalog`, leaving `deals` and older installed apps' grocery data untouched. Only administrators can maintain shopping products. The collection now contains 72 products across six categories, with genuine Amazon photo URLs and explicitly fictional sample offer percentages. See DEALS_CATALOG_72.md for provenance and display details. Adding more products is a catalog task, not an app release.
 
 Checkout opens Amazon.ca inside Weekly Deals. The customer signs in to their own Amazon account and Amazon handles price, availability, shipping, payment and confirmation. Weekly Deals cannot confirm an order or place one automatically. The existing browser session cleanup remains in place. No real order or payment was made during testing; a completed purchase has not been verified.
 

@@ -231,7 +231,7 @@ private fun PremiumProductCard(product: GroceryDeal, saved: Boolean, onSaved: ()
     Surface(modifier.testTag("dealCard_${product.id}").animateContentSize(), color = ShopCream, shape = RoundedCornerShape(21.dp)) {
         Column {
             Box {
-                ProductPhoto(product, Modifier.fillMaxWidth().height(160.dp).clickable(role = Role.Button, onClick = onView))
+                ProductPhoto(product, Modifier.fillMaxWidth().height(160.dp).clickable(role = Role.Button, onClick = onView).semantics { contentDescription = "View ${product.name} on Amazon" })
                 if (product.sampleDiscountPercent > 0) Surface(color = ShopInk, shape = RoundedCornerShape(bottomEnd = 12.dp), modifier = Modifier.align(Alignment.TopStart)) {
                     Text("Sample ${product.sampleDiscountPercent}% off", color = ShopCream, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }

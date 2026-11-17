@@ -96,6 +96,7 @@ data class NotesIncidentsUiState(
     val actionError: UiText? = null,
     val savedRevision: Int = 0,
     val photoPreview: JournalPhotoPreview? = null,
+    val failedDeletionId: String? = null,
 )
 
 data class JournalEntryDraft(
@@ -124,6 +125,15 @@ fun NotesIncidentsScreen(
     var showNewForm by remember { mutableStateOf(false) }
     var editEntry by remember { mutableStateOf<JournalEntryUiModel?>(null) }
     var pendingDelete by remember { mutableStateOf<JournalEntryUiModel?>(null) }
+    val sharedEntries = ca.weeklydeals.app.ui.entries.LocalSharedEntries.current
+    var sharing by remember { mutableStateOf<JournalEntryUiModel?>(null) }
+    sharing?.let { entry ->
+        if (sharedEntries != null) ca.weeklydeals.app.ui.entries.ShareEntryDialog(
+            sharedEntries,
+            ca.weeklydeals.app.data.remote.SharedEntry(entry.id, entry.type, entry.title, entry.body),
+            onDismiss = { sharing = null },
+        )
+    }
     val visibleEntries = remember(state.entries, filter) {
         state.entries
             .filter { entry ->
@@ -175,7 +185,7 @@ fun NotesIncidentsScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
-        if (state.actionError != null && !showNewForm && editEntry == null) {
+        if (state.actionError != null && state.failedDeletionId == null && !showNewForm && editEntry == null) {
             Text(state.actionError.asString(), color = DealsDanger)
         }
 
@@ -198,7 +208,13 @@ fun NotesIncidentsScreen(
                         onEdit = { editEntry = entry },
                         onDelete = { pendingDelete = entry },
                         onViewPhoto = onViewPhoto,
+                        onShare = if (sharedEntries != null) ({ sharing = entry }) else null,
                     )
+                    if (state.failedDeletionId == entry.id) {
+                        state.actionError?.let {
+                            Text(it.asString(), color = DealsDanger, modifier = Modifier.testTag("journalDeletionFailed"))
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                 }
             }
@@ -230,7 +246,12 @@ fun NotesIncidentsScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(if (entry.type == NoteType.SECURITY_EVENT) stringResource(R.string.hjc_delete_incident) else stringResource(R.string.hjc_delete_note)) },
-            text = { Text(stringResource(R.string.hjc_delete_description)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.hjc_delete_description))
+                    if (sharedEntries != null) Text(stringResource(R.string.entry_delete_sharing_notice))
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = { onDeleteEntry(entry.id); pendingDelete = null },
@@ -347,6 +368,7 @@ private fun JournalEntryCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onViewPhoto: (String) -> Unit,
+    onShare: (() -> Unit)?,
 ) {
     val incident = entry.type == NoteType.SECURITY_EVENT
     Surface(
@@ -410,6 +432,11 @@ private fun JournalEntryCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            onShare?.let {
+                TextButton(onClick = it, modifier = Modifier.testTag("shareJournalEntry_${entry.id}")) {
+                    Text(stringResource(R.string.manage_entry_sharing))
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.hjc_edit)) }
                 TextButton(onClick = onDelete, modifier = Modifier.testTag("deleteJournalEntry_${entry.id}")) {

@@ -448,11 +448,12 @@ private fun TrustedContactCard(
                 Text(it, color = DealsMuted, fontSize = 12.sp)
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.hjc_can_offer_stay, contact.safeToStay.toLabel()),
-                color = DealsMuted,
-                fontSize = 12.sp,
-            )
+            if (contact.safeToStay == SafeToStay.YES) {
+                SafeToStayBadge()
+            } else {
+                Text(stringResource(R.string.hjc_can_offer_stay, contact.safeToStay.toLabel()),
+                    color = DealsMuted, fontSize = 12.sp)
+            }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

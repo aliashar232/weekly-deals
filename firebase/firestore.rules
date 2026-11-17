@@ -129,6 +129,10 @@ service cloud.firestore {
     // rules cannot hide single fields, so private fields added later (display name,
     // push tokens) must go in a separate owner-only document, not here.
     match /users/{uid} {
+      match /journalEntryDeletions/{entryId} {
+        allow get: if isUser(uid);
+        allow list, write: if false;
+      }
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if isUser(uid)
         && request.resource.data.keys().hasOnly(['role', 'createdAt'])
@@ -168,7 +172,8 @@ service cloud.firestore {
     // Documents a survivor shares with trusted contacts; owner plus allowedUids only (design doc 3.3.3.d).
     match /sharedDocs/{docId} {
       allow read: if isUser(resource.data.ownerUid) ||
-        (isListed(resource.data.allowedUids) && (!("caseId" in resource.data) || documentRole('admin')));
+        (isListed(resource.data.allowedUids) && (!("caseId" in resource.data) || documentRole('admin')
+          || request.auth.uid in resource.data.get('trustedKeys', {})));
       // The callable verifies support-case authorization and wrapped keys before publishing.
       allow write: if false;
     }
@@ -205,6 +210,37 @@ service cloud.firestore {
           && request.resource.data.sentAt == request.time
           && validMessageExpiry(request.resource.data);
         allow update, delete: if false;
+      }
+
+      // Revocable journal snapshots, separate from append-only messages and their inbox.
+      match /sharedEntries/{ownerUid}/entries/{entryId} {
+        function deletionStarted() {
+          return exists(/databases/$(database)/documents/users/$(ownerUid)/journalEntryDeletions/$(entryId));
+        }
+        function selectedRecipient(uid) {
+          return conversationId == ownerUid + ':' + uid
+            && isTrustedPair(ownerUid, uid)
+            && isMember(conversationId);
+        }
+        allow read: if isUser(ownerUid)
+          || (documentRole('trusted') && selectedRecipient(request.auth.uid));
+        allow create, update: if isUser(ownerUid) && documentRole('survivor')
+          && isMember(conversationId)
+          && !deletionStarted()
+          && !get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('cloudErasePending', false)
+          && request.resource.data.keys().hasOnly(['ownerUid', 'entryId', 'recipientUid', 'body', 'sharedAt'])
+          && request.resource.data.keys().hasAll(['ownerUid', 'entryId', 'recipientUid', 'body', 'sharedAt'])
+          && request.resource.data.ownerUid == ownerUid
+          && request.resource.data.entryId == entryId
+          && entryId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && request.resource.data.recipientUid is string
+          && selectedRecipient(request.resource.data.recipientUid)
+          && request.resource.data.body is string
+          && request.resource.data.body.matches('^[A-Za-z0-9+/]+={0,2}$')
+          && request.resource.data.body.size() >= 40
+          && request.resource.data.body.size() <= 65536
+          && request.resource.data.sharedAt == request.time;
+        allow delete: if isUser(ownerUid);
       }
     }
 

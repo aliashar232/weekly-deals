@@ -15,7 +15,7 @@ import ca.weeklydeals.app.ui.export.EvidenceExportRoute
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
 import ca.weeklydeals.app.data.sound.ListeningStatus
 
-private enum class SettingsPage { Home, SosMessage, History, Language, Theme, Trigger, Microphone, Export, Erase }
+private enum class SettingsPage { Home, SosMessage, History, Language, Theme, Trigger, Microphone, Export, Disguise, Erase }
 
 @Composable
 fun PrivateSettingsNavigation(
@@ -32,6 +32,8 @@ fun PrivateSettingsNavigation(
     phraseListening: ListeningStatus = ListeningStatus.Off,
     onPhraseListeningChange: (Boolean) -> Unit = {},
     notes: NoteRepository? = null,
+    coverVariant: ca.weeklydeals.app.data.weather.CoverVariant = ca.weeklydeals.app.data.weather.CoverVariant.DEALS,
+    onCoverVariantChange: (ca.weeklydeals.app.data.weather.CoverVariant) -> Unit = {},
 ) {
     var page by remember { mutableStateOf(SettingsPage.Home) }
     BackHandler(page != SettingsPage.Home) { page = SettingsPage.Home }
@@ -43,7 +45,9 @@ fun PrivateSettingsNavigation(
             SettingsPage.Home -> SprintSettingsScreen(onChangePin, onAlertCode, { page = SettingsPage.SosMessage },
                 { page = SettingsPage.History }, { page = SettingsPage.Language }, { page = SettingsPage.Theme },
                 { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f),
-                onExportEvidence = { page = SettingsPage.Export })
+                onExportEvidence = { page = SettingsPage.Export },
+                onDisguise = { page = SettingsPage.Disguise })
+            SettingsPage.Disguise -> DisguiseSettingsScreen(coverVariant, onCoverVariantChange, Modifier.weight(1f))
             SettingsPage.SosMessage -> SosMessageRoute(settings, Modifier.weight(1f))
             SettingsPage.History -> if (history != null) LoginHistoryRoute(history, Modifier.weight(1f))
                 else Text(stringResource(R.string.private_history_unavailable))

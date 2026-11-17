@@ -136,6 +136,23 @@ class AppContainer(private val context: Context) {
         )
     }
 
+    /** Which cover shows while locked. Plain preferences, so it is readable before unlock. */
+    val coverVariantStore: ca.weeklydeals.app.data.weather.CoverVariantStore by lazy {
+        ca.weeklydeals.app.data.weather.CoverVariantStore(
+            context.getSharedPreferences(ca.weeklydeals.app.data.weather.CoverVariantStore.PREFS_NAME, Context.MODE_PRIVATE),
+        )
+    }
+
+    /** Public weather data for the weather cover; its cache is removed by Data Erase. */
+    val weatherRepository: ca.weeklydeals.app.data.weather.WeatherRepository by lazy {
+        ca.weeklydeals.app.data.weather.WeatherRepository(
+            api = ca.weeklydeals.app.data.weather.HttpWeatherApi(),
+            cache = ca.weeklydeals.app.data.weather.WeatherCache(
+                context.getSharedPreferences(ca.weeklydeals.app.data.weather.CoverVariantStore.PREFS_NAME, Context.MODE_PRIVATE),
+            ),
+        )
+    }
+
     private val authRepository: AuthRepository by lazy {
         firebaseClients
             ?.let { clients ->

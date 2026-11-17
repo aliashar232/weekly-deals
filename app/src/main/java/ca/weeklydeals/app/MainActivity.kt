@@ -215,6 +215,8 @@ class MainActivity : ComponentActivity() {
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
                         getDealRepository = { container.dealRepository },
+                        getCoverVariantStore = { container.coverVariantStore },
+                        getWeatherRepository = { container.weatherRepository },
                         getNoteRepository = { container.noteRepository },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
@@ -351,6 +353,8 @@ fun WeeklyDealsApp(
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
+    getCoverVariantStore: () -> ca.weeklydeals.app.data.weather.CoverVariantStore? = { null },
+    getWeatherRepository: () -> ca.weeklydeals.app.data.weather.WeatherRepository? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
@@ -415,6 +419,11 @@ fun WeeklyDealsApp(
     // Private navigation deliberately is not saved or restored after process recreation.
     var screen by remember { mutableStateOf(Screen.Cover) }
     var query by remember { mutableStateOf("") }
+    // The disguise shown while locked. A new choice in Settings applies the next time the app locks.
+    val coverVariantStore = remember { getCoverVariantStore() }
+    val weatherRepository = remember { getWeatherRepository() }
+    var coverVariant by remember { mutableStateOf(coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS) }
+    var coverChoice by remember { mutableStateOf(coverVariant) }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
     var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
@@ -518,6 +527,8 @@ fun WeeklyDealsApp(
         viewingMessages = false
         trustedChatOpen = false
         screen = Screen.Cover
+        coverVariant = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+        coverChoice = coverVariant
         authViewModel.clearMessage()
         onLock()
     }
@@ -1037,7 +1048,25 @@ fun WeeklyDealsApp(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
-                Screen.Cover -> CoverScreen(
+                Screen.Cover -> if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER) {
+                    // Same search state and the same onSearch as the Deals cover, so a typed code goes
+                    // through the same gate and a rejected one reads as "City not found".
+                    ca.weeklydeals.app.ui.cover.weather.WeatherCoverScreen(
+                        query = query,
+                        submittedQuery = submittedQuery,
+                        onQueryChange = {
+                            if (it != query && pendingPinSearch != null) invalidateCoverSearch()
+                            query = it
+                        },
+                        onSearch = ::onSearch,
+                        onClearSearch = {
+                            invalidateCoverSearch()
+                            query = ""
+                            submittedQuery = ""
+                        },
+                        repository = weatherRepository,
+                    )
+                } else CoverScreen(
                     onClearSearch = {
                         invalidateCoverSearch()
                         query = ""
@@ -1313,6 +1342,11 @@ fun WeeklyDealsApp(
                             onErased = {}, // Completion is owned above even if this page is disposed.
                             onChangePin = change,
                             onAlertCode = alert,
+                            coverVariant = coverChoice,
+                            onCoverVariantChange = { choice ->
+                                coverVariantStore?.set(choice)
+                                coverChoice = choice
+                            },
                             modifier = modifier,
                             soundListening = listeningStatus,
                             onSoundListeningChange = onSoundListeningChange,

@@ -16,6 +16,7 @@
     <string name="help_reply_erase">Open Settings, then Erase my data, and confirm with your PIN. This removes your private data from this phone, signs you out and returns to the cover. It does not remove files you saved outside the app.</string>
     <string name="help_reply_language">Open Settings, then Language, to choose the private app\'s language. The deals cover keeps your phone\'s language.</string>
     <string name="help_reply_appearance">Open Settings, then Appearance, to choose Light, Dark or your phone\'s setting. The deals cover always stays white.</string>
+    <string name="help_reply_disguise">Open Settings, then Disguise, to choose how the locked app looks: grocery deals or weather. The change applies the next time the app locks or you use Quick Exit. With the weather look, enter your PIN in the city search to open the app; a wrong code just says City not found.</string>
     <string name="help_reply_wallet">Emergency wallet is a test feature. It uses test amounts only, and no real money moves.</string>
     <string name="help_reply_profile">Open your profile to update your emergency address and other details. Each one is shared only if you turn on sharing for it.</string>
 </resources>

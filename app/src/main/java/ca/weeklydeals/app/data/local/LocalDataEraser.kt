@@ -145,6 +145,11 @@ class LocalDataEraser(
         val DATABASES = listOf(DealsDatabase.FILE_NAME, DealsDatabase.TRUSTED_FILE_NAME, OutboxDatabase.FILE_NAME)
 
         /** The public deal cache is not here on purpose: it holds no user data. */
-        val PREFERENCES = listOf(AndroidConversationMessageCipher.PREFERENCES, NotificationOffer.PREFERENCES)
+        val PREFERENCES = listOf(
+            AndroidConversationMessageCipher.PREFERENCES,
+            NotificationOffer.PREFERENCES,
+            // The chosen cover and the weather cover's cached forecast and saved cities (13.2).
+            ca.weeklydeals.app.data.weather.CoverVariantStore.PREFS_NAME,
+        )
     }
 }

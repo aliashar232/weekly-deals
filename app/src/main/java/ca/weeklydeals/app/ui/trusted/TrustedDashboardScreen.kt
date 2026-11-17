@@ -271,6 +271,7 @@ private fun PersonDetail(
         Text(stringResource(R.string.trusted_shared_heading), color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.trusted_shared_explanation), color = DealsMuted, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
+        ca.weeklydeals.app.ui.entries.ReceivedEntries(person.conversationId, person.survivorUid)
         if (person.sharedFields.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth().testTag("trustedNothingShared"),

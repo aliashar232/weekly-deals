@@ -5,6 +5,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import ca.weeklydeals.app.data.auth.TrustedInviteException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -232,6 +233,27 @@ class FirebasePairingDataSource(
             cipher.requireCurrentPublicKey(it.myPublicKey)
             remember(it)
         }
+    }
+
+    /** Current authorization and keys for entry sharing, independent of last-seen Functions. */
+    suspend fun sharingPairings(): List<TrustedContactPairing> {
+        val uid = auth.currentUser?.uid ?: error("Sign in first.")
+        return firestore.collection(PAIRINGS).whereEqualTo("survivorUid", uid)
+            .get(Source.SERVER).await().documents.mapNotNull { document ->
+                val data = document.data ?: return@mapNotNull null
+                if (data["status"] != "accepted") return@mapNotNull null
+                data.toPairing(document.id, uid)
+            }
+    }
+
+    suspend fun prepareEntrySharing(pairingId: String): TrustedContactPairing {
+        val uid = auth.currentUser?.uid ?: error("Sign in first.")
+        val snapshot = firestore.collection(PAIRINGS).document(pairingId).get(Source.SERVER).await()
+        check(snapshot.getString("status") == "accepted") { "The pairing is no longer active." }
+        val pairing = checkNotNull(snapshot.data).toPairing(snapshot.id, uid)
+        cipher.requireCurrentPublicKey(pairing.myPublicKey)
+        remember(pairing)
+        return pairing
     }
 
     suspend fun listPairings(): List<TrustedContactPairing> {

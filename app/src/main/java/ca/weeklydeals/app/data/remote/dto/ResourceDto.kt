@@ -14,4 +14,5 @@ data class ResourceDto(
     var website: String = "",
     var address: String = "",
     var open24h: Boolean = false,
+    var weeklyHours: String? = null,
 )

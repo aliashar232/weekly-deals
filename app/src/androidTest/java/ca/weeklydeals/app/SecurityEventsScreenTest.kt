@@ -56,10 +56,10 @@ class SecurityEventsScreenTest {
         context.deleteDatabase(filename)
     }
 
-    private fun showDashboard() {
+    private fun showDashboard(confirmCloudDeletion: (suspend (String) -> Unit)? = null) {
         lateinit var viewModel: SecurityEventsViewModel
         ui.runOnIdle {
-            viewModel = SecurityEventsViewModel(repository)
+            viewModel = SecurityEventsViewModel(repository, confirmCloudDeletion)
             store.put("events", viewModel)
         }
         ui.setContent {
@@ -80,6 +80,23 @@ class SecurityEventsScreenTest {
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
         ui.onNodeWithText("Notes & incidents").performClick()
         ui.waitUntil(10_000) { ui.onAllNodesWithTag("notesLoading").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun failedCleanupKeepsTheEntryAndRetryRemovesIt() {
+        val note = runBlocking { repository.create(NoteType.NOTE, "Test journal entry", "Fictional note") }
+        var attempts = 0
+        showDashboard { if (++attempts == 1) error("Test offline failure") }
+        fun delete() {
+            ui.onNodeWithTag("deleteJournalEntry_${note.id}").performScrollTo().performClick()
+            ui.onNodeWithTag("confirmDeleteJournalEntry").performClick()
+        }
+        delete()
+        ui.waitUntil(10_000) { ui.onAllNodesWithTag("journalDeletionFailed").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("journalDeletionFailed").performScrollTo().assertIsDisplayed()
+        assertNotNull(runBlocking { repository.get(note.id) })
+        delete()
+        ui.waitUntil(10_000) { ui.onAllNodesWithTag("journalEntry_${note.id}").fetchSemanticsNodes().isEmpty() }
+        assertNull(runBlocking { repository.get(note.id) })
     }
 
     @Test fun logIncidentAndReopenEncryptedStore() {

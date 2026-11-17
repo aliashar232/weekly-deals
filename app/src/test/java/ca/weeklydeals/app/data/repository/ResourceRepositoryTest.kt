@@ -154,9 +154,10 @@ class ResourceRepositoryTest {
         ResourceRepository.DEFAULTS.filter { it.category != ResourceCategory.SHELTER }.forEach { db.resourceDao.insert(it) }
         val cached = ResourceRepository.DEFAULTS.first().copy(name = "Updated directory name")
         db.resourceDao.update(cached)
-        assertEquals(1, repository.seedDefaults())
+        assertEquals(2, repository.seedDefaults())
         assertEquals(cached, repository.get(cached.id))
-        assertTrue(repository.observeByCategory(ResourceCategory.SHELTER).first().isNotEmpty())
+        assertEquals(setOf("default-winhouse", "default-lurana"),
+            repository.observeByCategory(ResourceCategory.SHELTER).first().map { it.id }.toSet())
     }
 
     @Test

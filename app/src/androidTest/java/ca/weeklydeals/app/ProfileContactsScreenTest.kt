@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.local.entity.ProfileEntity
+import ca.weeklydeals.app.data.local.entity.SafeToStay
 import ca.weeklydeals.app.data.remote.SharedProfile
 import ca.weeklydeals.app.ui.dashboard.*
 import ca.weeklydeals.app.ui.profile.*
@@ -57,7 +58,8 @@ class ProfileContactsScreenTest {
     }
 
     @Test fun editPrefillsValidatesAndDeleteRequiresConfirmation() {
-        val original = TrustedContactUiModel("contact", "Morgan", "+15555550123", "Friend", "morgan@example.test", sosRecipient = true)
+        val original = TrustedContactUiModel("contact", "Morgan", "+15555550123", "Friend", "morgan@example.test",
+            sosRecipient = true, safeToStay = SafeToStay.YES)
         var state by mutableStateOf(TrustedContactsUiState(contacts = listOf(original)))
         var removed = false
         ui.setContent {
@@ -70,6 +72,7 @@ class ProfileContactsScreenTest {
                     onSetSosRecipient = { _, _ -> }, onInviteContact = {})
             }
         }
+        ui.onNodeWithText("Safe to stay").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("editTrustedContact_contact").performScrollTo().performClick()
         ui.onNodeWithTag("trustedContactName").assertTextContains("Morgan").performTextReplacement("Updated")
         ui.onNodeWithTag("trustedContactPhone").assertTextContains(original.phoneE164)

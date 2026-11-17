@@ -1,0 +1,22 @@
+<resources>
+    <string name="safe_to_stay_badge">Safe to stay</string>
+    <string name="resources_open_now">Open now</string>
+    <string name="resources_open_now_notice">Based on listed Edmonton hours. Holiday hours may vary.</string>
+    <string name="resources_none_open">No services with known hours are open now.</string>
+    <string name="resources_hours_unknown">Hours unknown</string>
+    <string name="manage_entry_sharing">Share or unshare</string>
+    <string name="entry_sharing_explanation">Send an encrypted copy of this entry’s text to a paired contact. Attached photos stay on this device.</string>
+    <string name="entry_sharing_loading">Checking sharing…</string>
+    <string name="entry_sharing_failed">Could not confirm sharing. Reopen this dialog when connected to check the current state.</string>
+    <string name="entry_sharing_no_contacts">No paired contacts. Pair a trusted contact first.</string>
+    <string name="entry_share_with">Share with %1$s</string>
+    <string name="entry_unshare_from">Unshare from %1$s</string>
+    <string name="entry_unshare_explanation">Remove this person’s cloud copy. This cannot remove anything they already copied.</string>
+    <string name="entry_share">Share</string>
+    <string name="entry_unshare">Unshare</string>
+    <string name="entry_delete_sharing_notice">Any shared copies will be removed online before this device deletes the original.</string>
+    <string name="entry_cloud_delete_failed">Could not confirm removal of shared copies. This entry is still on your device. Connect and retry Delete.</string>
+    <string name="received_entries">Shared notes and security events</string>
+    <string name="received_entries_unavailable">Connect to verify access to shared entries.</string>
+    <string name="received_entries_empty">No entries shared with you.</string>
+</resources>

@@ -14,11 +14,15 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 data class DocumentCase(val id: String, val partnerUid: String)
+data class DocumentTrustedContact(val uid: String, val conversationId: String)
 data class SharedDocument(val id: String, val ownerUid: String, val fileName: String,
-    val mimeType: String, val category: String, val caseId: String, val path: String, val wrappedKey: String)
+    val mimeType: String, val category: String, val caseId: String, val path: String, val wrappedKey: String,
+    /** This viewer's wrapped file key when they are a trusted contact; null for a support-case admin. */
+    val trustedKey: String? = null)
 
 class FirebaseDocumentSharing(private val functions: FirebaseFunctions, private val firestore: FirebaseFirestore,
-    private val storage: FirebaseStorage, private val auth: FirebaseAuth, private val cipher: AndroidConversationMessageCipher) {
+    private val storage: FirebaseStorage, private val auth: FirebaseAuth, private val cipher: AndroidConversationMessageCipher,
+    private val pairing: FirebasePairingDataSource? = null) {
     private val cases = mutableMapOf<String, DocumentCase>()
     private suspend fun call(name: String, data: Map<String, Any> = emptyMap()): Map<*, *> =
         functions.getHttpsCallable(name).call(data).await().data as? Map<*, *> ?: error("Invalid document service response")
@@ -41,17 +45,30 @@ class FirebaseDocumentSharing(private val functions: FirebaseFunctions, private 
         return loaded
     }
 
-    suspend fun share(document: DocumentEntity, bytes: ByteArray, case: DocumentCase) = withContext(Dispatchers.IO) {
+    /** Paired contacts on either side of a pairing. Listing also remembers their message keys. */
+    suspend fun trustedContacts(): List<DocumentTrustedContact> =
+        pairing?.listPairings().orEmpty().map { DocumentTrustedContact(it.partnerUid, it.conversationId) }
+
+    /** One file key per upload, wrapped once per recipient, so every recipient opens the same file. */
+    suspend fun share(document: DocumentEntity, bytes: ByteArray, case: DocumentCase?,
+        trusted: List<DocumentTrustedContact> = emptyList()) = withContext(Dispatchers.IO) {
         val key = DocumentTransferCipher.newKey()
         try {
-            check(cases[case.id] == case) { "Refresh the authorized support case first" }
+            require(case != null || trusted.isNotEmpty()) { "Choose who to share with" }
+            if (case != null) check(cases[case.id] == case) { "Refresh the authorized support case first" }
             val uid = auth.currentUser?.uid ?: error("Sign in to share")
             val ciphertext = DocumentTransferCipher.encrypt(document.id, bytes, key)
-            val wrappedKey = cipher.encrypt("document-case:${case.id}", "${document.id}:" + Base64.getEncoder().encodeToString(key))
+            val plainKey = "${document.id}:" + Base64.getEncoder().encodeToString(key)
+            val data = mutableMapOf<String, Any>("docId" to document.id, "fileName" to document.fileName,
+                "mimeType" to document.mimeType, "category" to document.category.name)
+            if (case != null) {
+                data["caseId"] = case.id
+                data["wrappedKey"] = cipher.encrypt("document-case:${case.id}", plainKey)
+            }
+            if (trusted.isNotEmpty()) data["trustedKeys"] = trusted.associate { it.uid to cipher.encrypt(it.conversationId, plainKey) }
             val reference = storage.reference.child("shared/$uid/${document.id}")
             reference.putBytes(ciphertext, StorageMetadata.Builder().setContentType("application/octet-stream").build()).await()
-            call("publishSharedDocument", mapOf("docId" to document.id, "caseId" to case.id, "wrappedKey" to wrappedKey,
-                "fileName" to document.fileName, "mimeType" to document.mimeType, "category" to document.category.name))
+            call("publishSharedDocument", data)
         } finally { key.fill(0); bytes.fill(0) }
         Unit
     }
@@ -66,14 +83,21 @@ class FirebaseDocumentSharing(private val functions: FirebaseFunctions, private 
         val uid = auth.currentUser?.uid ?: error("Sign in to view")
         return firestore.collection("sharedDocs").whereArrayContains("allowedUids", uid).get(Source.SERVER).await().documents.map { row ->
             val dto = requireNotNull(row.toObject(SharedDocDto::class.java))
-            require(listOf(dto.ownerUid, dto.caseId, dto.storagePath, dto.wrappedKey, dto.fileName).all { it.isNotBlank() })
-            SharedDocument(row.id, dto.ownerUid, dto.fileName, dto.mimeType, dto.category, dto.caseId, dto.storagePath, dto.wrappedKey)
+            require(listOf(dto.ownerUid, dto.storagePath, dto.fileName).all { it.isNotBlank() })
+            val trustedKey = dto.trustedKeys[uid]
+            require(trustedKey != null || listOf(dto.caseId, dto.wrappedKey).all { it.isNotBlank() })
+            SharedDocument(row.id, dto.ownerUid, dto.fileName, dto.mimeType, dto.category, dto.caseId, dto.storagePath, dto.wrappedKey, trustedKey)
         }
     }
     suspend fun download(document: SharedDocument): ByteArray = withContext(Dispatchers.IO) {
-        check(cases.containsKey(document.caseId)) { "Refresh the authorized support case first" }
         check(document.path == "shared/${document.ownerUid}/${document.id}")
-        val wrapped = cipher.decrypt("document-case:${document.caseId}", document.wrappedKey)
+        val wrapped = if (document.trustedKey != null) {
+            val contact = trustedContacts().firstOrNull { it.uid == document.ownerUid } ?: error("This person is no longer paired")
+            cipher.decrypt(contact.conversationId, document.trustedKey)
+        } else {
+            check(cases.containsKey(document.caseId)) { "Refresh the authorized support case first" }
+            cipher.decrypt("document-case:${document.caseId}", document.wrappedKey)
+        }
         check(wrapped.startsWith("${document.id}:")) { "Document key does not match this file" }
         val key = Base64.getDecoder().decode(wrapped.substringAfter(':'))
         try {

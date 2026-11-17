@@ -55,6 +55,7 @@ private val helpRules: List<Pair<List<String>, Int>> = listOf(
     listOf("speak", "dictat", "microphone", "hablar") to R.string.help_reply_dictation,
     listOf("language", "spanish", "idioma", "español") to R.string.help_reply_language,
     listOf("dark", "theme", "appearance", "tema") to R.string.help_reply_appearance,
+    listOf("disguise", "weather", "cover", "look like") to R.string.help_reply_disguise,
     listOf("wallet", "money", "funds", "dinero") to R.string.help_reply_wallet,
     listOf("address", "profile", "perfil") to R.string.help_reply_profile,
     listOf("rank", "priority", "order") to R.string.help_reply_contacts,

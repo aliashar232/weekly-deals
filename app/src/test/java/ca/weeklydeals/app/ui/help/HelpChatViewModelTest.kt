@@ -94,6 +94,7 @@ class HelpChatViewModelTest {
             "Can I speak instead?" to R.string.help_reply_dictation,
             "Change the language" to R.string.help_reply_language,
             "Is there a dark theme?" to R.string.help_reply_appearance,
+            "Can I change the disguise?" to R.string.help_reply_disguise,
             "Is the wallet real money?" to R.string.help_reply_wallet,
             "Update my address" to R.string.help_reply_profile,
             "Change contact priority" to R.string.help_reply_contacts,

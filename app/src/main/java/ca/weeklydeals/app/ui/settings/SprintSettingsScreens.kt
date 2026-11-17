@@ -133,6 +133,7 @@ fun SprintSettingsScreen(
     onEraseData: () -> Unit,
     modifier: Modifier = Modifier,
     onExportEvidence: () -> Unit = {},
+    onDisguise: () -> Unit = {},
 ) {
     SettingsColumn(modifier) {
         Text(stringResource(R.string.settings_security_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
@@ -145,6 +146,7 @@ fun SprintSettingsScreen(
         SprintSettingsEntry(R.string.settings_trigger, R.string.settings_trigger_detail, "settingsTriggerPhrase", onTriggerPhrase)
         SprintSettingsEntry(R.string.settings_microphone, R.string.settings_microphone_detail, "settingsMicrophone", onMicrophone)
         SprintSettingsEntry(R.string.evidence_title, R.string.evidence_settings_detail, "settingsEvidenceExport", onExportEvidence)
+        SprintSettingsEntry(R.string.settings_disguise, R.string.settings_disguise_detail, "settingsDisguise", onDisguise)
         SprintSettingsEntry(R.string.settings_erase, R.string.settings_erase_detail, "settingsEraseData", onEraseData)
     }
 }

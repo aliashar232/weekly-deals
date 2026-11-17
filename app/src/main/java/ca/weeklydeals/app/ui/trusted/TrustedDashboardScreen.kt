@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +57,10 @@ import ca.weeklydeals.app.ui.text.UiText
 import ca.weeklydeals.app.data.trusted.TrustedAlert
 import ca.weeklydeals.app.data.trusted.TrustedAlertLocation
 import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
+import ca.weeklydeals.app.data.trusted.TrustedLiveLocation
+import ca.weeklydeals.app.ui.admin.AdminMap
+import ca.weeklydeals.app.ui.admin.AdminMapContent
+import ca.weeklydeals.app.ui.admin.MapPin
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -70,6 +75,7 @@ import kotlin.math.roundToInt
  * (design doc 3.2.4), so this screen has no disguise and no Quick Exit.
  *
  * [onSelectPerson] opens a person's detail view; [onBack] returns from it to the list.
+ * [mapContent] draws the live-location map; a slot so UI tests can swap out Google Maps.
  */
 @Composable
 fun TrustedDashboardScreen(
@@ -81,7 +87,9 @@ fun TrustedDashboardScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     onAcknowledgeAlert: (alertId: String) -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
     medicalAlertsContent: (@Composable (() -> Unit) -> Unit)? = null,
+    mapContent: AdminMapContent = { pins, mapModifier -> AdminMap(pins, mapModifier) },
 ) {
     var showMedical by remember { mutableStateOf(false) }
     if (showMedical && medicalAlertsContent != null) {
@@ -125,7 +133,8 @@ fun TrustedDashboardScreen(
         medicalAlertsContent?.let { TextButton(onClick = { showMedical = true }) { Text("Active alert medical information") } }
         if (selected != null) {
             PersonDetail(person = selected, state = state, onOpenMessages = onOpenMessages,
-                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh)
+                onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh, mapContent = mapContent,
+                onOpenDocuments = onOpenDocuments)
         } else {
             PeopleList(state = state, onRefresh = onRefresh, onSelectPerson = onSelectPerson)
         }
@@ -208,6 +217,8 @@ private fun PersonDetail(
     onOpenMessages: (String) -> Unit,
     onAcknowledgeAlert: (String) -> Unit,
     onRefresh: () -> Unit,
+    mapContent: AdminMapContent,
+    onOpenDocuments: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -242,8 +253,18 @@ private fun PersonDetail(
                 ) {
                     Text(stringResource(R.string.trusted_message))
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenDocuments,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedDocuments"),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(stringResource(R.string.documents_shared_with_me))
+                }
             }
         }
+        Spacer(Modifier.height(18.dp))
+        LiveLocationSection(person, state.liveLocation, mapContent)
         Spacer(Modifier.height(18.dp))
         AlertsSection(state, person.survivorUid, onAcknowledgeAlert, onRefresh)
         Spacer(Modifier.height(18.dp))
@@ -368,9 +389,11 @@ private fun AlertLocationRow(alert: TrustedAlert) {
     }
     val context = LocalContext.current
     val coordinates = alertCoordinates(location)
-    val text = if (location.lastShared && location.recordedAt != null) {
-        stringResource(R.string.trusted_alert_last_shared_location, coordinates,
-            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(location.recordedAt)))
+    val takenAt = location.recordedAt?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
+    val text = if (location.lastShared && takenAt != null) {
+        stringResource(R.string.trusted_alert_last_shared_location, coordinates, takenAt)
+    } else if (location.lastKnown && takenAt != null) {
+        stringResource(R.string.trusted_alert_last_known_location, coordinates, takenAt)
     } else {
         stringResource(R.string.trusted_alert_location, coordinates)
     }
@@ -387,17 +410,86 @@ private fun AlertLocationRow(alert: TrustedAlert) {
     ) { Text(stringResource(R.string.trusted_alert_open_map), color = DealsGreen) }
 }
 
-/** "53.54610, -113.49380 (about 13 m)". */
-internal fun alertCoordinates(location: TrustedAlertLocation): String {
-    val point = String.format(Locale.US, "%.5f, %.5f", location.latitude, location.longitude)
-    return if (location.accuracyMeters > 0) "$point (±${location.accuracyMeters.roundToInt()} m)" else point
-}
+/** "53.54610, -113.49380 (±13 m)". */
+internal fun alertCoordinates(location: TrustedAlertLocation): String =
+    coordinates(location.latitude, location.longitude, location.accuracyMeters)
 
 /** A geo: URI with a pin at the alert's position, understood by any installed maps app. */
-internal fun alertMapUri(location: TrustedAlertLocation): Uri {
-    val point = String.format(Locale.US, "%.6f,%.6f", location.latitude, location.longitude)
+internal fun alertMapUri(location: TrustedAlertLocation): Uri = mapUri(location.latitude, location.longitude)
+
+/** The same text as [alertCoordinates], for a live position (#57). */
+internal fun liveCoordinates(location: TrustedLiveLocation): String =
+    coordinates(location.latitude, location.longitude, location.accuracyMeters)
+
+private fun coordinates(latitude: Double, longitude: Double, accuracyMeters: Double): String {
+    val point = String.format(Locale.US, "%.5f, %.5f", latitude, longitude)
+    return if (accuracyMeters > 0) "$point (±${accuracyMeters.roundToInt()} m)" else point
+}
+
+private fun mapUri(latitude: Double, longitude: Double): Uri {
+    val point = String.format(Locale.US, "%.6f,%.6f", latitude, longitude)
     return Uri.parse("geo:$point?q=$point")
 }
+
+/**
+ * The selected survivor's live location (#57, design doc 3.2.5.b): a map, the coordinates as text
+ * (the map is blank without a Maps key), when it was last updated, and a button to open a maps app.
+ * Shows only that it is not shared when the survivor has not chosen this account or has stopped.
+ */
+@Composable
+private fun LiveLocationSection(person: SupportedPersonUiModel, live: LiveLocationState, mapContent: AdminMapContent) {
+    Text(stringResource(R.string.trusted_live_heading), color = DealsText,
+        fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(8.dp))
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("trustedLiveLocation"),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, DealsBorder),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            when (live) {
+                LiveLocationState.Checking -> Text(stringResource(R.string.trusted_live_checking), color = DealsMuted,
+                    fontSize = 13.sp, modifier = Modifier.testTag("trustedLiveChecking"))
+                LiveLocationState.NotShared -> Text(stringResource(R.string.trusted_live_not_shared), color = DealsMuted,
+                    fontSize = 13.sp, modifier = Modifier.testTag("trustedLiveNotShared"))
+                is LiveLocationState.Shared -> LiveLocationDetails(person, live.location, mapContent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveLocationDetails(person: SupportedPersonUiModel, location: TrustedLiveLocation, mapContent: AdminMapContent) {
+    val context = LocalContext.current
+    mapContent(
+        listOf(MapPin(person.pairingId, personLabel(person), location.latitude, location.longitude)),
+        Modifier.fillMaxWidth().height(LIVE_MAP_HEIGHT_DP.dp).clip(RoundedCornerShape(10.dp)).testTag("trustedLiveMap"),
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(liveCoordinates(location), color = DealsText, fontSize = 14.sp,
+        modifier = Modifier.testTag("trustedLiveCoordinates"))
+    if (location.updatedAt > 0) {
+        Text(
+            stringResource(R.string.trusted_live_updated,
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(location.updatedAt))),
+            color = DealsMuted, fontSize = 12.sp, modifier = Modifier.testTag("trustedLiveUpdated"),
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, mapUri(location.latitude, location.longitude)))
+            } catch (e: ActivityNotFoundException) {
+                // No maps app; the coordinates above are still shown.
+            }
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trustedLiveOpenMap"),
+    ) { Text(stringResource(R.string.trusted_alert_open_map), color = DealsGreen) }
+}
+
+private const val LIVE_MAP_HEIGHT_DP = 200
 
 @Composable
 private fun AlertCard(alert: TrustedAlert, action: AlertActionState?, onAcknowledge: (String) -> Unit) {
@@ -535,8 +627,12 @@ private fun TrustedDashboardListPreview() {
 private fun TrustedDashboardDetailPreview() {
     WeeklyDealsTheme {
         TrustedDashboardScreen(
-            state = TrustedDashboardUiState(people = previewPeople, loading = false, selectedPairingId = "pairing-1"),
+            state = TrustedDashboardUiState(
+                people = previewPeople, loading = false, selectedPairingId = "pairing-1",
+                liveLocation = LiveLocationState.Shared(TrustedLiveLocation(53.5461, -113.4938, 12.0, 1_760_000_000_000L)),
+            ),
             onRefresh = {}, onSelectPerson = {}, onBack = {}, onOpenMessages = {}, onSignOut = {},
+            mapContent = { _, m -> Box(m.background(DealsSoftGreen)) },
         )
     }
 }

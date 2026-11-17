@@ -13,6 +13,11 @@
     <string name="settings_trigger_detail">Choose a phrase to use with voice detection</string>
     <string name="settings_microphone">Microphone access</string>
     <string name="settings_microphone_detail">Review microphone permission and background use</string>
+    <string name="settings_disguise">Disguise</string>
+    <string name="settings_disguise_detail">Choose how the app looks when it is locked</string>
+    <string name="settings_disguise_deals">Grocery deals</string>
+    <string name="settings_disguise_weather">Weather</string>
+    <string name="settings_disguise_note">The change applies the next time the app locks or you use Quick Exit.</string>
     <string name="settings_erase">Erase my data</string>
     <string name="settings_erase_detail">Permanently clear your private data from this phone and online</string>
     <string name="settings_erase_intro">This permanently removes private data stored on this phone, including notes, photos, messages, documents, settings, and the Privacy PIN. You will be signed out and returned to Weekly Deals.</string>

@@ -503,6 +503,7 @@ private fun EmergencyCard(model: AlertUiModel, now: Long) {
             when {
                 position == null -> stringResource(R.string.admin_no_location)
                 model.fromLiveLocation -> stringResource(R.string.admin_location_last_shared, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
+                isOlderThanAlert(position, model.alert) -> stringResource(R.string.admin_location_last_known, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
                 else -> stringResource(R.string.admin_location_at_alert, AdminFormat.coordinates(position).asString())
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -614,6 +615,7 @@ private fun AlertRow(model: AlertUiModel, now: Long, busy: Boolean, actions: Das
                 when {
                     position == null -> stringResource(R.string.admin_no_location)
                     model.fromLiveLocation -> stringResource(R.string.admin_location_last_shared, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
+                    isOlderThanAlert(position, alert) -> stringResource(R.string.admin_location_last_known, AdminFormat.coordinates(position).asString(), updated(position.recordedAt, now))
                     else -> stringResource(R.string.admin_location_at_alert, AdminFormat.coordinates(position).asString())
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -770,6 +772,15 @@ private fun LocationCard(location: LiveLocationEntry?, error: Boolean, now: Long
         }
     }
 }
+
+/**
+ * The alert's position was taken well before the alert: the phone's last known fix or the last
+ * shared position (design doc 3.1.1), so its age is shown rather than "At alert".
+ */
+internal fun isOlderThanAlert(position: LocationReading, alert: AlertEntry): Boolean =
+    position.recordedAt in 1 until alert.createdAt - STALE_POSITION_MS
+
+private const val STALE_POSITION_MS = 60_000L
 
 @Composable
 private fun shortUserLabel(uid: String): String = stringResource(R.string.admin_user_label, uid.takeLast(4))

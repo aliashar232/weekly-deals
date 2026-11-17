@@ -76,6 +76,7 @@ class SecurityEventsScreenTest {
             }
         }
         // The tile list is lazy, so scroll it until the tile exists (#38/#41 added tiles above it).
+        ui.onNodeWithTag("dashboardTabRecords").performClick()
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
         ui.onNodeWithText("Notes & incidents").performClick()
         ui.waitUntil(10_000) { ui.onAllNodesWithTag("notesLoading").fetchSemanticsNodes().isEmpty() }

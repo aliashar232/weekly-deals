@@ -4,4 +4,11 @@
     <string name="resources_personal_empty">No services added yet.</string>
     <string name="resources_added_by_you">Added by you</string>
     <string name="resources_directory_header">Default directory</string>
+    <string name="documents_trusted_heading">Share with trusted contacts</string>
+    <string name="documents_no_trusted">No paired trusted contacts yet.</string>
+    <string name="documents_trusted_contact">Trusted contact %1$s</string>
+    <string name="documents_share_with_selected">Share an encrypted copy with the people selected above</string>
+    <string name="documents_shared_with_selected">Shared with the people you selected</string>
+    <string name="documents_confirm_trusted_share">Share an encrypted copy with: %1$s? They will be able to open this document until you stop sharing it.</string>
+    <string name="documents_shared_with_me">Shared documents</string>
 </resources>

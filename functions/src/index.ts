@@ -30,3 +30,4 @@ export { eraseMyCloudData } from "./erase";
 export { acknowledgeAlert } from "./acknowledgements";
 export { escalateAlerts, setEscalationOrder } from "./escalation";
 export { deleteSharedJournalEntry } from "./sharedEntryDeletion";
+export { askAssistant } from "./assistant";

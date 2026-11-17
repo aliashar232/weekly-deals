@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fake_call_title">Llamada falsa</string>
+    <string name="fake_call_subtitle">Recibe una llamada que parece real</string>
+    <string name="fake_call_intro">Programa una llamada que parece una llamada entrante normal. Suena incluso después de tocar Quick Exit, y al contestarla nunca se abre este espacio.</string>
+    <string name="fake_call_caller_title">Quién llama</string>
+    <string name="fake_call_preset_mom">Mamá</string>
+    <string name="fake_call_preset_work">Trabajo</string>
+    <string name="fake_call_preset_sam">Sam</string>
+    <string name="fake_call_preset_custom">Otro nombre</string>
+    <string name="fake_call_custom_label">Nombre de quien llama</string>
+    <string name="fake_call_when_title">Cuándo</string>
+    <string name="fake_call_when_now">Ahora</string>
+    <string name="fake_call_when_1_min">En 1 minuto</string>
+    <string name="fake_call_when_5_min">En 5 minutos</string>
+    <string name="fake_call_schedule">Programar llamada</string>
+    <string name="fake_call_scheduled_for">Llamada programada para las %1$s</string>
+    <string name="fake_call_cancel">Cancelar llamada programada</string>
+    <string name="fake_call_inexact_notice">Este teléfono no permite alarmas exactas para esta app, así que la llamada puede llegar un poco tarde. Permite Alarmas y recordatorios para una hora exacta.</string>
+    <string name="fake_call_open_alarms_settings">Abrir ajustes de Alarmas y recordatorios</string>
+    <string name="fake_call_fullscreen_notice">Las llamadas a pantalla completa están desactivadas. La llamada aparecerá como una notificación emergente y, al tocarla, se abrirá la pantalla de llamada.</string>
+    <string name="fake_call_open_fullscreen_settings">Permitir llamadas a pantalla completa</string>
+    <string name="fake_call_notifications_notice">Las notificaciones están desactivadas para esta app, así que la llamada no puede sonar. Actívalas para usar esta función.</string>
+    <string name="fake_call_open_notification_settings">Abrir ajustes de notificaciones</string>
+</resources>

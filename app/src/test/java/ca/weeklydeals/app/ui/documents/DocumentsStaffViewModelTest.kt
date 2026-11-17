@@ -53,6 +53,21 @@ class DocumentsStaffViewModelTest {
         assertTrue(bytes.all { it == 0.toByte() })
     }
 
+    @Test fun trustedContactOpensSharedDocumentsWithoutTheSupportCaseCallable() = runTest {
+        val sharing = mockk<FirebaseDocumentSharing>()
+        val shared = SharedDocument("doc", "owner", "shared.txt", "text/plain", "LEGAL", "", "path", "", "wrapped-for-me")
+        val bytes = "SHARED WITH A TRUSTED CONTACT".toByteArray()
+        coEvery { sharing.sharedDocuments() } returns listOf(shared)
+        coEvery { sharing.download(shared) } returns bytes
+        val model = DocumentsViewModel(RuntimeEnvironment.getApplication(), null, sharing) { Role.TRUSTED }
+        store.put("trusted", model)
+        assertEquals(listOf(shared), model.state.value.shared)
+        model.previewShared(shared)
+        assertArrayEquals(bytes, model.state.value.preview!!.bytes)
+        assertNull(model.state.value.error)
+        coVerify(exactly = 0) { sharing.refreshCases() }
+    }
+
     @Test fun vaultOnlyCallsReportAnErrorInStaffMode() = runTest {
         val sharing = mockk<FirebaseDocumentSharing>()
         coEvery { sharing.refreshCases() } returns emptyList()

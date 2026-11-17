@@ -10,11 +10,13 @@ import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
 import ca.weeklydeals.app.data.trusted.TrustedAlert
 import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
 import ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult
+import ca.weeklydeals.app.data.trusted.TrustedLiveLocation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -36,6 +38,15 @@ data class SupportedPersonUiModel(
 
 enum class AlertActionState { SENDING, ACKNOWLEDGED, UNAVAILABLE, ERROR }
 
+/** The selected survivor's live location (#57, design doc 3.2.5.b). */
+sealed interface LiveLocationState {
+    /** No answer from the server yet. */
+    data object Checking : LiveLocationState
+    /** Not shared with this account right now. */
+    data object NotShared : LiveLocationState
+    data class Shared(val location: TrustedLiveLocation) : LiveLocationState
+}
+
 data class TrustedDashboardUiState(
     val people: List<SupportedPersonUiModel> = emptyList(),
     val loading: Boolean = true,
@@ -45,6 +56,7 @@ data class TrustedDashboardUiState(
     val alertsLoading: Boolean = false,
     val alertsError: Boolean = false,
     val alertActions: Map<String, AlertActionState> = emptyMap(),
+    val liveLocation: LiveLocationState = LiveLocationState.Checking,
 ) {
     val selectedPerson: SupportedPersonUiModel?
         get() = selectedPairingId?.let { id -> people.firstOrNull { it.pairingId == id } }
@@ -52,7 +64,8 @@ data class TrustedDashboardUiState(
 
 /**
  * Trusted-person dashboard (#10, #31.3): the survivors this account is paired with, when they were
- * last active (only if they turned sharing on) and the profile fields they chose to share.
+ * last active (only if they turned sharing on), the profile fields they chose to share and, while
+ * a survivor is selected, their live location if they share it with this account (#57).
  * [clock] is injectable so relative times are testable.
  */
 class TrustedDashboardViewModel(
@@ -64,6 +77,7 @@ class TrustedDashboardViewModel(
     private var loadJob: Job? = null
     private var alertLoadJob: Job? = null
     private val acknowledgementJobs = mutableMapOf<String, Job>()
+    private var liveLocationJob: Job? = null
 
     init { refresh() }
 
@@ -83,6 +97,7 @@ class TrustedDashboardViewModel(
                             ?.takeIf { id -> models.any { it.pairingId == id } },
                     )
                 }
+                if (state.value.selectedPairingId == null) stopLiveLocation()
             } catch (error: CancellationException) {
                 if (error !is TimeoutCancellationException) throw error
                 loadFailed(R.string.trusted_load_timeout)
@@ -145,17 +160,36 @@ class TrustedDashboardViewModel(
     }
 
     fun selectPerson(pairingId: String) {
-        if (state.value.people.any { it.pairingId == pairingId }) {
-            mutableState.update { it.copy(selectedPairingId = pairingId) }
+        val person = state.value.people.firstOrNull { it.pairingId == pairingId } ?: return
+        if (state.value.selectedPairingId == pairingId && liveLocationJob?.isActive == true) return
+        stopLiveLocation()
+        mutableState.update { it.copy(selectedPairingId = pairingId) }
+        liveLocationJob = viewModelScope.launch {
+            gateway.observeLiveLocation(person.survivorUid)
+                .catch { emit(null) }
+                .collect { location ->
+                    mutableState.update {
+                        it.copy(liveLocation = location?.let(LiveLocationState::Shared) ?: LiveLocationState.NotShared)
+                    }
+                }
         }
     }
 
     fun clearSelection() {
+        stopLiveLocation()
         mutableState.update { it.copy(selectedPairingId = null) }
+    }
+
+    // Nothing about one survivor's position may stay on screen once they are no longer selected.
+    private fun stopLiveLocation() {
+        liveLocationJob?.cancel()
+        liveLocationJob = null
+        mutableState.update { it.copy(liveLocation = LiveLocationState.Checking) }
     }
 
     // A failed refresh must not keep showing fields the survivor may have stopped sharing.
     private fun loadFailed(@StringRes message: Int) {
+        stopLiveLocation()
         mutableState.update { it.copy(people = emptyList(), selectedPairingId = null, error = UiText.Resource(message)) }
     }
 

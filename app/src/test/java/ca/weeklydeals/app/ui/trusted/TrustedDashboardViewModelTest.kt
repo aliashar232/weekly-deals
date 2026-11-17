@@ -7,6 +7,10 @@ import ca.weeklydeals.app.data.trusted.TrustedDashboardGateway
 import ca.weeklydeals.app.data.trusted.TrustedAlert
 import ca.weeklydeals.app.data.trusted.TrustedAlertStatus
 import ca.weeklydeals.app.data.trusted.AlertAcknowledgementResult
+import ca.weeklydeals.app.data.trusted.TrustedLiveLocation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import io.mockk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -22,6 +26,7 @@ class TrustedDashboardViewModelTest {
         Dispatchers.setMain(dispatcher)
         gateway = mockk()
         coEvery { gateway.loadAlerts() } returns emptyList()
+        every { gateway.observeLiveLocation(any()) } returns flowOf(null)
     }
     @After fun close() { store.clear(); Dispatchers.resetMain() }
     private fun model() = TrustedDashboardViewModel(gateway) { NOW }.also { store.put("trusted", it) }
@@ -164,6 +169,103 @@ class TrustedDashboardViewModelTest {
         assertTrue(model.state.value.alerts.single().acknowledgedByMe)
     }
 
+    @Test fun liveLocationIsCheckingUntilTheServerAnswersThenShown() = runTest {
+        val live = MutableStateFlow<TrustedLiveLocation?>(null)
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person("a"))
+        every { gateway.observeLiveLocation("survivorUid7f3a") } returns flow { live.collect { emit(it) } }
+        val model = model()
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.Checking, model.state.value.liveLocation)
+        model.selectPerson("a")
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.NotShared, model.state.value.liveLocation)
+        live.value = LOCATION
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.Shared(LOCATION), model.state.value.liveLocation)
+    }
+
+    @Test fun revokedShareDisappearsAtOnce() = runTest {
+        val live = MutableStateFlow<TrustedLiveLocation?>(LOCATION)
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person("a"))
+        every { gateway.observeLiveLocation(any()) } returns live
+        val model = model()
+        advanceUntilIdle()
+        model.selectPerson("a")
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.Shared(LOCATION), model.state.value.liveLocation)
+        live.value = null
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.NotShared, model.state.value.liveLocation)
+    }
+
+    @Test fun switchingPersonStopsTheOldLocationAndClearsIt() = runTest {
+        val first = MutableStateFlow<TrustedLiveLocation?>(LOCATION)
+        val second = MutableStateFlow<TrustedLiveLocation?>(null)
+        coEvery { gateway.loadSupportedPeople() } returns listOf(
+            SupportedPerson("a", "conversation-a", "survivor-a", null, emptyMap()),
+            SupportedPerson("b", "conversation-b", "survivor-b", null, emptyMap()),
+        )
+        every { gateway.observeLiveLocation("survivor-a") } returns first
+        every { gateway.observeLiveLocation("survivor-b") } returns second
+        val model = model()
+        advanceUntilIdle()
+        model.selectPerson("a")
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.Shared(LOCATION), model.state.value.liveLocation)
+        model.selectPerson("b")
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.NotShared, model.state.value.liveLocation)
+        first.value = LOCATION.copy(latitude = 1.0)
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.NotShared, model.state.value.liveLocation)
+        assertEquals(0, first.subscriptionCount.value)
+    }
+
+    @Test fun leavingThePersonOrAFailedRefreshClearsTheLocation() = runTest {
+        val live = MutableStateFlow<TrustedLiveLocation?>(LOCATION)
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person("a"))
+        every { gateway.observeLiveLocation(any()) } returns live
+        val model = model()
+        advanceUntilIdle()
+        model.selectPerson("a")
+        advanceUntilIdle()
+        model.clearSelection()
+        assertEquals(LiveLocationState.Checking, model.state.value.liveLocation)
+        advanceUntilIdle()
+        assertEquals(0, live.subscriptionCount.value)
+
+        model.selectPerson("a")
+        advanceUntilIdle()
+        coEvery { gateway.loadSupportedPeople() } throws IllegalStateException("Offline")
+        model.refresh()
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.Checking, model.state.value.liveLocation)
+        assertEquals(0, live.subscriptionCount.value)
+    }
+
+    @Test fun aFailingLocationStreamReadsAsNotShared() = runTest {
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person("a"))
+        every { gateway.observeLiveLocation(any()) } returns flow { throw IllegalStateException("denied") }
+        val model = model()
+        advanceUntilIdle()
+        model.selectPerson("a")
+        advanceUntilIdle()
+        assertEquals(LiveLocationState.NotShared, model.state.value.liveLocation)
+    }
+
+    @Test fun selectingTheSamePersonTwiceKeepsOneListener() = runTest {
+        val live = MutableStateFlow<TrustedLiveLocation?>(LOCATION)
+        coEvery { gateway.loadSupportedPeople() } returns listOf(person("a"))
+        every { gateway.observeLiveLocation(any()) } returns live
+        val model = model()
+        advanceUntilIdle()
+        model.selectPerson("a")
+        model.selectPerson("a")
+        advanceUntilIdle()
+        assertEquals(1, live.subscriptionCount.value)
+        verify(exactly = 1) { gateway.observeLiveLocation("survivorUid7f3a") }
+    }
+
     private fun alert() = TrustedAlert("alert-1", "survivorUid7f3a", NOW,
         TrustedAlertStatus.ACTIVE, acknowledgedByMe = false)
 
@@ -172,5 +274,6 @@ class TrustedDashboardViewModelTest {
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
         const val DAY = 24 * HOUR
+        val LOCATION = TrustedLiveLocation(53.5461, -113.4938, 12.0, NOW - MINUTE)
     }
 }

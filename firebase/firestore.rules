@@ -168,7 +168,8 @@ service cloud.firestore {
     // Documents a survivor shares with trusted contacts; owner plus allowedUids only (design doc 3.3.3.d).
     match /sharedDocs/{docId} {
       allow read: if isUser(resource.data.ownerUid) ||
-        (isListed(resource.data.allowedUids) && (!("caseId" in resource.data) || documentRole('admin')));
+        (isListed(resource.data.allowedUids) && (!("caseId" in resource.data) || documentRole('admin')
+          || request.auth.uid in resource.data.get('trustedKeys', {})));
       // The callable verifies support-case authorization and wrapped keys before publishing.
       allow write: if false;
     }

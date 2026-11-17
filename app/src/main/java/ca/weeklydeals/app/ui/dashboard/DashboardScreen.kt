@@ -169,7 +169,7 @@ fun DashboardScreen(
     onCreateDocumentInvite: () -> Unit = {},
     onAcceptDocumentInvite: (String) -> Unit = {},
     onRefreshDocuments: () -> Unit = {},
-    onShareDocument: (String, ca.weeklydeals.app.data.remote.DocumentCase) -> Unit = { _, _ -> },
+    onShareDocument: (String, ca.weeklydeals.app.data.remote.DocumentCase?, List<ca.weeklydeals.app.data.remote.DocumentTrustedContact>) -> Unit = { _, _, _ -> },
     onRevokeDocument: (String) -> Unit = {},
     onPreviewDocument: (String) -> Unit = {},
     onPreviewSharedDocument: (ca.weeklydeals.app.data.remote.SharedDocument) -> Unit = {},

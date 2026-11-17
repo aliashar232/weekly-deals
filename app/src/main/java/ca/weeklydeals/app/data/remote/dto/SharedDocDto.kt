@@ -18,4 +18,6 @@ data class SharedDocDto(
     var mimeType: String = "",
     var caseId: String = "",
     var wrappedKey: String = "",
+    /** Paired trusted contact uid to the file key wrapped for that contact (29.3). */
+    var trustedKeys: Map<String, String> = emptyMap(),
 )

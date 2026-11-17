@@ -1083,6 +1083,10 @@ fun WeeklyDealsApp(
                             submittedQuery = ""
                         },
                         repository = weatherRepository,
+                        signedIn = signedIn,
+                        onOpenAccount = { invalidateCoverSearch(); screen = Screen.CreateAccount },
+                        onSignOut = authViewModel::signOut,
+                        onResetPin = if (resetPin != null) ({ screen = Screen.ResetPin }) else null,
                     )
                 } else if (checkoutUrl != null) {
                     CheckoutScreen(url = checkoutUrl!!, session = checkoutSession, onClose = { checkoutUrl = null })
@@ -1153,6 +1157,7 @@ fun WeeklyDealsApp(
                         authViewModel.createAccount(email, password, inviteCode = inviteCode, role = role)
                     },
                     onLogin = authViewModel::logIn,
+                    onCoverChoice = if (coverVariantStore != null) ({ coverVariantStore.set(it) }) else null,
                     onForgotPassword = authViewModel::sendPasswordReset,
                     busy = authUi.busy,
                     message = authUi.message,

@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +78,10 @@ fun WeatherCoverScreen(
     onClearSearch: () -> Unit,
     repository: WeatherRepository?,
     modifier: Modifier = Modifier,
+    signedIn: Boolean = false,
+    onOpenAccount: (() -> Unit)? = null,
+    onSignOut: () -> Unit = {},
+    onResetPin: (() -> Unit)? = null,
 ) {
     var result by remember {
         mutableStateOf(repository?.lastKnown() ?: WeatherResult(DemoWeather.forecast(0L), WeatherSource.DEMO))
@@ -343,6 +348,23 @@ fun WeatherCoverScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            if (onOpenAccount != null) {
+                // Neutral account wording, same rules as the deals cover settings: no email, no role.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Account", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Sync your saved cities", style = MaterialTheme.typography.bodySmall)
+                    if (signedIn) {
+                        Text("Signed in", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                        if (onResetPin != null) {
+                            TextButton(onClick = onResetPin, modifier = Modifier.testTag("weatherResetPin")) { Text("Reset Privacy PIN") }
+                        }
+                        TextButton(onClick = onSignOut, modifier = Modifier.testTag("weatherLogOut")) { Text("Log out") }
+                    } else {
+                        TextButton(onClick = onOpenAccount, modifier = Modifier.testTag("weatherAccount")) { Text("Login / Sign up") }
                     }
                 }
             }

@@ -2,6 +2,7 @@ package ca.weeklydeals.app
 
 import android.graphics.Bitmap
 import android.view.WindowManager
+import android.webkit.CookieManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -11,7 +12,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
+import ca.weeklydeals.app.data.cart.CartLine
+import ca.weeklydeals.app.data.cart.CartRepository
 import ca.weeklydeals.app.data.crypto.KeyManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.local.DealsDatabase
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,16 +42,32 @@ class MockupFlowTest {
         ui.activityRule.scenario.onActivity { activity ->
             (activity.application as WeeklyDealsApplication).container.authManager.signOut()
         }
+        // The cover cart is on disk too (#54); start every test with it empty.
+        runBlocking { cart().clear() }
         ui.waitUntil(5_000) {
             ui.onAllNodesWithText("Login / Sign up").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
+    private fun waitForCartCount(state: String) {
+        val matcher = hasTestTag("coverTabCart") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+        ui.waitUntil(5_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun cart(): CartRepository {
+        lateinit var repository: CartRepository
+        ui.activityRule.scenario.onActivity { activity ->
+            repository = (activity.application as WeeklyDealsApplication).container.cartRepository
+        }
+        return repository
+    }
+
     @Test fun searchRejectsWrongPinAndExitClearsPrivateNavigation() {
         screenshot("01-cover")
-        search("milk")
-        ui.onNodeWithText("Whole Milk").assertIsDisplayed()
-        ui.onNodeWithText("Strawberries").assertDoesNotExist()
+        search("headphones")
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertIsDisplayed()
+        ui.onNodeWithText("Pampers Swaddlers Diapers").assertDoesNotExist()
         search("#111111")
         // The gate decides off the main thread, which Compose's idle check does not track.
         ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("No deals found").fetchSemanticsNodes().isNotEmpty() }
@@ -61,12 +83,13 @@ class MockupFlowTest {
         ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Your space").assertIsDisplayed()
         // More tiles than fit on one screen since Medical Info and Safety Plan (#38, #41).
+        ui.onNodeWithTag("dashboardTabPeople").performClick()
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Support"))
         ui.onNodeWithText("Support").assertIsDisplayed()
         screenshot("04-dashboard")
         ui.onNodeWithText("Quick Exit").performClick()
         ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
-        // Only the typed text: the field's Text also carries the "Search groceries..." placeholder.
+        // Only the typed text: the field's Text also carries the "Search deals..." placeholder.
         ui.onNodeWithTag("grocerySearch")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         ui.onNodeWithText("Your space").assertDoesNotExist()
@@ -97,18 +120,74 @@ class MockupFlowTest {
         ui.onNodeWithTag("authBusy").assertDoesNotExist()
     }
 
+    // Backlog #54: add, change and remove cart items; the cart lives in its own store on disk.
+    @Test fun cartAddsChangesAndRemovesItems() {
+        val diapers = "Pampers Swaddlers Diapers"
+        ui.onNodeWithTag("cartEmpty").assertDoesNotExist()
+        ui.onNodeWithTag("coverTabDeals").performClick()
+        ui.onNodeWithTag("coverProducts").performScrollToNode(hasTestTag("dealCard_B0CSDVLYVS"))
+        ui.onNodeWithContentDescription("Add $diapers to cart").performScrollTo().performClick()
+        waitForCartCount("1 item in cart")
+        ui.onNodeWithContentDescription("Add another $diapers to cart, 1 in cart").performClick()
+        waitForCartCount("2 items in cart")
+        screenshot("05-cart-badge")
+
+        ui.onNodeWithTag("coverTabCart").performClick()
+        ui.onNodeWithTag("cartLine_B0CSDVLYVS").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Quantity 2").assertIsDisplayed()
+        ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
+        screenshot("06-cart")
+        // Saved to the cover database, not just held on screen.
+        assertEquals(listOf(CartLine("B0CSDVLYVS", 2)), runBlocking { cart().lines.first() })
+
+        ui.onNodeWithContentDescription("Remove one $diapers").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithContentDescription("Quantity 1").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("Remove $diapers from cart").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("cartEmpty").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Browse deals").performClick()
+        ui.onNodeWithTag("coverProducts").performScrollToNode(hasText("This week's picks"))
+    }
+
+    // Backlog #55: checkout opens the private browser, and Close wipes the Amazon session.
+    @Test fun checkoutOpensPrivateBrowserAndCloseWipesSession() {
+        val diapers = "Pampers Swaddlers Diapers"
+        ui.onNodeWithTag("coverTabDeals").performClick()
+        ui.onNodeWithTag("coverProducts").performScrollToNode(hasTestTag("dealCard_B0CSDVLYVS"))
+        ui.onNodeWithContentDescription("Add $diapers to cart").performScrollTo().performClick()
+        waitForCartCount("1 item in cart")
+        ui.onNodeWithTag("coverTabCart").performClick()
+        ui.onNodeWithTag("checkoutButton").performClick()
+        ui.onNodeWithTag("checkoutScreen").assertIsDisplayed()
+        ui.onNodeWithTag("checkoutBrowser").assertIsDisplayed()
+        ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
+        // A cookie stands in for an Amazon sign-in.
+        ui.activityRule.scenario.onActivity {
+            CookieManager.getInstance().setCookie("https://www.amazon.ca", "test-session=1")
+            CookieManager.getInstance().flush()
+        }
+
+        ui.onNodeWithTag("checkoutClose").performClick()
+
+        ui.onNodeWithTag("cartLine_B0CSDVLYVS").assertIsDisplayed()
+        ui.waitUntil(5_000) { amazonCookies().isNullOrEmpty() }
+    }
+
+    private fun amazonCookies(): String? {
+        var cookies: String? = null
+        ui.activityRule.scenario.onActivity { cookies = CookieManager.getInstance().getCookie("https://www.amazon.ca") }
+        return cookies
+    }
+
     @Test fun savedDealsAndSettingsNavigationRespondToChanges() {
-        ui.onNodeWithText("Cart").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Add Strawberries to shopping list").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Save Strawberries").performClick()
+        ui.onNodeWithContentDescription("Save Pampers Swaddlers Diapers").performClick()
         ui.onNodeWithText("Saved").performClick()
-        ui.onNodeWithText("Strawberries").assertIsDisplayed()
-        ui.onNodeWithText("Whole Milk").assertDoesNotExist()
+        ui.onNodeWithText("Pampers Swaddlers Diapers").assertIsDisplayed()
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertDoesNotExist()
         ui.onNodeWithTag("coverTabSettings").performClick()
         ui.onNodeWithText("Version 0.1").assertIsDisplayed()
         ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
         ui.onNodeWithTag("coverTabHome").performClick()
-        ui.onNodeWithText("Whole Milk").assertIsDisplayed()
+        ui.onNodeWithText("Sony WH-CH720N Headphones").assertIsDisplayed()
     }
 
     @Test fun securityIncidentSurvivesQuickExitAndUnlock() {
@@ -119,6 +198,7 @@ class MockupFlowTest {
         skipSetup()
         ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         // The tile list is lazy, so scroll it until the tile exists (#38/#41 added tiles above it).
+        ui.onNodeWithTag("dashboardTabRecords").performClick()
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
         ui.onNodeWithText("Notes & incidents").performClick()
         ui.waitUntil(5_000) { ui.onAllNodesWithTag("notesLoading").fetchSemanticsNodes().isEmpty() }
@@ -136,6 +216,7 @@ class MockupFlowTest {
         search("#482913")
         ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
         // The tile list is lazy, so scroll it until the tile exists (#38/#41 added tiles above it).
+        ui.onNodeWithTag("dashboardTabRecords").performClick()
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Notes & incidents"))
         ui.onNodeWithText("Notes & incidents").performClick()
         ui.onNodeWithTag("journalFilterIncidents").performScrollTo().performClick()
@@ -173,6 +254,7 @@ class MockupFlowTest {
         ui.onNodeWithTag("onboardingFinish").performClick()
 
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("dashboardTabPeople").performClick()
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Your information"))
         ui.onNodeWithText("Your information").performClick()
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Fictional situation for story 56", substring = true).fetchSemanticsNodes().isNotEmpty() }

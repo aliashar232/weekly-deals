@@ -1,0 +1,131 @@
+package ca.weeklydeals.app.ui.help
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ca.weeklydeals.app.ui.theme.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+enum class AssistantMode { Shopping, Guide }
+
+fun interface AssistantGateway {
+    suspend fun answer(mode: AssistantMode, questionOrTopic: String): String
+}
+
+private data class AssistantMessage(val text: String, val fromAssistant: Boolean, val source: String)
+
+/** All chat state and consent live only in this composition, never in a saved state or database. */
+@Composable
+fun AssistantScreen(
+    mode: AssistantMode, gateway: AssistantGateway?, signedIn: Boolean = true,
+    modifier: Modifier = Modifier, onClose: (() -> Unit)? = null,
+) {
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val list = rememberLazyListState()
+    var consent by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    var messages by remember { mutableStateOf(emptyList<AssistantMessage>()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val guide = mode == AssistantMode.Guide
+
+    fun ask(text: String, topic: String? = null, localTopic: HelpTopic? = null) {
+        if (busy || text.isBlank()) return
+        val online = consent && (!guide || topic != null)
+        messages = (messages + AssistantMessage(text.trim(), false, "")).takeLast(30)
+        error = null
+        busy = true
+        scope.launch {
+            try {
+                val reply = if (online) {
+                    checkNotNull(gateway).answer(mode, topic ?: text.trim())
+                } else if (guide) {
+                    val answer = LocalAppGuide().answer(text, localTopic)
+                    answer.text ?: resources.getString(checkNotNull(answer.textRes))
+                } else {
+                    "Browse the collection, save a find with its heart, or add it to your cart. Amazon.ca confirms the current price and availability before you pay. Turn on online help for general product questions."
+                }
+                messages = (messages + AssistantMessage(reply, true, if (online) "Gemini · AI-generated" else "Local app guide")).takeLast(30)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                error = "Online help isn’t available right now. Its free-use limit may have been reached. You can try later or use local help."
+            } finally { busy = false }
+        }
+    }
+    LaunchedEffect(messages.size, busy, error) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size.coerceAtMost(list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) }
+
+    Column(modifier.fillMaxSize().imePadding()) {
+        if (onClose != null) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onClose) { Text("← Back") }
+            Text("Shopping assistant", style = MaterialTheme.typography.titleMedium)
+        }
+        LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth().testTag("assistantMessages"),
+            contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item {
+                Surface(color = DealsSoftGreen, shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(20.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (guide) "A little guidance, at your pace." else "Let’s narrow it down.", style = MaterialTheme.typography.titleLarge, color = DealsGreen)
+                        Text(if (guide) "Ask typed questions locally, or turn on Gemini for the app-help topics below. Online topics send only a fixed help question—not what you type, your PIN, messages or saved records."
+                        else "Get general shopping suggestions. The assistant cannot see your account, saved items or cart, and cannot place orders.", color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                        Text("Online help sends questions to Google’s free Gemini service, which may use them to improve its products. Never include personal or sensitive information. AI answers can be wrong.", color = DealsMuted, style = MaterialTheme.typography.bodySmall)
+                        if (!signedIn) Text("Sign in from Account to use online help.", color = DealsGreen)
+                        else if (gateway == null) Text("Online help is not configured. Local app help is available.", color = DealsMuted)
+                        else Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Online help with Gemini", color = DealsText, fontWeight = FontWeight.Medium)
+                                Text(if (consent) "Enabled for this visit" else "Off · local help only", style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+                            }
+                            Switch(checked = consent, onCheckedChange = { consent = it }, enabled = !busy, modifier = Modifier.testTag("assistantConsent"))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                if (guide) {
+                    val topics = listOf(Triple("Pairing a trusted contact", "pairing", HelpTopic.PAIRING), Triple("Messaging my contacts", "messages", HelpTopic.MESSAGES), Triple("Notes and incidents", "notes", HelpTopic.NOTES), Triple("Privacy and Quick Exit", "privacy", HelpTopic.PRIVACY))
+                    topics.forEach { (label, topic, localTopic) ->
+                        OutlinedButton(onClick = { ask(label, topic, localTopic) }, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("helpPrompt_${localTopic.name}")) { Text(label) }
+                    }
+                } else {
+                    listOf("What should I check before buying headphones?", "How do I use saved finds and my cart?").forEach { prompt ->
+                        OutlinedButton(onClick = { ask(prompt) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(prompt) }
+                    }
+                }
+            }
+            items(messages) { message ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromAssistant) Arrangement.Start else Arrangement.End) {
+                    Surface(Modifier.fillMaxWidth(.92f).animateContentSize(), shape = RoundedCornerShape(20.dp), color = if (message.fromAssistant) DealsBubble else DealsSoftGreen) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (message.source.isNotEmpty()) Text(message.source, style = MaterialTheme.typography.labelSmall, color = DealsMuted)
+                            Text(message.text, color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            item {
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("assistantLoading"), color = DealsGreen)
+                error?.let { text ->
+                    Text(text, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("assistantError"))
+                    TextButton(onClick = { consent = false; error = null; ask(if (guide) "How do I use this app?" else "How do I shop?") }) { Text("Use local help") }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(draft, { draft = it.take(400) }, Modifier.weight(1f).testTag("assistantInput"),
+                placeholder = { Text(if (guide) "Ask local app help…" else "Ask a general shopping question…") }, shape = RoundedCornerShape(18.dp), maxLines = 3, enabled = !busy)
+            Button(onClick = { val text = draft; draft = ""; ask(text) }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.heightIn(min = 56.dp).testTag("assistantSend")) { Text("Ask") }
+        }
+    }
+}

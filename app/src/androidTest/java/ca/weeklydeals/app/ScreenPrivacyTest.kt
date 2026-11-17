@@ -263,6 +263,12 @@ class ScreenPrivacyTest {
     /** The tiles are in a lazy grid, so a tile further down only exists once it's scrolled to. */
     private fun openTile(label: Int) {
         val text = context.getString(label)
+        val section = when (label) {
+            R.string.hidden_root_documents_687c82, R.string.hidden_root_notes_incidents_8d00c0, R.string.preparation_medical_title -> "dashboardTabRecords"
+            R.string.hidden_root_trusted_contacts_515bbf, R.string.hidden_root_messages_f1702b, R.string.hidden_root_your_information_dda1e0, R.string.hidden_root_support_f32d5a -> "dashboardTabPeople"
+            else -> "dashboardTabHome"
+        }
+        ui.onNodeWithTag(section).performClick()
         ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText(text))
         ui.onNodeWithText(text).performClick()
     }

@@ -4,7 +4,14 @@ import ca.weeklydeals.app.data.local.entity.ProfileEntity
 import ca.weeklydeals.app.ui.profile.ProfileScreen
 import ca.weeklydeals.app.ui.profile.ProfileUiState
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,8 +80,9 @@ private enum class DashboardIcon {
 }
 
 private enum class DashboardTab(val labelRes: Int, val icon: DashboardIcon) {
-    Home(R.string.hidden_root_home_70f8bb, DashboardIcon.Home),
-    Updates(R.string.hidden_root_updates_c76d18, DashboardIcon.Updates),
+    Home(R.string.nav_safety, DashboardIcon.Home),
+    People(R.string.nav_people, DashboardIcon.Contacts),
+    Records(R.string.nav_records, DashboardIcon.Documents),
     Settings(R.string.hidden_root_settings_c7f73b, DashboardIcon.Settings),
 }
 
@@ -83,25 +91,27 @@ private enum class DashboardDestination(
     val tab: DashboardTab = DashboardTab.Home,
 ) {
     Home(R.string.hidden_root_your_space_4c5305),
-    TrustedContacts(R.string.hidden_root_trusted_contacts_515bbf),
-    Profile(R.string.hidden_root_your_information_dda1e0),
+    PeopleRoot(R.string.nav_people, DashboardTab.People),
+    RecordsRoot(R.string.nav_records, DashboardTab.Records),
+    TrustedContacts(R.string.hidden_root_trusted_contacts_515bbf, DashboardTab.People),
+    Profile(R.string.hidden_root_your_information_dda1e0, DashboardTab.People),
     ShareLocation(R.string.hidden_root_share_location_4c2bf5),
     NearbyServices(R.string.nearby_title),
-    Messages(R.string.hidden_root_messages_f1702b),
-    Archive(R.string.hidden_root_archived_conversations_8e8026),
+    Messages(R.string.hidden_root_messages_f1702b, DashboardTab.People),
+    Archive(R.string.hidden_root_archived_conversations_8e8026, DashboardTab.People),
     Assistant(R.string.hidden_root_app_help_6029e8),
-    Documents(R.string.hidden_root_documents_687c82),
-    Notes(R.string.hidden_root_notes_incidents_8d00c0),
+    Documents(R.string.hidden_root_documents_687c82, DashboardTab.Records),
+    Notes(R.string.hidden_root_notes_incidents_8d00c0, DashboardTab.Records),
     Resources(R.string.hidden_root_resources_87df60),
-    Support(R.string.hidden_root_support_f32d5a),
-    Updates(R.string.hidden_root_updates_c76d18, DashboardTab.Updates),
+    Support(R.string.hidden_root_support_f32d5a, DashboardTab.People),
+    Updates(R.string.hidden_root_updates_c76d18, DashboardTab.People),
     Settings(R.string.hidden_root_settings_c7f73b, DashboardTab.Settings),
     ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
     AlertReceipts(R.string.alert_receipts_title),
     FakeCall(R.string.fake_call_title),
-    Medical(R.string.preparation_medical_title),
+    Medical(R.string.preparation_medical_title, DashboardTab.Records),
     SafetyPlan(R.string.preparation_plan_title),
     CheckIn(R.string.checkin_title),
 }
@@ -129,7 +139,19 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.hidden_root_resources_87df60, DashboardIcon.Resources, DashboardDestination.Resources),
     DashboardFeature(R.string.fake_call_title, DashboardIcon.Support, DashboardDestination.FakeCall),
     DashboardFeature(R.string.hidden_root_support_f32d5a, DashboardIcon.Support, DashboardDestination.Support),
+    DashboardFeature(R.string.hidden_root_updates_c76d18, DashboardIcon.Updates, DashboardDestination.Updates),
 )
+
+
+private fun dashboardRoot(tab: DashboardTab) = when (tab) {
+    DashboardTab.Home -> DashboardDestination.Home
+    DashboardTab.People -> DashboardDestination.PeopleRoot
+    DashboardTab.Records -> DashboardDestination.RecordsRoot
+    DashboardTab.Settings -> DashboardDestination.Settings
+}
+
+private fun DashboardDestination.isSectionRoot() = this == DashboardDestination.Home ||
+    this == DashboardDestination.PeopleRoot || this == DashboardDestination.RecordsRoot
 
 @Composable
 fun DashboardScreen(
@@ -227,9 +249,10 @@ fun DashboardScreen(
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
         destination = when (destination) {
+            DashboardDestination.PeopleRoot, DashboardDestination.RecordsRoot, DashboardDestination.Settings -> DashboardDestination.Home
             DashboardDestination.ChangePin, DashboardDestination.AlertCode -> DashboardDestination.Settings
             DashboardDestination.NearbyServices -> nearbyServicesBack
-            else -> DashboardDestination.Home
+            else -> dashboardRoot(destination.tab)
         }
     }
 
@@ -258,7 +281,9 @@ fun DashboardScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = when (destination) {
-                        DashboardDestination.Home -> stringResource(R.string.hidden_root_what_would_you_like_to_do_7b5260)
+                        DashboardDestination.Home -> stringResource(R.string.nav_safety_subtitle)
+                        DashboardDestination.PeopleRoot -> stringResource(R.string.nav_people_subtitle)
+                        DashboardDestination.RecordsRoot -> stringResource(R.string.nav_records_subtitle)
                         DashboardDestination.TrustedContacts -> stringResource(R.string.hidden_root_people_you_choose_to_trust_9afffc)
                         DashboardDestination.Profile -> stringResource(R.string.hidden_root_choose_what_you_share_a9e854)
                         DashboardDestination.Messages -> stringResource(R.string.hidden_root_a_private_conversation_337a64)
@@ -299,64 +324,69 @@ fun DashboardScreen(
             )
         },
     ) { padding ->
-        if (destination == DashboardDestination.Home) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-                // Short screens scroll; on taller screens the rows use the available space.
-                val tileHeight = ((maxHeight - 24.dp) / 4)
-                    .coerceAtLeast(112.dp)
-                    .coerceAtMost(160.dp)
+        if (destination.isSectionRoot()) {
+            Crossfade(targetState = destination, label = "privateSection", modifier = Modifier.fillMaxSize().padding(padding)) { section ->
+                val features = dashboardFeatures.filter { it.destination.tab == section.tab }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().testTag("dashboardFeatures"),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    homeCard?.let { card -> item(key = "homeCard") { card() } }
-                    items(dashboardFeatures.chunked(2)) { features ->
-                        Row(Modifier.fillMaxWidth()) {
-                            features.forEach { feature ->
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = tileHeight)
-                                        .clickable(role = Role.Button) {
-                                            if (feature.destination == DashboardDestination.NearbyServices) {
-                                                nearbyServicesBack = DashboardDestination.Home
-                                            }
-                                            destination = feature.destination
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
+                    if (section == DashboardDestination.Home) homeCard?.let { card -> item(key = "homeCard") { card() } }
+                    item(key = "intro") {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(24.dp)) {
+                            Column(Modifier.padding(22.dp)) {
+                                Text(stringResource(when(section.tab) {
+                                    DashboardTab.People -> R.string.nav_people_intro
+                                    DashboardTab.Records -> R.string.nav_records_intro
+                                    else -> R.string.nav_safety_intro
+                                }), fontFamily = FontFamily.Serif, style = MaterialTheme.typography.headlineMedium, color = DealsGreen)
+                                Spacer(Modifier.height(10.dp))
+                                Text(stringResource(R.string.nav_private_control), color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                    items(features.chunked(2)) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { feature ->
+                                Surface(
+                                    onClick = {
+                                        if (feature.destination == DashboardDestination.NearbyServices) nearbyServicesBack = section
+                                        destination = feature.destination
+                                    },
+                                    modifier = Modifier.weight(1f).animateContentSize(),
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)),
                                 ) {
-                                    FeatureIcon(feature.icon, Modifier.size(44.dp))
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(
-                                        text = stringResource(feature.labelRes),
-                                        color = DealsText,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        textAlign = TextAlign.Center,
-                                    )
+                                    Column(Modifier.heightIn(min = 140.dp).padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                        FeatureIcon(feature.icon, Modifier.size(32.dp))
+                                        Spacer(Modifier.height(14.dp))
+                                        Text(stringResource(feature.labelRes), color = DealsText, style = MaterialTheme.typography.titleSmall)
+                                        Text(stringResource(R.string.nav_open_feature), color = DealsMuted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+                                    }
                                 }
                             }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
             }
         } else if (destination == DashboardDestination.AlertReceipts) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.preparation_back)) }
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.preparation_back)) }
                 alertReceiptsContent?.invoke(Modifier.weight(1f)) ?: Text("Alert acknowledgments unavailable.")
             }
         } else if (destination == DashboardDestination.Documents) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
                     onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
                     onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.preparation_back)) }
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.preparation_back)) }
                 // "See more services" opens the map (#48), or Resources when the map isn't available.
                 val planLinks = safetyPlanLinks.copy(openServices = {
                     if (nearbyServicesContent != null) {
@@ -377,14 +407,14 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.Profile) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ProfileScreen(profileState, onSaveProfile, onReloadProfile,
                     onRetryProfileSharing, Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.TrustedContacts) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = DashboardDestination.Home },
+                    onClick = { destination = dashboardRoot(destination.tab) },
                     modifier = Modifier.testTag("trustedContactsBackHome"),
                 ) {
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
@@ -407,7 +437,7 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Notes) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = DashboardDestination.Home },
+                    onClick = { destination = dashboardRoot(destination.tab) },
                     modifier = Modifier.testTag("notesBackHome"),
                 ) {
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
@@ -424,7 +454,7 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.Resources) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home },
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) },
                     modifier = Modifier.testTag("resourcesBackHome")) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ResourcesScreen(
                     state = resourcesState,
@@ -435,14 +465,14 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.CheckIn) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = DashboardDestination.Home }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 if (checkInContent != null) checkInContent({ destination = DashboardDestination.ShareLocation }, Modifier.weight(1f))
                 else Text(stringResource(R.string.checkin_unavailable))
             }
         } else if (destination == DashboardDestination.ShareLocation && shareLocationContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = DashboardDestination.Home },
+                    onClick = { destination = dashboardRoot(destination.tab) },
                     modifier = Modifier.testTag("shareLocationBackHome"),
                 ) {
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
@@ -465,7 +495,7 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Messages) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = DashboardDestination.Home },
+                    onClick = { destination = dashboardRoot(destination.tab) },
                     modifier = Modifier.testTag("chatBackHome"),
                 ) {
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
@@ -502,7 +532,7 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Support && supportContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = DashboardDestination.Home },
+                    onClick = { destination = dashboardRoot(destination.tab) },
                     modifier = Modifier.testTag("supportBackHome"),
                 ) {
                     Text(stringResource(R.string.hidden_root_your_space_63050c))
@@ -512,9 +542,9 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Assistant && helpContent != null) {
             helpContent(Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Wallet && walletContent != null) {
-            walletContent({ destination = DashboardDestination.Home }, Modifier.fillMaxSize().padding(padding))
+            walletContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {
-            fakeCallContent({ destination = DashboardDestination.Home }, Modifier.fillMaxSize().padding(padding))
+            fakeCallContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && settingsContent != null) {
             settingsContent({ destination = DashboardDestination.ChangePin },
                 { destination = DashboardDestination.AlertCode }, Modifier.fillMaxSize().padding(padding))
@@ -547,7 +577,7 @@ fun DashboardScreen(
         } else {
             DashboardPlaceholder(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                onBackToHome = { destination = DashboardDestination.Home },
+                onBackToHome = { destination = dashboardRoot(destination.tab) },
             )
         }
     }
@@ -601,7 +631,8 @@ private fun DashboardNavigation(
         DashboardTab.entries.forEach { tab ->
             val destination = when (tab) {
                 DashboardTab.Home -> DashboardDestination.Home
-                DashboardTab.Updates -> DashboardDestination.Updates
+                DashboardTab.People -> DashboardDestination.PeopleRoot
+                DashboardTab.Records -> DashboardDestination.RecordsRoot
                 DashboardTab.Settings -> DashboardDestination.Settings
             }
             val isSelected = tab == selectedTab
@@ -614,10 +645,11 @@ private fun DashboardNavigation(
                     .clickable(role = Role.Tab) {
                         onDestinationSelected(destination)
                     }
+                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, RoundedCornerShape(18.dp))
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (tab == DashboardTab.Updates && unreadUpdates > 0) {
+                if (tab == DashboardTab.People && unreadUpdates > 0) {
                     BadgedBox(
                         badge = {
                             Badge(Modifier.testTag("updatesBadge")) {

@@ -16,6 +16,10 @@ import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
 import ca.weeklydeals.app.data.crypto.PinOwner
+import ca.weeklydeals.app.data.cart.CartRepository
+import ca.weeklydeals.app.data.cart.CheckoutSession
+import ca.weeklydeals.app.data.cart.CoverDatabase
+import ca.weeklydeals.app.data.cart.RoomCartRepository
 import ca.weeklydeals.app.data.deals.DealRepository
 import ca.weeklydeals.app.data.deals.SharedPreferencesDealCache
 import ca.weeklydeals.app.data.firebase.FirebaseSetup
@@ -136,6 +140,18 @@ class AppContainer(private val context: Context) {
         )
     }
 
+    /** The cover app's cart, in its own unencrypted store so it works before unlock (backlog #54). */
+    val cartRepository: CartRepository by lazy {
+        RoomCartRepository(CoverDatabase.open(context).cartDao)
+    }
+
+    /** Wipes what the private checkout browser stored (backlog #55). */
+    val checkoutSession: CheckoutSession by lazy {
+        CheckoutSession(context.getSharedPreferences(CheckoutSession.PREFS, Context.MODE_PRIVATE)) {
+            CheckoutSession.wipeWebViewData(context)
+        }
+    }
+
     private val authRepository: AuthRepository by lazy {
         firebaseClients
             ?.let { clients ->
@@ -254,6 +270,8 @@ class AppContainer(private val context: Context) {
 
     /** Admin dashboard data (backlog 35.2-35.5); Security Rules allow it to admins only. */
     val adminRepository: AdminRepository by lazy { AdminModule.createRepository(firebaseClients) }
+
+    val assistantGateway by lazy { firebaseClients?.let { ca.weeklydeals.app.data.remote.FirebaseAssistantGateway(it.functions) } }
 
     private val callableInvoker by lazy { firebaseClients?.let { FirebaseCallableInvoker(it.functions) } }
 

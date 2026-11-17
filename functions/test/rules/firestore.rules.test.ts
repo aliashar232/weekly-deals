@@ -948,10 +948,55 @@ describe("deals and resources", () => {
     await assertFails(asSignedOut().collection("resources").get());
   });
 
-  it("stops every client writing deals and resources", async () => {
+  it("stops every client writing resources", async () => {
     for (const db of [asSurvivor(ALICE), asAdmin(), asSignedOut()]) {
-      await assertFails(db.doc("deals/any").set({ title: "fake" }));
       await assertFails(db.doc("resources/any").set({ name: "fake" }));
     }
+  });
+});
+
+describe("deals catalogue (backlog #53)", () => {
+  it("keeps the legacy catalogue read-only while the new catalogue is public", async () => {
+    await assertSucceeds(asSignedOut().collection("shoppingCatalog").get());
+    await assertFails(asAdmin().doc("deals/legacy").set({ name: "Do not replace older clients’ data" }));
+  });
+  const ASIN = "B0BS1QCFHX";
+  const deal = () => ({
+    asin: ASIN,
+    name: "Sony WH-CH720N Headphones",
+    unit: "Wireless, noise cancelling",
+    category: "Electronics",
+    description: "Lightweight over-ear headphones.",
+    sortOrder: 1,
+    updatedAt: serverTimestamp(),
+  });
+
+  it("lets an admin with a second factor add, edit and remove a product", async () => {
+    await assertSucceeds(asAdmin().doc(`shoppingCatalog/${ASIN}`).set(deal()));
+    await assertSucceeds(asAdmin().doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), name: "Renamed" }));
+    await assertSucceeds(asAdmin().doc(`shoppingCatalog/${ASIN}`).delete());
+  });
+
+  it("stops survivors, trusted people, signed-out callers and admins without MFA writing", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), updatedAt: new Date(0) });
+    });
+    for (const db of [asSurvivor(ALICE), asTrusted(BOB), asSignedOut(), asAdminWithoutMfa()]) {
+      await assertFails(db.doc("shoppingCatalog/B000000001").set({ ...deal(), asin: "B000000001" }));
+      await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), name: "Changed" }));
+      await assertFails(db.doc(`shoppingCatalog/${ASIN}`).delete());
+    }
+  });
+
+  it("rejects a product with a price, a bad ASIN, a mismatched id or a client timestamp", async () => {
+    const db = asAdmin();
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), priceCents: 999 }));
+    await assertFails(db.doc("shoppingCatalog/b0bs1qcfhx").set({ ...deal(), asin: "b0bs1qcfhx" }));
+    await assertFails(db.doc("shoppingCatalog/B000000001").set(deal()));
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), updatedAt: new Date(0) }));
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set({ ...deal(), name: "" }));
+    const missingField: Record<string, unknown> = deal();
+    delete missingField.description;
+    await assertFails(db.doc(`shoppingCatalog/${ASIN}`).set(missingField));
   });
 });

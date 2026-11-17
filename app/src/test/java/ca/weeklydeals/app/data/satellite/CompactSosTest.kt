@@ -101,6 +101,21 @@ class CompactSosTest {
     }
 
     @Test
+    fun `a last known position also carries the second it was taken, a fresh one does not`() {
+        val reading = LocationReading(53.5, -113.5, 12.0, 1_800_000_000_999L)
+
+        val lastKnown = CompactSos.from(id, reading, lastKnown = true)
+        assertEquals(1_800_000_000L, lastKnown.recordedAtSeconds)
+        assertEquals(1_800_000_000L, lastKnown.toCallableData()["at"])
+        assertEquals(lastKnown, CompactSos.fromJson(lastKnown.toJson()))
+
+        assertNull(CompactSos.from(id, reading).recordedAtSeconds)
+        assertFalse("at" in CompactSos.from(id, reading).toCallableData())
+        assertNull(CompactSos.from(id, null, lastKnown = true).recordedAtSeconds)
+        assertThrows(IllegalArgumentException::class.java) { CompactSos(id, recordedAtSeconds = 1L) }
+    }
+
+    @Test
     fun `json round trip, and unreadable json is a JSONException`() {
         val sos = CompactSos(id, 53.5, -113.5, "SOS")
         assertEquals(sos, CompactSos.fromJson(sos.toJson()))

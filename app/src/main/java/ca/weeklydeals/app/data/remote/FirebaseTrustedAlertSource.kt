@@ -59,11 +59,13 @@ private const val MAX_SHORT_MESSAGE = 100
 private fun AlertDto.location(): TrustedAlertLocation? {
     if (latitude == 0.0 && longitude == 0.0) return null
     val lastShared = locationSource == AlertDto.LOCATION_LAST_SHARED
+    val lastKnown = locationSource == AlertDto.LOCATION_LAST_KNOWN
     return TrustedAlertLocation(
         latitude = latitude,
         longitude = longitude,
         accuracyMeters = accuracyMeters,
         lastShared = lastShared,
-        recordedAt = if (lastShared) locationRecordedAt?.toDate()?.time else null,
+        recordedAt = if (lastShared || lastKnown) locationRecordedAt?.toDate()?.time else null,
+        lastKnown = lastKnown,
     )
 }

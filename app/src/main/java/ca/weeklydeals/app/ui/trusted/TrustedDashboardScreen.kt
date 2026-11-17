@@ -377,9 +377,11 @@ private fun AlertLocationRow(alert: TrustedAlert) {
     }
     val context = LocalContext.current
     val coordinates = alertCoordinates(location)
-    val text = if (location.lastShared && location.recordedAt != null) {
-        stringResource(R.string.trusted_alert_last_shared_location, coordinates,
-            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(location.recordedAt)))
+    val takenAt = location.recordedAt?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
+    val text = if (location.lastShared && takenAt != null) {
+        stringResource(R.string.trusted_alert_last_shared_location, coordinates, takenAt)
+    } else if (location.lastKnown && takenAt != null) {
+        stringResource(R.string.trusted_alert_last_known_location, coordinates, takenAt)
     } else {
         stringResource(R.string.trusted_alert_location, coordinates)
     }

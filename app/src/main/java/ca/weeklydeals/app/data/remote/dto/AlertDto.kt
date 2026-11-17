@@ -24,9 +24,12 @@ data class AlertDto(
     var mapLinkToken: String = "",
     var mapLinkExpiresAt: Timestamp = Timestamp(0, 0),
     var createdAt: Timestamp = Timestamp(0, 0),
-    /** [LOCATION_LAST_SHARED] when the server used the survivor's last shared position (12.3). */
+    /**
+     * [LOCATION_LAST_SHARED] when the server used the survivor's last shared position (12.3);
+     * [LOCATION_LAST_KNOWN] when the phone sent its last known (cached) fix instead of a fresh one.
+     */
     var locationSource: String? = null,
-    /** When that last shared position was taken; only set with [LOCATION_LAST_SHARED]. */
+    /** When that position was taken; only set with [LOCATION_LAST_SHARED] or [LOCATION_LAST_KNOWN]. */
     var locationRecordedAt: Timestamp? = null,
     /** True when the survivor cancelled the alert as a false alarm (15.2). */
     var falseAlarm: Boolean = false,
@@ -41,6 +44,7 @@ data class AlertDto(
         const val STATUS_CANCELLED = "cancelled"
         const val STATUS_RESOLVED = "resolved"
         const val LOCATION_LAST_SHARED = "last_shared"
+        const val LOCATION_LAST_KNOWN = "last_known"
         const val VIA_SATELLITE_SIMULATED = "satellite_simulated"
     }
 }

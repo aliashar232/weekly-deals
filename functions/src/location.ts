@@ -38,6 +38,38 @@ interface Location {
   accuracyMeters: number;
 }
 
+/** A phone position for an alert; [recordedAtMs] is set only for the phone's last known (cached) fix. */
+interface AlertLocation extends Location {
+  recordedAtMs?: number;
+}
+
+/** Marks an alert position that came from the server's liveLocations copy (12.3). */
+export const LOCATION_LAST_SHARED = "last_shared";
+/** Marks an alert position that was the phone's last known (cached) fix, not a fresh one. */
+export const LOCATION_LAST_KNOWN = "last_known";
+/** Earliest believable fix time (2024-01-01), which also catches seconds sent as milliseconds. */
+const MIN_RECORDED_AT_MS = Date.UTC(2024, 0, 1);
+
+/**
+ * When the phone's last known fix was taken (epoch ms): undefined when none was sent (a fresh
+ * fix), null when it is not a believable time. A time ahead of the server's clock is capped at
+ * now. Never throws: an SOS must not be refused over the age of its position.
+ */
+function recordedAtOf(value: unknown, now: number): number | null | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_RECORDED_AT_MS) return null;
+  return Math.min(Math.floor(value), now);
+}
+
+/**
+ * The phone's position for an alert. A position whose time is not believable is dropped rather
+ * than shown as current, so the alert falls back to the last shared position.
+ */
+function alertLocation(fix: Location | null, recordedAtMs: number | null | undefined): AlertLocation | null {
+  if (!fix || recordedAtMs === null) return null;
+  return recordedAtMs === undefined ? fix : { ...fix, recordedAtMs };
+}
+
 function requireLocation(data: unknown): Location {
   return {
     latitude: requireNumberInRange(field(data, "latitude"), -90, 90, "Latitude must be between -90 and 90."),
@@ -225,7 +257,7 @@ function requireClientAlertId(data: unknown): string {
 interface RaiseAlert {
   uid: string;
   clientAlertId: string;
-  location: Location | null;
+  location: AlertLocation | null;
   medical: Record<string, string> | null;
   /** Extra fields for a new alert only, such as the satellite marker. */
   extraFields?: Record<string, unknown>;
@@ -260,6 +292,12 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
     const recipients = queue ? [queue[0]] : accepted;
     // Read even when the phone sent a position: it tells whether the survivor is already sharing (#57).
     const lastShared = await tx.get(locationRef);
+    const sharedAt = lastShared.get("updatedAt") instanceof Timestamp ? (lastShared.get("updatedAt") as Timestamp).toMillis() : undefined;
+    const hasShared = lastShared.exists && typeof lastShared.get("latitude") === "number" && typeof lastShared.get("longitude") === "number";
+    // The phone's last known fix only beats a shared position that is older (design doc 3.1.1).
+    const phone = location && !(location.recordedAtMs !== undefined && hasShared && sharedAt !== undefined && sharedAt > location.recordedAtMs)
+      ? location
+      : null;
 
     const now = FieldValue.serverTimestamp();
     const alert: Record<string, unknown> = {
@@ -273,14 +311,19 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
       createdAt: now,
       ...request.extraFields,
     };
-    if (location) {
-      alert.latitude = location.latitude;
-      alert.longitude = location.longitude;
-    } else if (lastShared.exists && typeof lastShared.get("latitude") === "number" && typeof lastShared.get("longitude") === "number") {
+    if (phone) {
+      alert.latitude = phone.latitude;
+      alert.longitude = phone.longitude;
+      alert.accuracyMeters = phone.accuracyMeters;
+      if (phone.recordedAtMs !== undefined) {
+        alert.locationSource = LOCATION_LAST_KNOWN;
+        alert.locationRecordedAt = Timestamp.fromMillis(phone.recordedAtMs);
+      }
+    } else if (hasShared) {
       alert.latitude = lastShared.get("latitude");
       alert.longitude = lastShared.get("longitude");
       alert.accuracyMeters = typeof lastShared.get("accuracyMeters") === "number" ? lastShared.get("accuracyMeters") : 0;
-      alert.locationSource = "last_shared";
+      alert.locationSource = LOCATION_LAST_SHARED;
       alert.locationRecordedAt = lastShared.get("updatedAt") ?? null;
     }
     tx.create(alertRef, alert);
@@ -298,18 +341,20 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
       },
       { merge: true },
     );
-    if (location && lastShared.exists) {
+    // A last known fix keeps the time it was taken, so the live view shows its age too.
+    const takenAt = phone?.recordedAtMs !== undefined ? Timestamp.fromMillis(phone.recordedAtMs) : FieldValue.serverTimestamp();
+    if (phone && lastShared.exists) {
       // Already sharing: update the position but keep the audience the survivor chose (#57).
       tx.update(locationRef, {
-        latitude: location.latitude,
-        longitude: location.longitude,
-        accuracyMeters: location.accuracyMeters,
-        updatedAt: FieldValue.serverTimestamp(),
+        latitude: phone.latitude,
+        longitude: phone.longitude,
+        accuracyMeters: phone.accuracyMeters,
+        updatedAt: takenAt,
       });
-    } else if (location) {
+    } else if (phone) {
       // Not sharing: every accepted contact may see the SOS position, including the ones escalation
       // reaches later (45.2), and support staff, as before #57.
-      tx.set(locationRef, liveLocationDoc(location, accepted, true));
+      tx.set(locationRef, { ...liveLocationDoc(phone, accepted, true), updatedAt: takenAt });
     }
     return { medicalAttached: medical !== null, notify: recipients };
   });
@@ -335,10 +380,12 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
  * see escalationPlan.ts). Map links and cancel/acknowledge are
  * separate stories.
  *
- * Location: the fix the phone sent, if any. Without one (no permission, no fix in time, or the
- * secret code typed while locked), the survivor's last shared position from liveLocations is
- * used, marked `locationSource: "last_shared"` with `locationRecordedAt`; with neither,
- * latitude and longitude are left out.
+ * Location: the fix the phone sent, if any. A fix sent with `recordedAt` (epoch ms) is the phone's
+ * last known position rather than a fresh one: it is marked `locationSource: "last_known"` with
+ * `locationRecordedAt`, so recipients see its age (design doc 3.1.1), unless the last shared
+ * position is newer. Without a phone fix (no permission, no fix in time), the survivor's last
+ * shared position from liveLocations is used, marked `locationSource: "last_shared"` with
+ * `locationRecordedAt`; with neither, latitude and longitude are left out.
  *
  * Idempotent per clientAlertId: a retry returns the same alertId, changes nothing and notifies
  * nobody again. One exception: when the simulated satellite channel (47.2) got there first, its
@@ -347,7 +394,7 @@ async function raiseAlert(request: RaiseAlert): Promise<{ alertId: string; medic
 export const sendDistressAlert = onCall(async (request): Promise<{ alertId: string; medicalAttached?: boolean; alertStatus?: string }> => {
   const uid = await requireAlertSurvivor(request);
   const clientAlertId = requireClientAlertId(request.data);
-  const location = optionalLocation(request.data);
+  const location = alertLocation(optionalLocation(request.data), recordedAtOf(field(request.data, "recordedAt"), Date.now()));
   const medical = medicalPayload(field(request.data, "medicalInfo"));
 
   // Set when the alert already exists but is closed (cancelled or resolved): medical details are
@@ -384,7 +431,7 @@ function roundCoordinate(value: number): number {
 /**
  * The receiving end of the SIMULATED satellite channel (47.2). There is no public Android API
  * to send by satellite (47.1 research), so when the phone has no cell network the app also sends
- * a compact SOS `{ clientAlertId, lat?, lng?, msg? }` here over whatever internet path it has
+ * a compact SOS `{ clientAlertId, lat?, lng?, msg?, at? }` here over whatever internet path it has
  * (Wi-Fi in the demo). It stands in for a satellite gateway; nothing here is a real satellite link.
  *
  * Survivors only. It raises the same alert as `sendDistressAlert` for the same clientAlertId,
@@ -398,9 +445,12 @@ export const relaySatelliteSos = onCall(async (request): Promise<{ alertId: stri
   const lat = field(request.data, "lat");
   const lng = field(request.data, "lng");
   const located = optionalLocation({ latitude: lat, longitude: lng });
-  const location = located
-    ? { latitude: roundCoordinate(located.latitude), longitude: roundCoordinate(located.longitude), accuracyMeters: 0 }
-    : null;
+  // `at` (epoch seconds) marks the position as the phone's last known fix.
+  const at = field(request.data, "at");
+  const location = alertLocation(
+    located ? { latitude: roundCoordinate(located.latitude), longitude: roundCoordinate(located.longitude), accuracyMeters: 0 } : null,
+    recordedAtOf(typeof at === "number" ? at * 1000 : at, Date.now()),
+  );
   const msg = field(request.data, "msg");
   if (msg !== undefined && msg !== null && (typeof msg !== "string" || !SATELLITE_MESSAGE.test(msg))) {
     throw new HttpsError("invalid-argument", "The short message must be 1 to 100 plain characters.");

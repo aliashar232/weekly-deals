@@ -325,8 +325,10 @@ fun DashboardScreen(
         },
     ) { padding ->
         if (destination.isSectionRoot()) {
-            Crossfade(targetState = destination, label = "privateSection", modifier = Modifier.fillMaxSize().padding(padding)) { section ->
+            Crossfade(targetState = destination, animationSpec = androidx.compose.animation.core.tween(150), label = "privateSection", modifier = Modifier.fillMaxSize().padding(padding)) { section ->
                 val features = dashboardFeatures.filter { it.destination.tab == section.tab }
+                val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+                val columns = if (configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) 1 else 2
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().testTag("dashboardFeatures"),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
@@ -346,7 +348,10 @@ fun DashboardScreen(
                             }
                         }
                     }
-                    items(features.chunked(2)) { row ->
+                    if (section == DashboardDestination.PeopleRoot) item(key = "sharingTools") {
+                        ca.weeklydeals.app.ui.entries.SharingTools(onQuickExit)
+                    }
+                    items(features.chunked(columns)) { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { feature ->
                                 Surface(
@@ -367,7 +372,7 @@ fun DashboardScreen(
                                     }
                                 }
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                            if (row.size < columns) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -421,6 +426,7 @@ fun DashboardScreen(
                 }
                 TrustedContactsScreen(
                     state = trustedContactsState,
+                    onQuickExit = onQuickExit,
                     pairingAvailable = pairingAvailable,
                     onRetry = onRetryTrustedContacts,
                     onSaveContact = onSaveTrustedContact,
@@ -444,6 +450,7 @@ fun DashboardScreen(
                 }
                 NotesIncidentsScreen(
                     state = notesIncidentsState,
+                    onQuickExit = onQuickExit,
                     onRetry = onRetryNotes,
                     onSaveEntry = onSaveJournalEntry,
                     onDeleteEntry = onDeleteJournalEntry,
@@ -636,6 +643,10 @@ private fun DashboardNavigation(
                 DashboardTab.Settings -> DashboardDestination.Settings
             }
             val isSelected = tab == selectedTab
+            val selectionFill by androidx.compose.animation.animateColorAsState(
+                if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                animationSpec = androidx.compose.animation.core.tween(140), label = "private tab selection",
+            )
             val tint = if (isSelected) DealsGreen else DealsMuted
             Column(
                 modifier = Modifier
@@ -645,7 +656,7 @@ private fun DashboardNavigation(
                     .clickable(role = Role.Tab) {
                         onDestinationSelected(destination)
                     }
-                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, RoundedCornerShape(18.dp))
+                    .background(selectionFill, RoundedCornerShape(18.dp))
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

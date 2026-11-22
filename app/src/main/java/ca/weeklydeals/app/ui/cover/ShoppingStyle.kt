@@ -5,13 +5,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-internal val ShopCanvas = Color(0xFF111E19)
-internal val ShopPanel = Color(0xFF1D3027)
+internal val ShopCanvas = Color(0xFF11241B)
+internal val ShopPanel = Color(0xFF212D28)
 internal val ShopBorder = Color(0xFF395044)
 internal val ShopCream = Color(0xFFF7F2E8)
 internal val ShopInk = Color(0xFF203C2E)
 internal val ShopSage = Color(0xFFDCE7D2)
-internal val ShopMuted = Color(0xFFAEC0B2)
+internal val ShopMuted = Color(0xFFC2D0C5)
 internal val ShopCardMuted = Color(0xFF5D6E60)
 internal val ShopGold = Color(0xFFE8CD9A)
 

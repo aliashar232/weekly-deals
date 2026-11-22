@@ -122,6 +122,7 @@ fun TrustedContactsScreen(
     modifier: Modifier = Modifier,
     /** The survivor's last-seen sharing switch (#31.3), shown just below the pairing panel. */
     lastSeenSharingCard: (@Composable () -> Unit)? = null,
+    onQuickExit: () -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<TrustedContactUiModel?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
@@ -142,6 +143,7 @@ fun TrustedContactsScreen(
         )
         Spacer(Modifier.height(14.dp))
         PrivateDataNotice()
+        ca.weeklydeals.app.ui.entries.SharingTools(onQuickExit)
         Spacer(Modifier.height(12.dp))
         InviteCodePanel(
             state = state,

@@ -51,6 +51,8 @@ class ThemePaletteTest {
 
     @Test fun `light palette meets AA for body text`() = assertBodyTextReadable(DealsLightColors)
 
+    @Test fun `private light palette meets AA for body text`() = assertBodyTextReadable(PrivateLightColors)
+
     @Test fun `dark palette meets AA for body text`() = assertBodyTextReadable(DealsDarkColors)
 
     @Test fun `the cover palette keeps the design doc's white and green`() {

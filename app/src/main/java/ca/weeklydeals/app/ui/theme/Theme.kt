@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 
 private val LightGreen = Color(0xFF23664C)
 private val LightText = Color(0xFF1D2521)
-private val LightMuted = Color(0xFF5F6B64)
+private val LightMuted = Color(0xFF526058)
 private val LightBorder = Color(0xFFD5DCD7)
 private val LightSoftGreen = Color(0xFFE8EEE3)
 
@@ -45,6 +45,18 @@ internal val DealsLightColors = lightColorScheme(
     error = Color(0xFFB3261E),
     errorContainer = Color(0xFFFFECE8),
     onErrorContainer = Color(0xFF9D2B22),
+)
+
+internal val PrivateLightColors = DealsLightColors.copy(
+    primary = Color(0xFF205440),
+    primaryContainer = Color(0xFFDCECE0),
+    onPrimaryContainer = Color(0xFF123C2B),
+    surface = Color(0xFFF8F8F2),
+    background = Color(0xFFF8F8F2),
+    surfaceContainerLow = Color(0xFFEEF3EB),
+    surfaceContainer = Color(0xFFE7EEE6),
+    surfaceContainerHigh = Color(0xFFDFE9DF),
+    outline = Color(0xFF748279),
 )
 
 private val DarkGreen = Color(0xFFBAD8B9)
@@ -164,9 +176,9 @@ private val DealsTypography = Typography(
 )
 
 @Composable
-fun WeeklyDealsTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
+fun WeeklyDealsTheme(darkTheme: Boolean = false, privateScreen: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DealsDarkColors else DealsLightColors,
+        colorScheme = when { darkTheme -> DealsDarkColors; privateScreen -> PrivateLightColors; else -> DealsLightColors },
         typography = DealsTypography,
         content = content,
     )

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
@@ -69,9 +70,8 @@ class AdminSessionExitTest {
                 adminContent = { _, _, _ -> Text("ADMIN AREA") },
             )
         }
-        ui.onNodeWithText("Settings").performClick()
         ui.onNodeWithText("Login / Sign up").performClick()
-        ui.onNodeWithText("Sign in").performClick()
+        ui.onNodeWithText("Sign in").performScrollTo().performClick()
         ui.onNodeWithTag("Email address").performTextInput("admin@example.test")
         ui.onNodeWithTag("Password").performTextInput("demo-password-123")
         ui.onNodeWithTag("authSubmit").performClick()

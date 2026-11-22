@@ -60,6 +60,8 @@ fun CoverScreen(
     var sortByName by remember { mutableStateOf(false) }
     var showAssistant by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val columns = if (configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) 1 else 2
     val lines = cartQuantities.mapNotNull { (asin, count) -> products.firstOrNull { it.asin == asin }?.let { it to count } }
     val cartCount = lines.sumOf { it.second }
     val filtered = products.filter {
@@ -93,9 +95,15 @@ fun CoverScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("GOOD FINDS. EVERY WEEK.", color = ShopMuted, fontSize = 9.sp, letterSpacing = 1.7.sp)
-                    Text("Weekly Deals", color = ShopCream, fontFamily = FontFamily.Serif, fontSize = 29.sp)
+                Row(
+                    Modifier.weight(1f).padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Image(painterResource(R.drawable.weekly_deals_mark), contentDescription = null,
+                        modifier = Modifier.size(36.dp))
+                    Text("Weekly Deals", color = ShopCream, fontFamily = FontFamily.Serif,
+                        fontSize = 29.sp, lineHeight = 32.sp)
                 }
                 OutlinedButton(
                     onClick = { if (signedIn) onTabChange(CoverTab.Settings) else onOpenAccount() },
@@ -103,7 +111,7 @@ fun CoverScreen(
                     border = BorderStroke(1.dp, ShopBorder), colors = ButtonDefaults.outlinedButtonColors(contentColor = ShopCream),
                 ) { Text(if (signedIn) "Account" else "Login / Sign up", fontSize = 11.sp) }
             }
-            Crossfade(targetState = tab, label = "shoppingSection", modifier = Modifier.weight(1f)) { selectedTab ->
+            Crossfade(targetState = tab, animationSpec = androidx.compose.animation.core.tween(160), label = "shoppingSection", modifier = Modifier.weight(1f)) { selectedTab ->
                 when (selectedTab) {
                     CoverTab.Settings -> Box(Modifier.padding(horizontal = 20.dp)) {
                         CoverSettingsContent(signedIn, onOpenAccount, onSignOut, onResetPin)
@@ -192,13 +200,13 @@ fun CoverScreen(
                                     if (selectedTab == CoverTab.Saved && submittedQuery.isBlank()) "No saved deals yet" else "No deals found",
                                     if (selectedTab == CoverTab.Saved) "Save a find with the heart and come back to it anytime." else "Try another search or browse the collection.",
                                     "Browse deals", { category = "All"; onClearSearch(); onTabChange(CoverTab.Deals) }) }
-                                else -> items(filtered.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
+                                else -> items(filtered.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         row.forEach { product ->
                                             PremiumProductCard(product, product.id in savedIds, { onToggleSaved(product.id) }, cartQuantities[product.asin] ?: 0,
                                                 { onAddToCart(product.asin) }, { onViewProduct(product.asin) }, Modifier.weight(1f))
                                         }
-                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                        if (row.size < columns) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -227,7 +235,7 @@ private fun ShoppingEmpty(title: String, body: String, action: String, onAction:
 @Composable
 private fun PremiumProductCard(product: GroceryDeal, saved: Boolean, onSaved: () -> Unit, count: Int, onAdd: () -> Unit, onView: () -> Unit, modifier: Modifier) {
     var expanded by remember(product.id) { mutableStateOf(false) }
-    val savedScale by animateFloatAsState(if (saved) 1.12f else 1f, label = "saveFeedback")
+    val savedScale by animateFloatAsState(if (saved) 1.12f else 1f, animationSpec = androidx.compose.animation.core.tween(150), label = "saveFeedback")
     Surface(modifier.testTag("dealCard_${product.id}").animateContentSize(), color = ShopCream, shape = RoundedCornerShape(21.dp)) {
         Column {
             Box {
@@ -235,13 +243,13 @@ private fun PremiumProductCard(product: GroceryDeal, saved: Boolean, onSaved: ()
                 if (product.sampleDiscountPercent > 0) Surface(color = ShopInk, shape = RoundedCornerShape(bottomEnd = 12.dp), modifier = Modifier.align(Alignment.TopStart)) {
                     Text("Sample ${product.sampleDiscountPercent}% off", color = ShopCream, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }
-                IconToggleButton(saved, { onSaved() }, Modifier.align(Alignment.BottomEnd).padding(4.dp).size(44.dp).background(ShopCream.copy(alpha = .94f), CircleShape)
+                IconToggleButton(saved, { onSaved() }, Modifier.align(Alignment.BottomEnd).padding(4.dp).size(48.dp).background(ShopCream.copy(alpha = .94f), CircleShape)
                     .semantics { contentDescription = "${if (saved) "Unsave" else "Save"} ${product.name}" }) {
                     DealsIcon(DealsSymbol.Heart, if (saved) ShopInk else ShopCardMuted, Modifier.size(21.dp).graphicsLayer { scaleX = savedScale; scaleY = savedScale })
                 }
             }
             Column(Modifier.padding(12.dp)) {
-                Text(product.category.uppercase(), color = ShopCardMuted, letterSpacing = .6.sp, fontSize = 8.sp, maxLines = 1)
+                Text(product.category.uppercase(), color = ShopCardMuted, letterSpacing = .6.sp, fontSize = 11.sp, maxLines = 1)
                 Text(product.name, color = ShopInk, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, minLines = 3, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
                 Text(product.unit, color = ShopCardMuted, fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 44.dp)) { Text(if (expanded) "Less detail −" else "Details +", fontSize = 11.sp, color = ShopCardMuted) }

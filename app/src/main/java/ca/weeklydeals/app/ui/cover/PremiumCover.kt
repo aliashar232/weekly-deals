@@ -95,9 +95,15 @@ fun CoverScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("GOOD FINDS. EVERY WEEK.", color = ShopMuted, fontSize = 9.sp, letterSpacing = 1.7.sp)
-                    Text("Weekly Deals", color = ShopCream, fontFamily = FontFamily.Serif, fontSize = 29.sp)
+                Row(
+                    Modifier.weight(1f).padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Image(painterResource(R.drawable.weekly_deals_mark), contentDescription = null,
+                        modifier = Modifier.size(36.dp))
+                    Text("Weekly Deals", color = ShopCream, fontFamily = FontFamily.Serif,
+                        fontSize = 29.sp, lineHeight = 32.sp)
                 }
                 OutlinedButton(
                     onClick = { if (signedIn) onTabChange(CoverTab.Settings) else onOpenAccount() },

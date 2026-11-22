@@ -120,6 +120,7 @@ fun NotesIncidentsScreen(
     onViewPhoto: (String) -> Unit = {},
     onDismissPhotoPreview: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onQuickExit: () -> Unit = {},
 ) {
     var filter by remember { mutableStateOf(EntryFilter.Notes) }
     var showNewForm by remember { mutableStateOf(false) }
@@ -131,7 +132,7 @@ fun NotesIncidentsScreen(
         if (sharedEntries != null) ca.weeklydeals.app.ui.entries.ShareEntryDialog(
             sharedEntries,
             ca.weeklydeals.app.data.remote.SharedEntry(entry.id, entry.type, entry.title, entry.body),
-            onDismiss = { sharing = null },
+            onDismiss = { sharing = null }, onQuickExit = onQuickExit,
         )
     }
     val visibleEntries = remember(state.entries, filter) {

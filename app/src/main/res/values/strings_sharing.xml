@@ -1,0 +1,43 @@
+<resources>
+    <string name="share_close">Close</string>
+    <string name="share_select">Choose what to share</string>
+    <string name="share_preview">What %1$s will see</string>
+    <string name="share_excerpt_hint">Choose individual sentences to leave the title private. Photos always stay on your device.</string>
+    <string name="share_full">Share the full title and text</string>
+    <string name="share_review">Preview selected text</string>
+    <string name="share_preview_hint">This is the text your contact will receive.</string>
+    <string name="share_check_again">Check again</string>
+    <string name="share_back">Back</string>
+    <string name="share_could_not_verify">Sharing could not be verified. Check again when connected.</string>
+    <string name="share_removed">Access removed. Your original is still on this device.</string>
+    <string name="share_confirmed">Shared with your contact.</string>
+    <string name="share_verified">Access last verified at %1$s</string>
+    <string name="share_excerpt">Selected text</string>
+    <string name="share_access_title">Who can see my notes?</string>
+    <string name="share_practice">Practice sharing</string>
+    <string name="share_unreadable">Shared record %1$d · text unavailable on this device</string>
+    <string name="share_contact_empty">No notes or incidents are shared with this contact.</string>
+    <string name="share_all_people">All contacts</string>
+    <string name="share_remove_access">Remove access</string>
+    <string name="share_demo_title">My afternoon</string>
+    <string name="share_demo_body">I visited the library. Please call me at six!\nMy notebook is at home.</string>
+    <string name="share_demo_notice">Practice only · fictional note and contact</string>
+    <string name="share_demo_pick">Choose what you would like Sam to see.</string>
+    <string name="share_demo_send">Share with practice contact</string>
+    <string name="share_demo_visible">Sam can see this text.</string>
+    <string name="share_demo_removed">Sam can no longer open the shared text.</string>
+    <string name="share_demo_original">Your original note</string>
+    <string name="share_practice_again">Practice again</string>
+    <plurals name="share_lost">
+        <item quantity="one">Access removed for %1$d record.</item>
+        <item quantity="other">Access removed for %1$d records.</item>
+    </plurals>
+    <plurals name="share_confirm_remove">
+        <item quantity="one">Remove access to %1$d record for %2$s?</item>
+        <item quantity="other">Remove access to %1$d records for %2$s?</item>
+    </plurals>
+    <plurals name="share_remove_n">
+        <item quantity="one">Remove %1$d selected record</item>
+        <item quantity="other">Remove %1$d selected records</item>
+    </plurals>
+</resources>

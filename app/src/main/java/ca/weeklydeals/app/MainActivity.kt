@@ -1063,7 +1063,7 @@ fun WeeklyDealsApp(
     }
 
     HiddenAppLocale(if (hiddenScreen) privateSettingsState.language else HiddenAppLanguage.DEVICE) {
-    WeeklyDealsTheme(darkTheme = darkScreen) {
+    WeeklyDealsTheme(darkTheme = darkScreen, privateScreen = hiddenScreen) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {

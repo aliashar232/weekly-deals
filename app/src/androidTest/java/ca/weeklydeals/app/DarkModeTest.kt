@@ -38,7 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Demo test for 51.3: the real app follows the theme choice and the cover always stays white
+ * Demo test for 51.3: the real app follows the theme choice and the grocery cover keeps its own palette
  * (design doc 3.3.7). Runs WeeklyDealsApp with fake auth and fixture files, as ScreenPrivacyTest
  * does, but leaves FLAG_SECURE off so the page colour can be read back.
  */
@@ -50,7 +50,8 @@ class DarkModeTest {
     private lateinit var fixtureDir: File
     private lateinit var settings: PrivateSettingsStore
 
-    private val white = DealsLightColors.background.toArgb()
+    private val light = ca.weeklydeals.app.ui.theme.PrivateLightColors.background.toArgb()
+    private val cover = ca.weeklydeals.app.ui.cover.ShopCanvas.toArgb()
     private val dark = DealsDarkColors.background.toArgb()
 
     @Before fun prepare() {
@@ -103,7 +104,7 @@ class DarkModeTest {
         runBlocking { settings.setTheme(HiddenAppTheme.DARK) }
         launchApp()
         ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
-        assertEquals("The cover must stay white", white, pageColour())
+        assertEquals("The cover keeps its grocery palette", cover, pageColour())
 
         openPrivateSpace()
         assertEquals("The private app must go dark", dark, pageColour())
@@ -111,14 +112,14 @@ class DarkModeTest {
         ui.onNodeWithTag("quickExitButton").performClick()
         ui.onNodeWithText("Weekly Deals").assertIsDisplayed()
         ui.waitForIdle()
-        assertEquals("Exit must bring the white cover back", white, pageColour())
+        assertEquals("Exit must bring the grocery cover back", cover, pageColour())
     }
 
     @Test fun settingsSwitchTheChoiceLiveAndKeepItForNextTime() {
         runBlocking { settings.setTheme(HiddenAppTheme.LIGHT) }
         launchApp()
         openPrivateSpace()
-        assertEquals(white, pageColour())
+        assertEquals(light, pageColour())
 
         ui.onNodeWithTag("dashboardTabSettings").performClick()
         ui.onNodeWithTag("settingsTheme").performScrollTo().performClick()
@@ -126,7 +127,7 @@ class DarkModeTest {
         ui.waitUntil(10_000) { pageColour() == dark }
 
         ui.onNodeWithTag("themeLIGHT").performClick()
-        ui.waitUntil(10_000) { pageColour() == white }
+        ui.waitUntil(10_000) { pageColour() == light }
 
         ui.onNodeWithTag("themeDARK").performClick()
         ui.waitUntil(10_000) { pageColour() == dark }

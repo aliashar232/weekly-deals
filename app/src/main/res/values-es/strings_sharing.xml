@@ -1,0 +1,43 @@
+<resources>
+    <string name="share_close">Cerrar</string>
+    <string name="share_select">Elige qué compartir</string>
+    <string name="share_preview">Lo que verá %1$s</string>
+    <string name="share_excerpt_hint">Elige frases individuales para mantener privado el título. Las fotos siempre permanecen en tu dispositivo.</string>
+    <string name="share_full">Compartir el título y el texto completos</string>
+    <string name="share_review">Vista previa del texto</string>
+    <string name="share_preview_hint">Este es el texto que recibirá tu contacto.</string>
+    <string name="share_check_again">Volver a comprobar</string>
+    <string name="share_back">Atrás</string>
+    <string name="share_could_not_verify">No se pudo verificar el acceso. Vuelve a comprobarlo cuando tengas conexión.</string>
+    <string name="share_removed">Acceso retirado. El original sigue en este dispositivo.</string>
+    <string name="share_confirmed">Compartido con tu contacto.</string>
+    <string name="share_verified">Última verificación del acceso a las %1$s</string>
+    <string name="share_excerpt">Texto seleccionado</string>
+    <string name="share_access_title">¿Quién puede ver mis notas?</string>
+    <string name="share_practice">Practicar cómo compartir</string>
+    <string name="share_unreadable">Registro compartido %1$d · texto no disponible en este dispositivo</string>
+    <string name="share_contact_empty">No hay notas ni incidentes compartidos con este contacto.</string>
+    <string name="share_all_people">Todos los contactos</string>
+    <string name="share_remove_access">Retirar acceso</string>
+    <string name="share_demo_title">Mi tarde</string>
+    <string name="share_demo_body">Visité la biblioteca. ¡Llámame a las seis!\nMi cuaderno está en casa.</string>
+    <string name="share_demo_notice">Práctica · nota y contacto ficticios</string>
+    <string name="share_demo_pick">Elige lo que quieres que vea Sam.</string>
+    <string name="share_demo_send">Compartir con el contacto de práctica</string>
+    <string name="share_demo_visible">Sam puede ver este texto.</string>
+    <string name="share_demo_removed">Sam ya no puede abrir el texto compartido.</string>
+    <string name="share_demo_original">Tu nota original</string>
+    <string name="share_practice_again">Volver a practicar</string>
+    <plurals name="share_lost">
+        <item quantity="one">Se retiró el acceso a %1$d registro.</item>
+        <item quantity="other">Se retiró el acceso a %1$d registros.</item>
+    </plurals>
+    <plurals name="share_confirm_remove">
+        <item quantity="one">¿Retirar a %2$s el acceso a %1$d registro?</item>
+        <item quantity="other">¿Retirar a %2$s el acceso a %1$d registros?</item>
+    </plurals>
+    <plurals name="share_remove_n">
+        <item quantity="one">Retirar %1$d registro seleccionado</item>
+        <item quantity="other">Retirar %1$d registros seleccionados</item>
+    </plurals>
+</resources>

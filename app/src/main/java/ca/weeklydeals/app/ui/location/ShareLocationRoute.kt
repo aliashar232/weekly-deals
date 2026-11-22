@@ -125,6 +125,7 @@ fun ShareLocationRoute(
         onViewerToggled = viewModel::onViewerToggled,
         onAdminsToggled = viewModel::onAdminsToggled,
         onRetryViewers = viewModel::loadViewers,
+        onCancelPreSendAlert = viewModel::onAlertCountdownCancelled,
     )
 }
 

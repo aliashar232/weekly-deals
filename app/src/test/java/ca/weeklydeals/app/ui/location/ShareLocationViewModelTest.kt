@@ -21,7 +21,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -68,6 +70,12 @@ class ShareLocationViewModelTest {
     ): ShareLocationViewModel {
         var n = 0
         return ShareLocationViewModel(repo, live, alerts, { "alert-${++n}" }, cancel, source, sharing)
+    }
+
+    private suspend fun TestScope.sendAfterCountdown(vm: ShareLocationViewModel) {
+        vm.onAlertConfirmed()
+        advanceTimeBy(ShareLocationViewModel.ALERT_COUNTDOWN_MS)
+        runCurrent()
     }
 
     // ---- #57 location sharing controls ----
@@ -520,12 +528,27 @@ class ShareLocationViewModelTest {
         assertTrue(vm.state.value.showAlertConfirm)
         assertTrue(sender.sent.isEmpty())
 
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
 
         assertFalse(vm.state.value.showAlertConfirm)
         assertEquals(listOf("alert-1" to reading), sender.sent)
         assertEquals(ShareLocationViewModel.MSG_ALERT_SENT, vm.state.value.message)
+    }
+
+    @Test
+    fun `cancelling pre-send countdown sends nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onAlertConfirmed()
+        runCurrent()
+        assertTrue(vm.state.value.alertCountdownEndsAtMillis != null)
+
+        vm.onAlertCountdownCancelled()
+        advanceTimeBy(ShareLocationViewModel.ALERT_COUNTDOWN_MS)
+        runCurrent()
+
+        assertNull(vm.state.value.alertCountdownEndsAtMillis)
+        assertTrue(sender.sent.isEmpty())
+        assertFalse(vm.state.value.alertSending)
     }
 
     @Test
@@ -544,18 +567,15 @@ class ShareLocationViewModelTest {
         sender.queued = false
         val vm = viewModel()
 
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(ShareLocationViewModel.MSG_ALERT_FAILED, vm.state.value.message)
 
         sender.queued = true
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(listOf("alert-1", "alert-1"), sender.sent.map { it.first })
         assertEquals(ShareLocationViewModel.MSG_ALERT_SENT, vm.state.value.message)
 
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals("alert-2", sender.sent.last().first)
     }
 
@@ -564,14 +584,12 @@ class ShareLocationViewModelTest {
         sender.outcome = SosOutcome.Queued
         val vm = viewModel()
 
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(ShareLocationViewModel.MSG_ALERT_QUEUED, vm.state.value.message)
         assertEquals(listOf("alert-1" to ShareLocationViewModel.ALERT_WAIT_MS), sender.awaited)
 
         sender.outcome = SosOutcome.Delivered
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(listOf("alert-1", "alert-1"), sender.sent.map { it.first })
         assertEquals(ShareLocationViewModel.MSG_ALERT_SENT, vm.state.value.message)
     }
@@ -581,18 +599,15 @@ class ShareLocationViewModelTest {
         sender.satellite = true
         val vm = viewModel()
 
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(ShareLocationViewModel.MSG_ALERT_SENT_SATELLITE, vm.state.value.message)
 
         sender.outcome = SosOutcome.Queued
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(ShareLocationViewModel.MSG_ALERT_QUEUED_SATELLITE, vm.state.value.message)
 
         sender.outcome = SosOutcome.Refused
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(ShareLocationViewModel.MSG_ALERT_REFUSED, vm.state.value.message)
     }
 
@@ -610,14 +625,12 @@ class ShareLocationViewModelTest {
         val vm = viewModel()
         runCurrent()
 
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals(ShareLocationViewModel.MSG_ALERT_REFUSED, vm.state.value.message)
         assertEquals(2, sender.takeRefusedCalls)
 
         sender.outcome = SosOutcome.Delivered
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
         assertEquals("alert-2", sender.sent.last().first)
     }
 
@@ -706,8 +719,7 @@ class ShareLocationViewModelTest {
         canceller.open += OpenAlert("alert-1", 5L)
 
         vm.onSendAlertClicked()
-        vm.onAlertConfirmed()
-        runCurrent()
+        sendAfterCountdown(vm)
 
         assertEquals(listOf("alert-1"), vm.state.value.openAlerts.map { it.id })
     }

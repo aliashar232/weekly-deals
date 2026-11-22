@@ -19,6 +19,8 @@ import ca.weeklydeals.app.data.location.LocationRepository
 import ca.weeklydeals.app.data.location.LocationResult
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +58,8 @@ data class ShareLocationUiState(
     val canShare: Boolean = false,
     val canSendAlert: Boolean = false,
     val showAlertConfirm: Boolean = false,
+    /** Wall-clock deadline for the visible, cancellable pre-send countdown. */
+    val alertCountdownEndsAtMillis: Long? = null,
     val alertSending: Boolean = false,
     /** The survivor's alerts that are still open, which they can cancel as a false alarm (15.2). */
     val openAlerts: List<OpenAlert> = emptyList(),
@@ -110,6 +114,7 @@ class ShareLocationViewModel(
      * outbox re-sends the same alert at once instead of creating a second one.
      */
     private var pendingAlertId: String? = null
+    private var alertCountdownJob: Job? = null
 
     init {
         loadOpenAlerts()
@@ -414,10 +419,29 @@ class ShareLocationViewModel(
     }
 
     fun onAlertConfirmed() {
+        if (alerts == null || _state.value.alertSending || alertCountdownJob?.isActive == true) return
+        val endsAt = System.currentTimeMillis() + ALERT_COUNTDOWN_MS
+        _state.update { it.copy(showAlertConfirm = false, alertCountdownEndsAtMillis = endsAt, message = null) }
+        alertCountdownJob = viewModelScope.launch {
+            delay(ALERT_COUNTDOWN_MS)
+            _state.update { it.copy(alertCountdownEndsAtMillis = null) }
+            alertCountdownJob = null
+            sendConfirmedAlert()
+        }
+    }
+
+    /** Cancels before enqueueing, so no SOS is sent. */
+    fun onAlertCountdownCancelled() {
+        alertCountdownJob?.cancel()
+        alertCountdownJob = null
+        _state.update { it.copy(alertCountdownEndsAtMillis = null) }
+    }
+
+    private fun sendConfirmedAlert() {
         val queue = alerts ?: return
         if (_state.value.alertSending) return
         val alertId = pendingAlertId ?: newAlertId().also { pendingAlertId = it }
-        _state.update { it.copy(showAlertConfirm = false, alertSending = true, message = null) }
+        _state.update { it.copy(alertSending = true, message = null) }
         viewModelScope.launch {
             val reading = try {
                 repository?.lastKnown()
@@ -539,6 +563,9 @@ class ShareLocationViewModel(
             UiText.Resource(R.string.hidden_emergency_alert_sent_via_simulated_satellite_5a1c)
         val MSG_ALERT_QUEUED_SATELLITE =
             UiText.Resource(R.string.hidden_no_cell_network_alert_waiting_for_simulated_satellite_8e2d)
+
+        /** Delay before a manually triggered alert is queued; long enough to cancel a false tap. */
+        const val ALERT_COUNTDOWN_MS = 5_000L
 
         /** How long the screen waits for delivery before saying the alert is queued. */
         const val ALERT_WAIT_MS = 10_000L

@@ -31,6 +31,11 @@ import ca.weeklydeals.app.R
 import ca.weeklydeals.app.ui.text.UiText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -57,6 +62,7 @@ import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Wording shown before the system permission dialog. Must read like the cover deals app. */
 val LOCATION_RATIONALE_TITLE = UiText.Resource(R.string.hidden_find_deals_near_you_96ef)
@@ -85,8 +91,16 @@ fun ShareLocationScreen(
     onViewerToggled: (String) -> Unit = {},
     onAdminsToggled: () -> Unit = {},
     onRetryViewers: () -> Unit = {},
+    onCancelPreSendAlert: () -> Unit = {},
 ) {
     val updatingLabel = stringResource(R.string.hidden_updating_location_61d5)
+    var countdownNow by remember { mutableLongStateOf(now) }
+    LaunchedEffect(state.alertCountdownEndsAtMillis) {
+        while (state.alertCountdownEndsAtMillis != null) {
+            countdownNow = System.currentTimeMillis()
+            delay(200)
+        }
+    }
     Column(
         modifier
             .fillMaxWidth()
@@ -175,7 +189,7 @@ fun ShareLocationScreen(
             )
             Button(
                 onClick = onSendAlertClick,
-                enabled = !state.alertSending,
+                enabled = !state.alertSending && state.alertCountdownEndsAtMillis == null,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -183,6 +197,24 @@ fun ShareLocationScreen(
                     .testTag("sendEmergencyAlertButton"),
             ) {
                 Text(if (state.alertSending) stringResource(R.string.hidden_sending_alert_a187) else stringResource(R.string.hidden_send_emergency_alert_5ddb))
+            }
+            state.alertCountdownEndsAtMillis?.let { deadline ->
+                val seconds = ((deadline - countdownNow).coerceAtLeast(0) + 999) / 1000
+                Surface(
+                    modifier = Modifier.fillMaxWidth().testTag("preSendAlertCountdown"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, DealsBorder),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.alert_pre_send_countdown, seconds.toInt()), color = DealsText,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        OutlinedButton(
+                            onClick = onCancelPreSendAlert,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("cancelPreSendAlert"),
+                        ) { Text(stringResource(R.string.alert_pre_send_cancel), color = DealsDanger) }
+                    }
+                }
             }
             OpenAlerts(state, onCancelAlertClick)
         }

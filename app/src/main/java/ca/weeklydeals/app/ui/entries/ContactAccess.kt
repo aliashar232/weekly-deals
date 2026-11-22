@@ -18,6 +18,12 @@ fun SharingTools(onQuickExit: () -> Unit) {
     var overview by remember { mutableStateOf(false) }
     var practice by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (store != null) {
+            HelpRequestPicker(store, onQuickExit)
+            HelpRequestPicker(store, onQuickExit, plan = true)
+            CompareAccess(store, onQuickExit)
+            OfflineNotes(onQuickExit)
+        }
         if (store != null) OutlinedButton(onClick = { overview = true }, modifier = Modifier.fillMaxWidth().testTag("openContactAccess")) {
             Text(stringResource(R.string.share_access_title))
         }

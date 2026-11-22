@@ -34,6 +34,16 @@ class NoteRepositoryTest {
         repository = NoteRepository(db.noteDao) { now }
     }
 
+    @Test fun importingTwiceKeepsPrivateOriginalsAndOnlyAddsMissingRows() = runTest {
+        val original = repository.create(title = "Original", body = "Keep")
+        val other = original.copy(id = "new-record", shared = true)
+        val input = listOf(original.copy(body = "Stale version"), other)
+        assertEquals(1, repository.restoreMissing(input))
+        assertEquals(0, repository.restoreMissing(input))
+        assertEquals(original, repository.get(original.id))
+        assertEquals(other.copy(shared = false), repository.get(other.id))
+    }
+
     @After
     fun tearDown() {
         db.close()

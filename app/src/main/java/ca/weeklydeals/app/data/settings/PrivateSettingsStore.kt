@@ -49,6 +49,7 @@ data class PrivateSettingsState(
     val sosMessage: String = "",
     /** Who live location sharing goes to (#57); nobody by default. */
     val locationAudience: LocationAudience = LocationAudience(),
+    val dashboardShortcuts: List<String> = emptyList(),
 )
 
 /**
@@ -63,6 +64,11 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
 
     suspend fun load() = mutex.withLock {
         withContext(Dispatchers.IO) { mutableState.value = read() }
+    }
+
+    suspend fun setDashboardShortcuts(items: List<String>) {
+        require(items.size in listOf(0, 3) && items.distinct().size == items.size && items.all { it.matches(Regex("[A-Za-z]{1,32}")) })
+        update { copy(dashboardShortcuts = items.toList()) }
     }
 
     suspend fun setLanguage(language: HiddenAppLanguage) = update { copy(language = language) }
@@ -141,8 +147,9 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                     val phrase = data.readUTF()
                     val theme = if (version >= THEME_VERSION) HiddenAppTheme.fromTag(data.readUTF()) else HiddenAppTheme.SYSTEM
                     val sosMessage = if (version >= SOS_VERSION) data.readUTF() else ""
-                    val audience = if (version >= VERSION) readAudience(data) else LocationAudience()
-                    PrivateSettingsState(language, phrase, theme, sosMessage, audience).also {
+                    val audience = if (version >= 4) readAudience(data) else LocationAudience()
+                    val shortcuts = if (version >= 5) List(data.readUnsignedByte().also { check(it == 0 || it == 3) }) { data.readUTF() } else emptyList()
+                    PrivateSettingsState(language, phrase, theme, sosMessage, audience, shortcuts).also {
                         check(data.available() == 0)
                         check(it.triggerPhrase.isEmpty() || isValidTriggerPhrase(it.triggerPhrase))
                         check(it.sosMessage.isEmpty() || CompactSos.isValidMessage(it.sosMessage))
@@ -166,6 +173,8 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                 val uids = state.locationAudience.trustedUids.sorted()
                 it.writeByte(uids.size)
                 uids.forEach(it::writeUTF)
+                it.writeByte(state.dashboardShortcuts.size)
+                state.dashboardShortcuts.forEach(it::writeUTF)
             }
         }.toByteArray()
         try {
@@ -198,7 +207,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         private const val SOS_VERSION = 3
 
         /** Version 4 added the live location audience (#57). */
-        private const val VERSION = 4
+        private const val VERSION = 5
 
         /** The most trusted contacts one audience may name; the server allows the same. */
         const val MAX_AUDIENCE = 50

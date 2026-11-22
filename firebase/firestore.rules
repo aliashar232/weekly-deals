@@ -212,6 +212,59 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      match /sharedPlan/current {
+        function pairing() { return get(/databases/$(database)/documents/pairings/$(conversationId)).data; }
+        function active() {
+          let p = pairing();
+          return isMember(conversationId) && p.status == 'accepted' && request.auth.uid in [p.survivorUid, p.trustedUid]
+            && !get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('cloudErasePending', false);
+        }
+        function encrypted(v) { return v is string && v.size() >= 40 && v.size() <= 4096 && v.matches('^[A-Za-z0-9+/]+={0,2}$'); }
+        function valid() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['text','proposal','revision']) && encrypted(d.text)
+            && (d.proposal == '' || encrypted(d.proposal)) && d.revision is int;
+        }
+        allow get: if active();
+        allow create: if active() && isUser(pairing().survivorUid) && valid()
+          && request.resource.data.revision == 1 && request.resource.data.proposal == '';
+        allow update: if active() && valid() && request.resource.data.revision == resource.data.revision + 1
+          && ((isUser(pairing().trustedUid) && resource.data.proposal == '' && encrypted(request.resource.data.proposal)
+                  && request.resource.data.text == resource.data.text)
+             || (isUser(pairing().survivorUid) && request.resource.data.proposal == ''));
+        allow delete: if active() && isUser(pairing().survivorUid);
+      }
+
+      // One current request per pairing. A new generation prevents stale replies after replacement.
+      match /helpRequests/current {
+        function pair() {
+          return get(/databases/$(database)/documents/pairings/$(conversationId)).data;
+        }
+        function active() {
+          let p = pair();
+          let thread = get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+          return signedIn() && p.status == 'accepted' && request.auth.uid in [p.survivorUid, p.trustedUid]
+            && request.auth.uid in thread.members && !thread.get('cloudErasePending', false);
+        }
+        function newRequest() {
+          let d = request.resource.data;
+          return isUser(pair().survivorUid) && d.keys().hasOnly(['id','body','status','updatedAt'])
+            && d.id is string && d.id.matches('^[a-zA-Z0-9-]{1,64}$')
+            && d.body is string && d.body.matches('^[A-Za-z0-9+/]+={0,2}$')
+            && d.body.size() >= 40 && d.body.size() <= 2048 && d.status == 'pending' && d.updatedAt == request.time;
+        }
+        function reply() {
+          let d = request.resource.data;
+          return resource.data.status == 'pending' && d.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+            && d.updatedAt == request.time && ((isUser(pair().trustedUid) && d.status in ['accepted','declined'])
+              || (isUser(pair().survivorUid) && d.status == 'cancelled'));
+        }
+        allow get: if active();
+        allow create: if active() && newRequest();
+        allow update: if active() && (reply() || (resource.data.status != 'pending'
+          && request.resource.data.id != resource.data.id && newRequest()));
+      }
+
       // Revocable journal snapshots, separate from append-only messages and their inbox.
       match /sharedEntries/{ownerUid}/entries/{entryId} {
         function deletionStarted() {
@@ -459,6 +512,47 @@ service cloud.firestore {
     match /deals/{dealId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    match /receiptRooms/{roomId} {
+      function guest() {
+        return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+      }
+      function live(room) {
+        return room.startedAt + duration.value(2, 'h') > request.time;
+      }
+      function nickname(members) {
+        return members[request.auth.uid] is string && members[request.auth.uid].size() >= 1 && members[request.auth.uid].size() <= 24;
+      }
+      allow get: if guest() && live(resource.data) && request.auth.uid in resource.data.members;
+      allow create: if guest() && roomId.matches('^[a-f0-9]{32}$') && request.resource.data.keys().hasOnly(['host','members','startedAt'])
+        && request.resource.data.host == request.auth.uid && request.resource.data.startedAt == request.time
+        && request.resource.data.members.keys().hasOnly([request.auth.uid]) && nickname(request.resource.data.members);
+      allow update: if guest() && live(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.members.size() <= 12 && nickname(request.resource.data.members);
+      match /lines/{lineId} {
+        function room() { return get(/databases/$(database)/documents/receiptRooms/$(roomId)).data; }
+        function allowed() { return guest() && live(room()) && request.auth.uid in room().members; }
+        function legalChange(old, next) {
+          let me = request.auth.uid;
+          return (old.people.size() == 0 && next.people == [me] && next.mode in ['solo','split'])
+            || (old.mode == 'split' && next.mode == 'split' && !(me in old.people)
+              && next.people == old.people.concat([me]))
+            || (me in old.people && next.people == old.people.removeAll([me])
+              && (next.mode == old.mode || (next.people.size() == 0 && next.mode == 'open')));
+        }
+        allow read: if allowed();
+        allow create: if guest() && lineId.matches('^[0-7]$') && getAfter(/databases/$(database)/documents/receiptRooms/$(roomId)).data.host == request.auth.uid
+          && getAfter(/databases/$(database)/documents/receiptRooms/$(roomId)).data.startedAt == request.time
+          && request.resource.data.keys().hasOnly(['name','cents','mode','people']) && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 90
+          && request.resource.data.cents is int && request.resource.data.cents > 0 && request.resource.data.cents <= 1000000
+          && request.resource.data.mode == 'open' && request.resource.data.people == [];
+        allow update: if allowed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mode','people'])
+          && legalChange(resource.data,request.resource.data);
+      }
     }
 
     match /shoppingCatalog/{dealId} {

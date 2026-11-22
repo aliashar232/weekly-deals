@@ -39,6 +39,9 @@ class SharedEntryStore(
     private val callable: CallableInvoker? = null,
     private val contacts: () -> ContactRepository?,
 ) {
+    val plans = PairedPlans(firestore, cipher, pairing)
+    val helpRequests = HelpRequests(firestore, auth, cipher, pairing)
+
     private fun uid() = checkNotNull(auth.currentUser?.uid) { "Sign in first." }
     private fun entries(conversationId: String, ownerUid: String) = firestore
         .collection("conversations").document(conversationId)
@@ -55,6 +58,30 @@ class SharedEntryStore(
                 ?: "Trusted contact • ${doc.id.substringAfter(':').takeLast(6)}"
             AccessContact(doc.id, name, pair != null)
         }.sortedWith(compareBy<AccessContact> { it.name.lowercase() }.thenBy { it.conversationId })
+    }
+
+    data class Visibility(val label: String, val reason: String)
+    suspend fun visibility(contact: AccessContact): List<Visibility> {
+        val owner = uid()
+        checkOwnerConversation(owner, contact.conversationId)
+        val recipient = contact.conversationId.removePrefix("$owner:")
+        val result = accessEntries(contact.conversationId).map { row ->
+            val entry = row.entry
+            val label = entry?.title?.takeIf { it.isNotBlank() } ?: entry?.body?.take(65) ?: "Record " + row.id.takeLast(6)
+            Visibility(label, if (entry?.isExcerpt == true) "Selected sentences · until removed" else "Shared record · until removed")
+        }.toMutableList()
+        val docs = firestore.collection("sharedDocs").whereEqualTo("ownerUid", owner).get(Source.SERVER).await()
+        for (doc in docs.documents) {
+            if ((doc.get("trustedKeys") as? Map<*, *>)?.containsKey(recipient) == true &&
+                (doc.get("allowedUids") as? List<*>)?.contains(recipient) == true) {
+                result += Visibility(doc.getString("fileName") ?: "Document", "Document shared with this contact · until revoked")
+            }
+        }
+        val plan = firestore.collection("conversations").document(contact.conversationId).collection("sharedPlan")
+            .document("current").get(Source.SERVER).await()
+        if (plan.exists()) result += Visibility("Our shared plan", "Shared through this pairing · while paired")
+        check(uid() == owner)
+        return result
     }
 
     suspend fun recipients(entryId: String): List<EntryRecipient> {

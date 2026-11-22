@@ -19,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 public class ResourceRepository(
     private val resourceDao: ResourceDao,
     private val directory: ResourceDirectory? = null,
-    @Suppress("unused") private val clock: Clock = System::currentTimeMillis,
+    private val clock: Clock = System::currentTimeMillis,
 ) {
     private val seedLock = Mutex()
 
@@ -55,6 +55,14 @@ public class ResourceRepository(
         val refreshed = (DEFAULTS.associateBy { it.id } + published.associateBy { it.id }).values.toList()
         seedLock.withLock { resourceDao.replaceDefaults(refreshed) }
         return true
+    }
+
+    suspend fun saveOfflineCard(id: String, reminder: String) {
+        require(reminder.length <= 240)
+        val original = requireNotNull(resourceDao.get(id))
+        require(original.source == ResourceSource.DEFAULT)
+        resourceDao.insert(original.copy(id = UUID.randomUUID().toString(), source = ResourceSource.USER,
+            privateReminder = reminder.trim(), savedAt = clock()))
     }
 
     /** Adds one of the survivor's own resources. */

@@ -128,6 +128,20 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         vault.setShared(id, false)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = UiText.Resource(R.string.hidden_docs_422260cf)) }
     }
+    fun saveRedacted(bitmap: android.graphics.Bitmap) = operation(UiText.Resource(R.string.hidden_docs_87cc0962)) {
+        check(currentRole() == Role.SURVIVOR)
+        val document = withContext(Dispatchers.IO) {
+            val buffer = SensitiveBuffer()
+            try {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, buffer))
+                vault().add("Redacted photo.png", "image/png", buffer.toByteArray(), DocCategory.PHOTO, sensitive = true)
+            } finally { buffer.wipe() }
+        }
+        closePreview()
+        mutable.update { it.copy(verifiedIds = it.verifiedIds + document.id,
+            status = UiText.Resource(R.string.hidden_document_saved, listOf(document.fileName))) }
+    }
+
     fun preview(id: String) = operation(UiText.Resource(R.string.hidden_docs_90502d01),
         UiText.Resource(R.string.hidden_document_preview_failed)) {
         val vault = vault()

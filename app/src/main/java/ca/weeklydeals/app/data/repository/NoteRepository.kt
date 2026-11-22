@@ -19,6 +19,9 @@ public class NoteRepository(
     private val noteDao: NoteDao,
     private val clock: Clock = System::currentTimeMillis,
 ) {
+    suspend fun restoreMissing(rows: List<NoteEntity>): Int =
+        noteDao.restoreMissing(rows.map { it.copy(shared = false) }).count { it != -1L }
+
     public fun observeAll(): Flow<List<NoteEntity>> = noteDao.observeAll()
 
     public fun observe(id: String): Flow<NoteEntity?> = noteDao.observeById(id)

@@ -207,6 +207,97 @@ class SharedEntriesEmulatorTest {
         }
     }
 
+    @Test fun requestsPlansAndOfflineCopiesUseTheChosenPair() {
+        val host = InstrumentationRegistry.getArguments().getString("entriesFirebaseHost")
+        assumeTrue(!host.isNullOrBlank())
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val apps = List(3) { emulatorApp(context) }
+        try { runBlocking {
+            withTimeout(120_000) {
+                val clients = apps.map { connect(it, checkNotNull(host)) }
+                val (owner, trusted, outsider) = clients
+                owner.firestore.collection("users").document(owner.auth.uid!!).set(
+                    mapOf("role" to "survivor", "createdAt" to FieldValue.serverTimestamp())).await()
+                val pair = trusted.pairing.acceptInviteForTrustedSignup(owner.pairing.createInvite("test-person")).conversationId
+                owner.store.helpRequests.send(pair, "Check in after class")
+                val request = trusted.store.helpRequests.observe(pair).first { it.request != null }.request!!
+                assertEquals("Check in after class", request.text)
+                trusted.store.helpRequests.respond(pair, request.id, "accepted")
+                assertEquals("accepted", owner.store.helpRequests.observe(pair).first { it.request != null }.request!!.status)
+                owner.store.plans.change(pair, ca.weeklydeals.app.data.remote.PairedPlan(), "write", "Meet at noon")
+                val original = trusted.store.plans.observe(pair).filterNotNull().first()
+                trusted.store.plans.change(pair, original, "suggest", "Meet after class")
+                val proposal = owner.store.plans.observe(pair).filterNotNull().first()
+                assertEquals("Meet at noon", proposal.text)
+                owner.store.plans.change(pair, proposal, "accept", "")
+                assertEquals("Meet after class", trusted.store.plans.observe(pair).filterNotNull().first().text)
+                assertTrue(owner.store.visibility(owner.store.accessContacts().single()).any { it.label == "Our shared plan" })
+                fun handoff(c: Client) = ca.weeklydeals.app.data.remote.OfflineHandoff(
+                    AndroidConversationMessageCipher(context) { c.auth.uid.orEmpty() }, c.pairing) { c.auth.uid.orEmpty() }
+                handoff(owner).enable(pair, "Trusted")
+                handoff(trusted).enable(pair, "Owner")
+                clients.forEach { it.firestore.disableNetwork().await() }
+                val sender = handoff(owner)
+                val code = sender.encode(sender.peers().single(), "Bring the blue notebook")
+                val receiver = handoff(trusted)
+                val copy = receiver.read(code)
+                assertEquals("Bring the blue notebook", copy.text)
+                assertTrue(receiver.saved().isEmpty())
+                receiver.save(copy)
+                receiver.save(copy)
+                assertEquals(listOf(copy.text), handoff(trusted).saved().values.toList())
+                assertTrue(runCatching { handoff(outsider).read(code) }.isFailure)
+                assertTrue(runCatching { sender.read(code) }.isFailure)
+            }
+        } } finally { apps.forEach { it.delete() } }
+    }
+
+    @Test fun guestsJoinAndSplitWithoutPrivateAccounts() {
+        val host = InstrumentationRegistry.getArguments().getString("entriesFirebaseHost")
+        assumeTrue(!host.isNullOrBlank())
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val apps = List(2) { emulatorApp(context) }
+        try { runBlocking {
+            withTimeout(90_000) {
+                val guests = apps.map { app ->
+                    val auth = FirebaseAuth.getInstance(app).apply { useEmulator(checkNotNull(host),19099) }
+                    val db = FirebaseFirestore.getInstance(app).apply {
+                        firestoreSettings = FirebaseFirestoreSettings.Builder().setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
+                        useEmulator(checkNotNull(host),18080)
+                    }
+                    ca.weeklydeals.app.ui.cover.ReceiptRoom(auth,db)
+                }
+                val counts = IntArray(ca.weeklydeals.app.ui.cover.pantry.size).also { it[0] = 1 }
+                val (one,two) = guests
+                val id = one.enter("One",null,counts)
+                two.enter("Two","WDR1:" + id,counts)
+                val first = one.observe(id).filterNotNull().first { it.members.size == 2 && it.lines.isNotEmpty() }
+                val line = first.lines.single()
+                one.claim(id,line.id,"solo")
+                assertTrue(runCatching { two.claim(id,line.id,"solo") }.isFailure)
+                one.claim(id,line.id,"release")
+                two.claim(id,line.id,"split")
+                one.claim(id,line.id,"split")
+                val shared = two.observe(id).filterNotNull().first { it.lines.singleOrNull()?.people?.size == 2 }.lines.single()
+                assertEquals(shared.cents,ca.weeklydeals.app.ui.cover.splitCents(shared.cents,shared.people).values.sum())
+            }
+        } } finally { apps.forEach { it.delete() } }
+    }
+
+    @Test fun photoCopyFlattensTheCoveredPixels() {
+        val bitmap = android.graphics.Bitmap.createBitmap(20,20,android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        val copy = ca.weeklydeals.app.ui.documents.applyRedactions(bitmap, listOf(android.graphics.RectF(.2f,.2f,.8f,.8f)))
+        assertEquals(android.graphics.Color.BLACK,copy.getPixel(10,10))
+        assertEquals(android.graphics.Color.WHITE,copy.getPixel(1,1))
+        assertEquals(android.graphics.Color.WHITE,bitmap.getPixel(10,10))
+        val stream = java.io.ByteArrayOutputStream()
+        assertTrue(copy.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream))
+        val bytes = stream.toByteArray()
+        val reopened = android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+        assertEquals(android.graphics.Color.BLACK,reopened.getPixel(10,10))
+    }
+
     private fun emulatorApp(context: android.content.Context): FirebaseApp {
         val id = UUID.randomUUID().toString().replace("-", "")
         // Auth caches emulator clients by API key across tests in the same Android process.

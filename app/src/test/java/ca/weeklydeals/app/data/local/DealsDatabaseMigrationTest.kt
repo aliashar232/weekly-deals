@@ -123,7 +123,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11, 11 to 12), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -285,7 +285,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(11, db.openHelper.writableDatabase.version)
+            assertEquals(12, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 

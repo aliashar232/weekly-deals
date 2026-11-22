@@ -55,6 +55,44 @@ describe("selected encrypted journal entries", () => {
     });
   });
 
+  it("keeps a proposed plan separate until its owner accepts", async () => {
+    const path = `conversations/${ALICE}:${BOB}/sharedPlan/current`;
+    const owner = asSurvivor(ALICE).doc(path);
+    const contact = asTrusted(BOB).doc(path);
+    const proposal = "B".repeat(64);
+    await assertSucceeds(owner.set({ text: encrypted, proposal: "", revision: 1 }));
+    await assertFails(asTrusted(CAROL).doc(path).get());
+    await assertFails(contact.update({ text: proposal, revision: 2 }));
+    await assertSucceeds(contact.update({ proposal, revision: 2 }));
+    await assertFails(owner.update({ text: proposal, proposal: "", revision: 2 }));
+    await assertSucceeds(owner.update({ text: proposal, proposal: "", revision: 3 }));
+    expect((await contact.get()).get("text")).toEqual(proposal);
+  });
+
+  it("delivers help privately and serializes cancellation, replacement and replies", async () => {
+    const path = `conversations/${ALICE}:${BOB}/helpRequests/current`;
+    const owner = asSurvivor(ALICE).doc(path);
+    const contact = asTrusted(BOB).doc(path);
+    const pending = { id: "first", body: encrypted, updatedAt: serverTimestamp(), status: "pending" };
+    const change = (status: string) => ({ status, updatedAt: serverTimestamp() });
+    await assertSucceeds(owner.set(pending));
+    await assertSucceeds(contact.get());
+    await assertFails(asTrusted(CAROL).doc(path).get());
+    await assertFails(owner.update(change("accepted")));
+    await assertFails(contact.update(change("cancelled")));
+    await assertFails(owner.set({ ...pending, id: "second" }));
+    await assertSucceeds(owner.update(change("cancelled")));
+    await assertFails(contact.update(change("accepted")));
+    await assertSucceeds(owner.set({ ...pending, id: "second" }));
+    await assertSucceeds(contact.update(change("declined")));
+    await assertSucceeds(owner.set({ ...pending, id: "third" }));
+    await assertSucceeds(contact.update(change("accepted")));
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      await ctx.firestore().doc(`pairings/${ALICE}:${BOB}`).delete();
+    });
+    await assertFails(contact.get());
+  });
+
   it("only returns the selected ciphertext to the chosen contact and removes it on unshare", async () => {
     const owner = asSurvivor(ALICE).doc(`${path(BOB)}/chosen`);
     await assertSucceeds(owner.set(share(BOB)));
@@ -82,6 +120,44 @@ describe("selected encrypted journal entries", () => {
     await assertFails(asTrusted(BOB).doc(owner.path).get());
     await assertFails(owner.set(share(BOB)));
     await assertSucceeds(owner.delete());
+  });
+});
+
+describe("temporary shopping receipts", () => {
+  const room = "receiptRooms/" + "a".repeat(32);
+  const line = room + "/lines/0";
+  const guest = (uid: string) => testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "anonymous" } }).firestore();
+
+  it("shares only with room guests and prevents double claims and changing someone else's share", async () => {
+    const one = guest("guest1"), two = guest("guest2"), other = guest("outside");
+    const batch = one.batch();
+    batch.set(one.doc(room), { host: "guest1", members: { guest1: "One" }, startedAt: serverTimestamp() });
+    batch.set(one.doc(line), { name: "Coffee", cents: 399, people: [], mode: "open" });
+    await assertSucceeds(batch.commit());
+    await assertFails(other.doc(line).get());
+    await assertFails(asSurvivor(ALICE).doc(room).update({ ["members." + ALICE]: "Main account" }));
+    await assertSucceeds(two.doc(room).update({ "members.guest2": "Two" }));
+    await assertSucceeds(two.doc(line).get());
+    await assertFails(two.doc(room).update({ "members.guest1": "Changed" }));
+    const results = await Promise.allSettled([
+      one.doc(line).update({ people: ["guest1"], mode: "solo" }),
+      two.doc(line).update({ people: ["guest2"], mode: "solo" }),
+    ]);
+    expect(results.filter(x => x.status === "fulfilled")).toHaveLength(1);
+    const winner = (await one.doc(line).get()).get("people")[0];
+    const first = winner === "guest1" ? one : two;
+    const second = winner === "guest1" ? two : one;
+    const next = winner === "guest1" ? "guest2" : "guest1";
+    await assertFails(second.doc(line).update({ people: [], mode: "open" }));
+    await assertSucceeds(first.doc(line).update({ people: [], mode: "open" }));
+    await assertSucceeds(first.doc(line).update({ people: [winner], mode: "split" }));
+    await assertSucceeds(second.doc(line).update({ people: [winner, next] }));
+    await assertFails(second.doc(line).update({ cents: 1 }));
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      await ctx.firestore().doc(room).update({ startedAt: new Date(Date.now() - 3 * 3600_000) });
+    });
+    await assertFails(first.doc(room).get());
+    await assertFails(second.doc(line).update({ people: [winner] }));
   });
 });
 

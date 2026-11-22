@@ -203,6 +203,12 @@ class AppContainer(private val context: Context) {
             conversationCipher?.let { cipher -> FirebaseMessageDataSource(clients.firestore, clients.auth, cipher) }
         }
 
+    val offlineHandoff by lazy {
+        conversationCipher?.let { cipher -> firebasePairingDataSource?.let { pairs ->
+            ca.weeklydeals.app.data.remote.OfflineHandoff(cipher, pairs) { firebaseClients?.auth?.currentUser?.uid.orEmpty() }
+        } }
+    }
+
     val sharedEntryStore by lazy {
         firebaseClients?.let { clients ->
             val cipher = conversationCipher ?: return@let null

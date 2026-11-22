@@ -33,6 +33,16 @@ class PrivateSettingsStoreTest {
         assertFalse(file().readBytes().toString(Charsets.ISO_8859_1).contains("purple umbrella"))
     }
 
+    @Test fun threeActionsSurviveRestartAndReset() = runTest {
+        val actions = listOf("Messages", "Notes", "SafetyPlan")
+        store().setDashboardShortcuts(actions)
+        val reopened = store()
+        reopened.load()
+        assertEquals(actions, reopened.state.value.dashboardShortcuts)
+        reopened.setDashboardShortcuts(emptyList())
+        assertTrue(reopened.state.value.dashboardShortcuts.isEmpty())
+    }
+
     @Test fun `clearing phrase preserves language`() = runTest {
         val first = store()
         first.setLanguage(HiddenAppLanguage.ENGLISH)

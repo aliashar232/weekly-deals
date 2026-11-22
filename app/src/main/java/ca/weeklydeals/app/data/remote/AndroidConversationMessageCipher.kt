@@ -116,6 +116,35 @@ class AndroidConversationMessageCipher(
         }
     }
 
+    // The offline address book and accepted notes share the account's device-bound wrapping key.
+    // All account-specific labels, pairing IDs and content are inside the authenticated ciphertext.
+    internal fun offlineData(update: ((org.json.JSONObject) -> Unit)? = null): org.json.JSONObject = synchronized(keyLock) {
+        val account = userId().also { check(it.isNotBlank()) }
+        val suffix = sha256(account).take(32)
+        val name = "offline_book_" + suffix
+        val aad = name.toByteArray()
+        val encoded = preferences.getString(name, null)
+        val book = if (encoded == null) org.json.JSONObject() else {
+            val wrapped = Base64.decode(encoded, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, wrappingKey(suffix), GCMParameterSpec(128, wrapped, 0, 12))
+            cipher.updateAAD(aad)
+            val plain = cipher.doFinal(wrapped, 12, wrapped.size - 12)
+            try { org.json.JSONObject(String(plain, Charsets.UTF_8)) } finally { plain.fill(0) }
+        }
+        if (update != null) {
+            update(book)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, wrappingKey(suffix))
+            cipher.updateAAD(aad)
+            val plain = book.toString().toByteArray()
+            try {
+                check(preferences.edit().putString(name, Base64.encodeToString(cipher.iv + cipher.doFinal(plain), Base64.NO_WRAP)).commit())
+            } finally { plain.fill(0) }
+        }
+        book
+    }
+
     private fun loadOrCreateKeyPair(uid: String): KeyPair = synchronized(keyLock) {
         val suffix = sha256(uid).take(32)
         val encodedPrivate = preferences.getString(PRIVATE_KEY_PREFIX + suffix, null)

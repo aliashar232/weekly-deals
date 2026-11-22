@@ -157,6 +157,7 @@ fun NotesIncidentsScreen(
         )
         Spacer(Modifier.height(14.dp))
         PrivateNotesNotice()
+        if (!state.isLoading && state.errorMessage == null) JournalTimeline(state.entries, onQuickExit)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(

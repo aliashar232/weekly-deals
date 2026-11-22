@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
             val dictation: DictationViewModel = viewModel { DictationViewModel(container.speechDictation) }
             CompositionLocalProvider(LocalDictation provides dictation,
                 ca.weeklydeals.app.ui.voice.LocalVoiceMessaging provides remember(container) { container.voiceMessagingService },
+                ca.weeklydeals.app.ui.entries.LocalHandoff provides container.offlineHandoff,
                 ca.weeklydeals.app.ui.entries.LocalSharedEntries provides container.sharedEntryStore) {
             WeeklyDealsTheme {
                 // Keyboard edits count as activity for the auto lock (#14).
@@ -1312,6 +1313,9 @@ fun WeeklyDealsApp(
                     onRefreshDocuments = { documentModel?.refresh() },
                     onShareDocument = { id, case, trusted -> documentModel?.share(id, case, trusted) },
                     onRevokeDocument = { documentModel?.revoke(it) },
+                    journalTools = repository,
+                    shortcutSettings = privateSettings,
+                    onSaveRedacted = { bitmap -> documentModel?.saveRedacted(bitmap) },
                     onPreviewDocument = { documentModel?.preview(it) },
                     onPreviewSharedDocument = { documentModel?.previewShared(it) },
                     onCloseDocumentPreview = { documentModel?.closePreview() },
@@ -1346,6 +1350,7 @@ fun WeeklyDealsApp(
                     onRetryProfileSharing = { profile?.retryPublish() },
                     resourcesState = resourcesState,
                     onRefreshResources = { resources?.refresh() },
+                    onSaveResourceCard = { id, reminder -> requireNotNull(resourceRepository).saveOfflineCard(id, reminder) },
                     onRetryResources = { resources?.retry() },
                     onQuickExit = ::exitToCover,
                     onRefreshMessagePairings = ::refreshMessagePairings,

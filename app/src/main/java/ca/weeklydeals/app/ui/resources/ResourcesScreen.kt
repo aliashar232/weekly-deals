@@ -24,6 +24,7 @@ import ca.weeklydeals.app.ui.theme.*
 import ca.weeklydeals.app.data.repository.Availability
 import ca.weeklydeals.app.data.repository.ResourceHours
 import java.time.Instant
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 @Composable
@@ -33,6 +34,7 @@ fun ResourcesScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     openIntent: ((Intent) -> Unit)? = null,
+    onSaveCard: (suspend (String, String) -> Unit)? = null,
 ) {
     var openOnly by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
@@ -45,6 +47,28 @@ fun ResourcesScreen(
     val displayed = state.directory.filter { !openOnly || ResourceHours.status(it, now) == Availability.OPEN }
     val context = LocalContext.current
     var linkError by remember { mutableStateOf<UiText?>(null) }
+    var saving by remember { mutableStateOf<ResourceEntity?>(null) }
+    var notice by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    saving?.let { resource ->
+        var reminder by remember(resource.id) { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { if (!busy) saving = null }, title = { Text(resource.name) }, text = {
+            Column {
+                Text("Keep today’s contact details and hours in your private directory.")
+                OutlinedTextField(reminder, { if (it.length <= 240) reminder = it }, label = { Text("Personal reminder (optional)") })
+                if (failed) Text("Couldn’t save this card. Try again.")
+            }
+        }, confirmButton = { Button(enabled = !busy, onClick = {
+            busy = true
+            scope.launch {
+                failed = !ca.weeklydeals.app.ui.entries.confirmed { requireNotNull(onSaveCard)(resource.id, reminder) }
+                busy = false
+                if (!failed) { saving = null; notice = "Card saved for offline use." }
+            }
+        }) { Text("Save offline card") } }, dismissButton = { TextButton(enabled = !busy, onClick = { saving = null }) { Text("Cancel") } })
+    }
     fun open(intent: Intent) {
         linkError = null
         try {
@@ -71,6 +95,7 @@ fun ResourcesScreen(
                 Text(if (state.isRefreshing) stringResource(R.string.hidden_refreshing) else stringResource(R.string.hidden_refresh_directory_bbec))
             }
             state.refreshMessage?.let { Text(it.asString(), color = DealsMuted, modifier = Modifier.testTag("resourcesRefreshMessage")) }
+            if (notice.isNotEmpty()) Text(notice)
             linkError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
         }
         if (state.isLoading) {
@@ -126,6 +151,7 @@ fun ResourcesScreen(
                         }
                         items(group, key = { it.id }) { resource ->
                             ResourceCard(resource, ::open)
+                            if (onSaveCard != null) TextButton(onClick = { saving = resource }) { Text("Save offline card") }
                         }
                     }
                 }
@@ -149,6 +175,8 @@ private fun ResourceCard(resource: ResourceEntity, open: (Intent) -> Unit, label
         modifier = Modifier.fillMaxWidth().testTag("resource-" + resource.id)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(resource.name, fontWeight = FontWeight.SemiBold, color = DealsText)
+            resource.savedAt?.let { Text("Saved " + java.text.DateFormat.getDateInstance().format(java.util.Date(it))) }
+            resource.privateReminder?.takeIf { it.isNotBlank() }?.let { Text(it) }
             label?.let { Text(it, color = DealsMuted, style = MaterialTheme.typography.labelSmall) }
             if (resource.open24h) {
                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {

@@ -27,7 +27,7 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
     onImport: (Uri, DocCategory, Boolean) -> Unit, onCreateInvite: () -> Unit, onAcceptInvite: (String) -> Unit,
     onRefresh: () -> Unit, onShare: (String, DocumentCase?, List<DocumentTrustedContact>) -> Unit, onRevoke: (String) -> Unit,
     onPreview: (String) -> Unit, onPreviewShared: (SharedDocument) -> Unit, onClosePreview: () -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, onSaveRedacted: ((android.graphics.Bitmap) -> Unit)? = null) {
     var category by remember { mutableStateOf(DocCategory.OTHER) }
     var sensitive by remember { mutableStateOf(true) }
     var caseId by remember { mutableStateOf<String?>(null) }
@@ -63,7 +63,7 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
         state.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.preview != null) {
-            DocumentPreviewScreen(state.preview, onClosePreview)
+            DocumentPreviewScreen(state.preview, onClosePreview, onSaveRedacted.takeIf { state.role == Role.SURVIVOR })
             return@Column
         }
         OutlinedButton(onClick = onRefresh, enabled = !state.busy) { Text(stringResource(R.string.hidden_refresh_document_connections_abc1)) }

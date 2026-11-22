@@ -25,6 +25,9 @@ interface NoteDao {
     suspend fun exportSnapshot(start: Long, end: Long, types: List<ca.weeklydeals.app.data.local.entity.NoteType>): NoteExportSnapshot =
         NoteExportSnapshot(exportEntries(start, end, types), exportPhotos(start, end, types))
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreMissing(rows: List<NoteEntity>): List<Long>
+
     @Query("SELECT * FROM notes ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<NoteEntity>>
 

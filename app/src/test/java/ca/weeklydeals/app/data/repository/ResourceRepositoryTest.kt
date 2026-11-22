@@ -38,6 +38,17 @@ class ResourceRepositoryTest {
         db.close()
     }
 
+    @Test fun snapshotKeepsAddressHoursAndReminder() = runTest {
+        repository.seedDefaults()
+        val original = repository.observeDirectory().first().first()
+        repository.saveOfflineCard(original.id, "Bring a pen")
+        val saved = repository.observePersonal().first().single()
+        assertEquals(original.address, saved.address)
+        assertEquals(original.weeklyHours, saved.weeklyHours)
+        assertEquals("Bring a pen", saved.privateReminder)
+        assertEquals(1000L, saved.savedAt)
+    }
+
     private suspend fun assertIllegalArgument(block: suspend () -> Unit) {
         try {
             block()

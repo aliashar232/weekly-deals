@@ -51,7 +51,7 @@ object FirebaseSetup {
     }
 
     private fun connect(context: Context, options: FirebaseOptions): FirebaseClients {
-        val app = FirebaseApp.getApps(context).firstOrNull() ?: FirebaseApp.initializeApp(context, options)
+        val app = FirebaseApp.getApps(context).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME } ?: FirebaseApp.initializeApp(context, options)
         val auth = FirebaseAuth.getInstance(app)
         val firestore = FirebaseFirestore.getInstance(app)
         val functions = FirebaseFunctions.getInstance(app, "northamerica-northeast1")

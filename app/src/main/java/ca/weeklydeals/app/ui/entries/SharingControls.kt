@@ -21,13 +21,13 @@ import ca.weeklydeals.app.data.remote.SharedEntry
 import ca.weeklydeals.app.ui.components.QuickExitButton
 
 @Composable
-internal fun SharingDialog(title: String, dismiss: () -> Unit, quickExit: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun SharingDialog(title: String, dismiss: () -> Unit, quickExit: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = dismiss) { Text(stringResource(R.string.share_close)) }
-                    QuickExitButton(onClick = quickExit)
+                    if (quickExit != null) QuickExitButton(onClick = quickExit)
                 }
                 Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),

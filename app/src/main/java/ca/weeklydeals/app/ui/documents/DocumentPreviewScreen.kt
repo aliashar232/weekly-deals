@@ -66,6 +66,11 @@ fun renderDocument(preview: DocumentPreview, pageNumber: Int): RenderedDocument 
 
 @Composable
 fun DocumentPreviewScreen(preview: DocumentPreview, onClose: () -> Unit) {
+    DocumentPreviewScreen(preview, onClose, null)
+}
+
+@Composable
+fun DocumentPreviewScreen(preview: DocumentPreview, onClose: () -> Unit, onSaveRedacted: ((Bitmap) -> Unit)?) {
     var page by remember(preview) { mutableIntStateOf(0) }
     var loading by remember(preview, page) { mutableStateOf(true) }
     var failed by remember(preview, page) { mutableStateOf(false) }
@@ -92,7 +97,9 @@ fun DocumentPreviewScreen(preview: DocumentPreview, onClose: () -> Unit) {
         TextButton(onClick = onClose) { Text(stringResource(R.string.hidden_close_document_7866)) }
         if (type.startsWith("text/")) Text(String(preview.bytes, Charsets.UTF_8).take(20_000))
         else if (rendered?.bitmap != null) {
-            Image(rendered!!.bitmap!!.asImageBitmap(), contentDescription = stringResource(R.string.hidden_document_preview_eef7), modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp))
+            if (onSaveRedacted != null && type.startsWith("image/")) key(preview) {
+                PhotoRedaction(rendered!!.bitmap!!, onSaveRedacted)
+            } else Image(rendered!!.bitmap!!.asImageBitmap(), contentDescription = stringResource(R.string.hidden_document_preview_eef7), modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp))
             if (rendered!!.pages > 1) Row {
                 TextButton(onClick = { page-- }, enabled = page > 0) { Text(stringResource(R.string.hidden_previous_page_81f5)) }
                 Text(stringResource(R.string.hidden_document_page_number, page + 1, rendered!!.pages))

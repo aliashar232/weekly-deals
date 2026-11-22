@@ -59,6 +59,7 @@ fun CoverScreen(
     var category by remember { mutableStateOf("All") }
     var sortByName by remember { mutableStateOf(false) }
     var showAssistant by remember { mutableStateOf(false) }
+    val cartState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val keyboard = LocalSoftwareKeyboardController.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val columns = if (configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) 1 else 2
@@ -116,7 +117,8 @@ fun CoverScreen(
                     CoverTab.Settings -> Box(Modifier.padding(horizontal = 20.dp)) {
                         CoverSettingsContent(signedIn, onOpenAccount, onSignOut, onResetPin)
                     }
-                    CoverTab.Cart -> Box(Modifier.padding(horizontal = 20.dp)) {
+                    CoverTab.Cart -> Column(Modifier.padding(horizontal = 20.dp)) {
+                        cartState.SaveableStateProvider("basketChallenge") { BasketChallenge() }
                         CoverCartContent(lines, onAddToCart, onDecreaseInCart, onRemoveFromCart,
                             onBrowse = { category = "All"; onTabChange(CoverTab.Home) },
                             onCheckout = { onCheckout(lines.map { CartLine(it.first.asin, it.second) }) }, onViewProduct = onViewProduct)

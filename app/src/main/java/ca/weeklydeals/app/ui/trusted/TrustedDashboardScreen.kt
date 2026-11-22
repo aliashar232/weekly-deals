@@ -136,6 +136,7 @@ fun TrustedDashboardScreen(
                 onAcknowledgeAlert = onAcknowledgeAlert, onRefresh = onRefresh, mapContent = mapContent,
                 onOpenDocuments = onOpenDocuments)
         } else {
+            ca.weeklydeals.app.ui.entries.OfflineNotes(null)
             PeopleList(state = state, onRefresh = onRefresh, onSelectPerson = onSelectPerson)
         }
     }
@@ -264,6 +265,7 @@ private fun PersonDetail(
             }
         }
         Spacer(Modifier.height(18.dp))
+        ca.weeklydeals.app.ui.entries.EnableOffline(person.conversationId, personLabel(person))
         LiveLocationSection(person, state.liveLocation, mapContent)
         Spacer(Modifier.height(18.dp))
         AlertsSection(state, person.survivorUid, onAcknowledgeAlert, onRefresh)
@@ -271,6 +273,12 @@ private fun PersonDetail(
         Text(stringResource(R.string.trusted_shared_heading), color = DealsText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.trusted_shared_explanation), color = DealsMuted, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
+        ca.weeklydeals.app.ui.entries.LocalSharedEntries.current?.let { store ->
+            androidx.compose.runtime.key(person.conversationId) {
+                ca.weeklydeals.app.ui.entries.PlanPanel(store.plans, person.conversationId, false)
+                ca.weeklydeals.app.ui.entries.HelpRequestPanel(store.helpRequests, person.conversationId, false)
+            }
+        }
         ca.weeklydeals.app.ui.entries.ReceivedEntries(person.conversationId, person.survivorUid)
         if (person.sharedFields.isEmpty()) {
             Surface(

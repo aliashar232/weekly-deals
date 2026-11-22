@@ -16,4 +16,6 @@ data class ResourceEntity(
     val open24h: Boolean = false,
     val source: ResourceSource = ResourceSource.USER,
     val weeklyHours: String? = null,
+    val privateReminder: String? = null,
+    val savedAt: Long? = null,
 )

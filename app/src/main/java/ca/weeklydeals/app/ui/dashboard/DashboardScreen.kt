@@ -37,6 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -171,6 +174,9 @@ fun DashboardScreen(
     onRefreshDocuments: () -> Unit = {},
     onShareDocument: (String, ca.weeklydeals.app.data.remote.DocumentCase?, List<ca.weeklydeals.app.data.remote.DocumentTrustedContact>) -> Unit = { _, _, _ -> },
     onRevokeDocument: (String) -> Unit = {},
+    journalTools: ca.weeklydeals.app.data.repository.NoteRepository? = null,
+    shortcutSettings: ca.weeklydeals.app.data.settings.PrivateSettingsStore? = null,
+    onSaveRedacted: ((android.graphics.Bitmap) -> Unit)? = null,
     onPreviewDocument: (String) -> Unit = {},
     onPreviewSharedDocument: (ca.weeklydeals.app.data.remote.SharedDocument) -> Unit = {},
     onCloseDocumentPreview: () -> Unit = {},
@@ -202,6 +208,7 @@ fun DashboardScreen(
     onRefreshMessagePairings: () -> Unit = {},
     resourcesState: ResourcesUiState = ResourcesUiState(isLoading = false),
     onRefreshResources: () -> Unit = {},
+    onSaveResourceCard: (suspend (String, String) -> Unit)? = null,
     onRetryResources: () -> Unit = {},
     notesIncidentsState: NotesIncidentsUiState = NotesIncidentsUiState(),
     onRetryNotes: () -> Unit = {},
@@ -234,6 +241,32 @@ fun DashboardScreen(
     /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
     homeCard: (@Composable () -> Unit)? = null,
 ) {
+    val shortcuts = shortcutSettings?.state?.collectAsState()?.value?.dashboardShortcuts.orEmpty()
+    var editShortcuts by remember { mutableStateOf(false) }
+    if (editShortcuts && shortcutSettings != null) {
+        val scope = rememberCoroutineScope()
+        var chosen by remember { mutableStateOf(shortcuts.toSet()) }
+        var failed by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        ca.weeklydeals.app.ui.entries.SharingDialog("Choose three dashboard actions", { editShortcuts = false }, onQuickExit) {
+            dashboardFeatures.forEach { feature ->
+                val id = feature.destination.name
+                ca.weeklydeals.app.ui.entries.ShareChoice(stringResource(feature.labelRes), id in chosen,
+                    !busy && (chosen.size < 3 || id in chosen)) { chosen = if (id in chosen) chosen - id else chosen + id }
+            }
+            if (failed) Text("Couldn’t save shortcuts. Try again.")
+            fun save(items: List<String>) {
+                busy = true
+                scope.launch {
+                    failed = !ca.weeklydeals.app.ui.entries.confirmed { shortcutSettings.setDashboardShortcuts(items) }
+                    busy = false
+                    if (!failed) editShortcuts = false
+                }
+            }
+            Button(enabled = !busy && chosen.size == 3, onClick = { save(chosen.toList()) }) { Text("Use these three actions") }
+            TextButton(enabled = !busy, onClick = { save(emptyList()) }) { Text("Use full dashboard") }
+        }
+    }
     var destination by remember {
         mutableStateOf(
             when {
@@ -326,16 +359,21 @@ fun DashboardScreen(
     ) { padding ->
         if (destination.isSectionRoot()) {
             Crossfade(targetState = destination, animationSpec = androidx.compose.animation.core.tween(150), label = "privateSection", modifier = Modifier.fillMaxSize().padding(padding)) { section ->
-                val features = dashboardFeatures.filter { it.destination.tab == section.tab }
+                val simple = section == DashboardDestination.Home && shortcuts.isNotEmpty()
+                val features = if (simple) shortcuts.mapNotNull { id -> dashboardFeatures.find { it.destination.name == id } }
+                    else dashboardFeatures.filter { it.destination.tab == section.tab }
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                val columns = if (configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) 1 else 2
+                val columns = if (simple || configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) 1 else 2
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().testTag("dashboardFeatures"),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (section == DashboardDestination.Home) homeCard?.let { card -> item(key = "homeCard") { card() } }
-                    item(key = "intro") {
+                    if (section == DashboardDestination.Home && shortcutSettings != null) item {
+                        TextButton(onClick = { editShortcuts = true }) { Text(if (simple) "Edit one-step dashboard" else "Choose a one-step dashboard") }
+                    }
+                    if (section == DashboardDestination.Home && !simple) homeCard?.let { card -> item(key = "homeCard") { card() } }
+                    if (!simple) item(key = "intro") {
                         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(24.dp)) {
                             Column(Modifier.padding(22.dp)) {
                                 Text(stringResource(when(section.tab) {
@@ -347,6 +385,9 @@ fun DashboardScreen(
                                 Text(stringResource(R.string.nav_private_control), color = DealsText, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+                    }
+                    if (section == DashboardDestination.RecordsRoot && journalTools != null) item {
+                        JournalBackupTools(journalTools, onQuickExit)
                     }
                     if (section == DashboardDestination.PeopleRoot) item(key = "sharingTools") {
                         ca.weeklydeals.app.ui.entries.SharingTools(onQuickExit)
@@ -387,7 +428,7 @@ fun DashboardScreen(
                 TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
                     onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
-                    onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f))
+                    onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f), onSaveRedacted)
             }
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -467,6 +508,7 @@ fun DashboardScreen(
                     state = resourcesState,
                     onRefresh = onRefreshResources,
                     onRetry = onRetryResources,
+                    onSaveCard = onSaveResourceCard,
                     modifier = Modifier.weight(1f),
                 )
             }

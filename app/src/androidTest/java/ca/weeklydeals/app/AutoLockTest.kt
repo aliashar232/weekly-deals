@@ -16,7 +16,10 @@ import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.ui.auth.AuthViewModel
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,17 +29,18 @@ import org.junit.runner.RunWith
 
 /**
  * Demo test 14.2: left idle, the survivor's real app returns to the cover, locks the encrypted
- * storage, and needs the passcode again. The app uses a 60 s timeout; this test shortens it so
- * the suite stays fast. The countdown itself is covered by `AutoLockTest` in the unit tests.
+ * storage, and needs the passcode again. The test advances a controlled clock through the full 60 s interval. The countdown itself is covered by `AutoLockTest` in the unit tests.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class AutoLockTest {
     @get:Rule val ui = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(context.cacheDir, "auto-lock-" + UUID.randomUUID()).apply { mkdirs() }
-    private val scope = MainScope()
-    private val autoLock = AutoLock(scope, timeoutMillis = SHORT_TIMEOUT_MS)
+    private val timer = TestCoroutineScheduler()
+    private val scope = CoroutineScope(StandardTestDispatcher(timer))
+    private val autoLock = AutoLock(scope)
     private var locks = 0
 
     @After fun cleanUp() {
@@ -61,13 +65,14 @@ class AutoLockTest {
         unlock()
         val locksBeforeIdle = locks
 
-        // No touch or typing: the real app goes back to the cover on its own.
+        // Advance the real idle interval only after the private UI is observable.
+        ui.runOnIdle { timer.advanceTimeBy(AutoLock.TIMEOUT_MILLIS); timer.runCurrent() }
         ui.waitUntil(IDLE_WAIT_MS) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isEmpty() }
         ui.onNodeWithTag("grocerySearch").assertIsDisplayed()
         assertEquals(locksBeforeIdle + 1, locks)
 
         // Waiting on the cover does nothing more: the lock only runs inside the real app.
-        Thread.sleep(SHORT_TIMEOUT_MS * 2)
+        ui.runOnIdle { timer.advanceTimeBy(AutoLock.TIMEOUT_MILLIS * 2); timer.runCurrent() }
         ui.waitForIdle()
         assertEquals(locksBeforeIdle + 1, locks)
 
@@ -83,8 +88,7 @@ class AutoLockTest {
     }
 
     private companion object {
-        const val SHORT_TIMEOUT_MS = 2_000L
         const val IDLE_WAIT_MS = 10_000L
-        const val GATE_TIMEOUT_MS = 15_000L
+        const val GATE_TIMEOUT_MS = 60_000L
     }
 }

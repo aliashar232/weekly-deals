@@ -53,11 +53,9 @@ class SharedEntriesEmulatorTest {
         val host = InstrumentationRegistry.getArguments().getString("entriesFirebaseHost")
         assumeTrue("Requires isolated Firebase emulators", !host.isNullOrBlank())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val options = FirebaseOptions.Builder().setProjectId("demo-deals")
-            .setApplicationId("1:000000000000:android:0000000000000000")
-            .setApiKey("AIzaFakeKeyForTheLocalFirebaseEmulator0").build()
-        val ownerApp = FirebaseApp.initializeApp(context, options, UUID.randomUUID().toString())
-        val contactApp = FirebaseApp.initializeApp(context, options, UUID.randomUUID().toString())
+        val ownerApp = emulatorApp(context)
+        val contactApp = emulatorApp(context)
+        val display = androidx.compose.runtime.mutableStateOf(true)
         try {
             val owner = runBlocking { connect(ownerApp, checkNotNull(host)) }
             val contact = runBlocking { connect(contactApp, checkNotNull(host)) }
@@ -70,7 +68,7 @@ class SharedEntriesEmulatorTest {
             val note = SharedEntry("original", NoteType.NOTE, "Hidden title", "Private context. Please call after class.")
             val selecting = androidx.compose.runtime.mutableStateOf(true)
             ui.setContent {
-                WeeklyDealsTheme {
+                if (display.value) WeeklyDealsTheme {
                     // A continuously mounted recipient view observes the same backend as the sender.
                     androidx.compose.foundation.layout.Column {
                         CompositionLocalProvider(LocalSharedEntries provides contact.store) {
@@ -108,6 +106,8 @@ class SharedEntriesEmulatorTest {
             awaitTag("accessRemoved")
             ui.onNodeWithText("Please call after class.").assertDoesNotExist()
         } finally {
+            ui.runOnIdle { display.value = false }
+            ui.waitForIdle()
             ownerApp.delete()
             contactApp.delete()
         }
@@ -118,13 +118,8 @@ class SharedEntriesEmulatorTest {
         val host = InstrumentationRegistry.getArguments().getString("entriesFirebaseHost")
         assumeTrue("Requires isolated Auth and Firestore emulators.", !host.isNullOrBlank())
         val emulatorHost = checkNotNull(host)
-        val options = FirebaseOptions.Builder()
-            .setProjectId("demo-deals")
-            .setApplicationId("1:000000000000:android:0000000000000000")
-            .setApiKey("AIzaFakeKeyForTheLocalFirebaseEmulator0")
-            .build()
-        val ownerApp = FirebaseApp.initializeApp(instrumentation.targetContext, options, UUID.randomUUID().toString())
-        val recipientApp = FirebaseApp.initializeApp(instrumentation.targetContext, options, UUID.randomUUID().toString())
+        val ownerApp = emulatorApp(instrumentation.targetContext)
+        val recipientApp = emulatorApp(instrumentation.targetContext)
         try {
             runBlocking {
                 withTimeout(90_000) {
@@ -210,6 +205,15 @@ class SharedEntriesEmulatorTest {
             ownerApp.delete()
             recipientApp.delete()
         }
+    }
+
+    private fun emulatorApp(context: android.content.Context): FirebaseApp {
+        val id = UUID.randomUUID().toString().replace("-", "")
+        // Auth caches emulator clients by API key across tests in the same Android process.
+        val options = FirebaseOptions.Builder().setProjectId("demo-deals")
+            .setApplicationId("1:000000000000:android:" + id)
+            .setApiKey("AIzaFake" + id.take(31)).build()
+        return FirebaseApp.initializeApp(context, options, id)
     }
 
     private data class Client(

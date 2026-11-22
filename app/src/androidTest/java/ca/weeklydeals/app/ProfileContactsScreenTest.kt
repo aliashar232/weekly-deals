@@ -25,7 +25,9 @@ class ProfileContactsScreenTest {
             WeeklyDealsTheme { DashboardScreen(onQuickExit = { exited = true },
                 profileState = ProfileUiState(role = Role.SURVIVOR, loading = false)) }
         }
-        ui.onNodeWithText("Your information").performScrollTo().performClick()
+        ui.onNodeWithTag("dashboardTabPeople").performClick()
+        ui.onNodeWithTag("dashboardFeatures").performScrollToNode(hasText("Your information"))
+        ui.onNodeWithText("Your information").performClick()
         ui.onNodeWithTag("profile-situationSummary").assertIsDisplayed()
         ui.onNodeWithText("Quick Exit").performClick()
         ui.runOnIdle { assertTrue(exited) }

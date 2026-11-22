@@ -33,6 +33,7 @@ class MockupFlowTest {
     // code to delete a survivor's data.
     @Before fun clearPrivateStore() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        (context.applicationContext as WeeklyDealsApplication).container.lock()
         context.deleteDatabase(DealsDatabase.FILE_NAME)
         File(context.noBackupFilesDir, KeyManager.GATE_FILE_NAME).delete()
         File(context.noBackupFilesDir, PasscodeGate.STATE_FILE_NAME).delete()
@@ -47,6 +48,12 @@ class MockupFlowTest {
         ui.waitUntil(5_000) {
             ui.onAllNodesWithText("Login / Sign up").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun createFixturePin() {
+        // PIN setup performs key derivation and disk I/O. Keep it off the activity main thread.
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WeeklyDealsApplication
+        check(application.container.setUpPin("482913"))
     }
 
     private fun waitForCartCount(state: String) {
@@ -74,10 +81,7 @@ class MockupFlowTest {
         ui.onNodeWithText("No deals found").assertIsDisplayed()
         ui.onNodeWithText("Your space").assertDoesNotExist()
         // There is no account in a device test, so the Privacy PIN is created here directly.
-        ui.activityRule.scenario.onActivity { activity ->
-            val container = (activity.application as WeeklyDealsApplication).container
-            container.setUpPin("482913")
-        }
+        createFixturePin()
         search("#482913")
         skipSetup()
         ui.waitUntil(GATE_TIMEOUT_MS) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
@@ -179,7 +183,8 @@ class MockupFlowTest {
     }
 
     @Test fun savedDealsAndSettingsNavigationRespondToChanges() {
-        ui.onNodeWithContentDescription("Save Pampers Swaddlers Diapers").performClick()
+        ui.onNodeWithTag("coverProducts").performScrollToNode(hasTestTag("dealCard_B0CSDVLYVS"))
+        ui.onNodeWithContentDescription("Save Pampers Swaddlers Diapers").performScrollTo().performClick()
         ui.onNodeWithText("Saved").performClick()
         ui.onNodeWithText("Pampers Swaddlers Diapers").assertIsDisplayed()
         ui.onNodeWithText("Sony WH-CH720N Headphones").assertDoesNotExist()
@@ -187,13 +192,12 @@ class MockupFlowTest {
         ui.onNodeWithText("Version 0.1").assertIsDisplayed()
         ui.onNodeWithTag("grocerySearch").assertDoesNotExist()
         ui.onNodeWithTag("coverTabHome").performClick()
+        ui.onNodeWithTag("coverProducts").performScrollToNode(hasText("Sony WH-CH720N Headphones"))
         ui.onNodeWithText("Sony WH-CH720N Headphones").assertIsDisplayed()
     }
 
     @Test fun securityIncidentSurvivesQuickExitAndUnlock() {
-        ui.activityRule.scenario.onActivity { activity ->
-            (activity.application as WeeklyDealsApplication).container.setUpPin("482913")
-        }
+        createFixturePin()
         search("#482913")
         skipSetup()
         ui.waitUntil(60_000) { ui.onAllNodesWithText("Your space").fetchSemanticsNodes().isNotEmpty() }
@@ -227,9 +231,7 @@ class MockupFlowTest {
     }
     /** The 56 demo: two setup steps, Quick Exit, unlock, resume at step three, answers on the profile. */
     @Test fun setupResumesAfterQuickExitAndTheAnswersShowOnTheProfile() {
-        ui.activityRule.scenario.onActivity { activity ->
-            (activity.application as WeeklyDealsApplication).container.setUpPin("482913")
-        }
+        createFixturePin()
         search("#482913")
         waitForStep(1)
         ui.onNodeWithTag("onboardingSituation").performTextInput("Fictional situation for story 56")
@@ -295,6 +297,6 @@ class MockupFlowTest {
 
     private companion object {
         /** PBKDF2 with 600 000 rounds can take a few seconds on an emulator. */
-        const val GATE_TIMEOUT_MS = 15_000L
+        const val GATE_TIMEOUT_MS = 60_000L
     }
 }

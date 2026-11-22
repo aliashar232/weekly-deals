@@ -13,9 +13,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-private val LightGreen = Color(0xFF224B37)
+private val LightGreen = Color(0xFF23664C)
 private val LightText = Color(0xFF1D2521)
-private val LightMuted = Color(0xFF65716A)
+private val LightMuted = Color(0xFF5F6B64)
 private val LightBorder = Color(0xFFD5DCD7)
 private val LightSoftGreen = Color(0xFFE8EEE3)
 
@@ -50,7 +50,7 @@ internal val DealsLightColors = lightColorScheme(
 private val DarkGreen = Color(0xFFBAD8B9)
 private val DarkOnGreen = Color(0xFF06382A)
 private val DarkText = Color(0xFFE4E9E5)
-private val DarkMuted = Color(0xFFA9B6AE)
+private val DarkMuted = Color(0xFFB5C0B9)
 private val DarkBorder = Color(0xFF4A5750)
 private val DarkSoftGreen = Color(0xFF1F3A2F)
 private val DarkBackground = Color(0xFF101C17)

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Staged onboarding (#56). Shown only inside the unlocked private app. -->
+<resources>
+    <string name="onboarding_title">Configuración inicial</string>
+    <string name="onboarding_step_of">Paso %1$d de %2$d</string>
+    <string name="onboarding_private_note">Tus respuestas se guardan cifradas solo en este teléfono. Puedes responder tanto o tan poco como quieras.</string>
+    <string name="onboarding_situation_title">Tu situación</string>
+    <string name="onboarding_situation_body">En pocas palabras, ¿qué está pasando y qué te ayudaría más? Esto es para ti y para un profesional de apoyo, si decides compartirlo más adelante.</string>
+    <string name="onboarding_situation_label">Qué está pasando</string>
+    <string name="onboarding_documents_title">Documentos que reunir</string>
+    <string name="onboarding_documents_body">Marca los documentos que quisieras llevar contigo. Puedes reunirlos más adelante, poco a poco.</string>
+    <string name="onboarding_documents_notes">Cualquier otra cosa o dónde se guardan los documentos</string>
+    <string name="onboarding_doc_id">Documento de identidad o pasaporte</string>
+    <string name="onboarding_doc_health_card">Tarjeta de salud</string>
+    <string name="onboarding_doc_birth_certificates">Certificados de nacimiento (tuyos y de tus hijos)</string>
+    <string name="onboarding_doc_custody">Documentos de custodia o judiciales</string>
+    <string name="onboarding_doc_protection_order">Orden de protección</string>
+    <string name="onboarding_doc_immigration">Documentos de inmigración</string>
+    <string name="onboarding_doc_bank">Tarjetas bancarias y estados de cuenta</string>
+    <string name="onboarding_doc_medical">Historiales médicos y recetas</string>
+    <string name="onboarding_doc_lease">Contrato de alquiler, hipoteca o facturas de servicios</string>
+    <string name="onboarding_contacts_title">Primeros contactos de confianza</string>
+    <string name="onboarding_contacts_body">Añade hasta tres personas de confianza. Puedes vincularlas y añadir más después en Contactos de confianza.</string>
+    <string name="onboarding_contacts_saved">Guardado</string>
+    <string name="onboarding_contacts_more_later">Por ahora son tres. Añade más después en Contactos de confianza.</string>
+    <string name="onboarding_contact_name">Nombre</string>
+    <string name="onboarding_contact_phone">Número de teléfono</string>
+    <string name="onboarding_contact_relationship">Cómo conoces a esta persona</string>
+    <string name="onboarding_contact_add">Añadir contacto</string>
+    <string name="onboarding_contact_name_needed">Introduce un nombre.</string>
+    <string name="onboarding_contact_phone_invalid">Introduce un número de teléfono completo.</string>
+    <string name="onboarding_contact_relationship_needed">Indica cómo conoces a esta persona, por ejemplo, amiga o hermana.</string>
+    <string name="onboarding_contact_not_saved">No se pudo guardar este contacto. Inténtalo de nuevo.</string>
+    <string name="onboarding_not_saved">No se pudo guardar. Se volverá a intentar en el siguiente paso.</string>
+    <string name="onboarding_done_title">Todo listo</string>
+    <string name="onboarding_done_body">Tus respuestas están en Tu información y tus contactos en Contactos de confianza. Puedes modificar esta información en cualquier momento.</string>
+    <string name="onboarding_done_summary">Documentos que reunir: %1$d · Contactos de confianza: %2$d</string>
+    <string name="onboarding_next">Siguiente</string>
+    <string name="onboarding_skip">Omitir</string>
+    <string name="onboarding_back">Atrás</string>
+    <string name="onboarding_save_for_later">Guardar para después</string>
+    <string name="onboarding_finish">Abrir tu espacio</string>
+    <string name="onboarding_resume_title">Terminar la configuración</string>
+    <string name="onboarding_resume_continue">Continuar</string>
+</resources>

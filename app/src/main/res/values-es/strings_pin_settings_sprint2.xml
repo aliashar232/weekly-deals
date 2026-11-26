@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_current_format">Introduce tu PIN actual de seis dígitos.</string>
+    <string name="pin_new_format">Introduce un PIN de seis dígitos.</string>
+    <string name="pin_mismatch">Los PIN deben coincidir.</string>
+    <string name="pin_same_as_current">Elige un PIN diferente del actual.</string>
+    <string name="pin_wrong_current">Ese no es tu PIN actual.</string>
+    <string name="pin_change_failed">No se pudo cambiar tu PIN. Inténtalo de nuevo.</string>
+    <string name="pin_changed">Tu PIN de privacidad se ha cambiado. Usa el nuevo a partir de ahora.</string>
+    <string name="pin_password_needed">Introduce la contraseña de tu cuenta.</string>
+    <string name="pin_wrong_password">Esa contraseña no es correcta.</string>
+    <string name="pin_reset_failed">No se pudo restablecer tu PIN en este teléfono.</string>
+    <string name="pin_reset_done">Tu nuevo PIN de privacidad está configurado.</string>
+    <string name="pin_alert_format">Introduce seis dígitos.</string>
+    <string name="pin_alert_mismatch">Los códigos deben coincidir.</string>
+    <string name="pin_alert_same_as_pin">Elige un código diferente de tu PIN de privacidad.</string>
+    <string name="pin_alert_failed">No se pudo guardar el código. Inténtalo de nuevo.</string>
+    <string name="pin_alert_saved">Código de alerta de emergencia guardado.</string>
+    <string name="pin_alert_cleared">Código de alerta de emergencia desactivado.</string>
+    <string name="pin_alert_is_pin">Elige un PIN diferente de tu código de alerta de emergencia.</string>
+    <string name="pin_change_detail">El código que escribes en la barra de búsqueda para abrir este espacio</string>
+    <string name="pin_alert_detail">Un segundo código que envía una alerta sin abrir este espacio</string>
+    <string name="pin_alert_intro">Escribe # y este código en la barra de búsqueda de Weekly Deals para enviar una alerta de emergencia con tu ubicación a tus contactos de confianza. La app permanece cerrada y la búsqueda muestra \"No se encontraron ofertas\", para que nadie cerca de ti lo note. Debe ser diferente de tu PIN de privacidad.</string>
+    <string name="pin_alert_status_on">Estado: activado</string>
+    <string name="pin_alert_status_off">Estado: desactivado</string>
+    <string name="pin_alert_status_checking">Estado: comprobando...</string>
+    <string name="pin_alert_new_code">Nuevo código de alerta</string>
+    <string name="pin_alert_code">Código de alerta</string>
+    <string name="pin_alert_confirm">Confirmar código de alerta</string>
+    <string name="pin_alert_change">Cambiar código</string>
+    <string name="pin_alert_save">Guardar código</string>
+    <string name="pin_alert_turn_off">Desactivar</string>
+    <string name="pin_change_intro">Introduce tu PIN actual y elige uno nuevo. Tu información guardada permanece como está.</string>
+    <string name="pin_change_action">Cambiar PIN</string>
+    <string name="pin_current">PIN actual</string>
+    <string name="pin_new">Nuevo PIN</string>
+    <string name="pin_new_confirm">Confirmar nuevo PIN</string>
+    <string name="pin_reset_intro">Un PIN de privacidad olvidado no se puede recuperar. Restablecerlo borra todo lo que protegía en este teléfono y después el nuevo PIN toma su lugar.</string>
+    <string name="pin_reset_action">Restablecer PIN</string>
+    <string name="pin_account_password">Contraseña de la cuenta</string>
+</resources>

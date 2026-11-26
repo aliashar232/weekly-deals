@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resources_personal_header">Tus servicios guardados</string>
+    <string name="resources_personal_empty">Todavía no hay servicios añadidos.</string>
+    <string name="resources_added_by_you">Añadido por ti</string>
+    <string name="resources_directory_header">Directorio predeterminado</string>
+    <string name="documents_trusted_heading">Compartir con contactos de confianza</string>
+    <string name="documents_no_trusted">Todavía no tienes contactos de confianza vinculados.</string>
+    <string name="documents_trusted_contact">Contacto de confianza %1$s</string>
+    <string name="documents_share_with_selected">Compartir una copia cifrada con las personas seleccionadas arriba</string>
+    <string name="documents_shared_with_selected">Compartido con las personas que seleccionaste</string>
+    <string name="documents_confirm_trusted_share">¿Compartir una copia cifrada con %1$s? Podrán abrir este documento hasta que dejes de compartirlo.</string>
+    <string name="documents_shared_with_me">Documentos compartidos</string>
+</resources>

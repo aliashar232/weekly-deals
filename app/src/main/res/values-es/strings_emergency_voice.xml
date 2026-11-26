@@ -1,0 +1,6 @@
+<resources>
+<string name="emergency_address">Dirección de emergencia</string>
+<string name="alert_receipts_title">Acuses de recibo de alertas</string>
+<string name="alert_receipts_subtitle">Quién ha visto tus alertas</string>
+<string name="voice_uploading">Subiendo nota de voz…</string>
+</resources>

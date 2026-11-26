@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live location sharing controls (#57). Shown only inside the unlocked private app. -->
+<resources>
+    <string name="location_sharing_title">Quién puede ver mi ubicación</string>
+    <string name="location_sharing_switch">Compartir mi ubicación</string>
+    <string name="location_sharing_explainer">La opción está desactivada de forma predeterminada. Mientras esté activada, tu ubicación se actualizará aproximadamente una vez por minuto, incluso después de salir de la aplicación, y solo podrán verla las personas que marques. Desmarca a alguien para retirar su acceso de inmediato.</string>
+    <string name="location_sharing_on_note">La opción de compartir está activada. Un aviso de \"Comprobando precios de tiendas cercanas\" permanecerá en el teléfono hasta que la desactives.</string>
+    <string name="location_sharing_support_staff">Personal de apoyo</string>
+    <string name="location_sharing_support_staff_detail">Personal de tu organización de apoyo</string>
+    <string name="location_sharing_no_contacts">Aún no hay contactos de confianza vinculados. Vincula uno desde Mensajes para compartir con esa persona.</string>
+    <string name="location_sharing_contacts_failed">No se pudieron cargar tus contactos de confianza. Comprueba tu conexión.</string>
+    <string name="location_sharing_retry">Intentar de nuevo</string>
+    <string name="location_saved_choose_people">Guardado en este dispositivo. Elige quién puede ver tu ubicación para compartirla.</string>
+    <string name="location_choose_people_first">Primero elige al menos una persona con quien compartirla.</string>
+    <string name="location_sharing_started">Compartiendo tu ubicación con las personas que elegiste.</string>
+    <string name="location_sharing_not_started">No se pudo empezar a compartir. Mantén la aplicación abierta e inténtalo de nuevo.</string>
+    <string name="location_audience_updated">Se actualizó quién puede ver tu ubicación.</string>
+    <string name="location_audience_not_updated">Guardado, pero no se pudo actualizar quién puede verla. Comprueba tu conexión.</string>
+    <string name="location_audience_not_saved">No se pudo guardar tu elección. Inténtalo de nuevo.</string>
+    <string name="location_shared_with_chosen">Compartida con las personas que elegiste</string>
+    <string name="alert_pre_send_countdown">La alerta de emergencia se enviará en %1$d segundos.</string>
+    <string name="alert_pre_send_cancel">Cancelar alerta antes de enviarla</string>
+</resources>

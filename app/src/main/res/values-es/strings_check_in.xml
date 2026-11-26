@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="checkin_title">Temporizador de control de seguridad</string>
+    <string name="checkin_subtitle">Programa una hora para hacer tu control de seguridad.</string>
+    <string name="checkin_intro">Elige cuándo confirmar que estás a salvo. Si no lo haces antes del límite, se pondrá un SOS en cola mediante tu sistema actual de alertas a contactos de confianza.</string>
+    <string name="checkin_duration">Control de seguridad después de (minutos)</string>
+    <string name="checkin_duration_hint">Elige entre 1 y 1440 minutos.</string>
+    <string name="checkin_minutes_short">%1$d min</string>
+    <string name="checkin_note">Nota privada (opcional)</string>
+    <string name="checkin_note_hint">Hasta 240 caracteres. Nunca se incluye en las notificaciones ni en el SOS.</string>
+    <string name="checkin_start">Iniciar temporizador de control de seguridad</string>
+    <string name="checkin_active">Tu control de seguridad está activo</string>
+    <string name="checkin_due">Confirma que estás a salvo antes de %1$s</string>
+    <string name="checkin_now">Estoy a salvo — confirmar ahora</string>
+    <string name="checkin_cancel">Cancelar temporizador</string>
+    <string name="checkin_complete">Control realizado a tiempo. No se puso ningún SOS en cola.</string>
+    <string name="checkin_cancelled">Temporizador cancelado. No se puso ningún SOS en cola.</string>
+    <string name="checkin_queued">Se agotó el tiempo para confirmar que estás a salvo. Tu SOS está guardado para enviarlo. Esto no confirma que se haya entregado. Abre Ubicación y alertas para comprobar el envío o cancelar una falsa alarma.</string>
+    <string name="checkin_too_late">El plazo ha vencido. Abre Ubicación y alertas para comprobar el SOS o cancelar una falsa alarma.</string>
+    <string name="checkin_location_alerts">Ubicación y alertas</string>
+    <string name="checkin_no_location">Aún no hay ninguna ubicación guardada. El SOS se pondrá en cola igualmente sin una ubicación. Usa Ubicación y alertas para guardar una ubicación.</string>
+    <string name="checkin_location_time">Última ubicación guardada: %1$s</string>
+    <string name="checkin_alarm_notice">Permite Alarmas y recordatorios antes de empezar. Android puede mostrar una alarma de Weekly Deals mientras el temporizador esté activo.</string>
+    <string name="checkin_alarm_allow">Activar Alarmas y recordatorios</string>
+    <string name="checkin_notifications_notice">Las notificaciones están desactivadas. No puede aparecer un recordatorio con temática de ofertas, pero si no realizas el control a tiempo, el SOS se pondrá en cola igualmente.</string>
+    <string name="checkin_notifications_allow">Activar recordatorios de ofertas</string>
+    <string name="checkin_limits">El recordatorio aparece hasta un minuto antes de la hora límite y abre la aplicación de ofertas. Vuelve a acceder con tu PIN para confirmar que estás a salvo. El teléfono debe permanecer encendido; si fuerzas el cierre de la aplicación, las alarmas no funcionarán. Revocar el acceso a las alarmas puede retrasar las comprobaciones. El envío necesita una conexión y el sistema SOS actual. Solo se usan ubicaciones guardadas; no hay seguimiento en segundo plano.</string>
+    <string name="checkin_load_failed">No se pudo cargar tu control de seguridad. Inténtalo de nuevo.</string>
+    <string name="checkin_action_failed">No se pudo actualizar el control de seguridad. Comprueba el acceso a las alarmas e inténtalo de nuevo.</string>
+    <string name="checkin_queue_retry">El plazo ha vencido, pero el SOS aún no se pudo guardar. Reintentando. También puedes usar Ubicación y alertas.</string>
+    <string name="checkin_settings_failed">No se pudieron abrir los ajustes de Android. Activa el acceso desde los ajustes de Android de esta aplicación.</string>
+    <string name="checkin_retry">Intentar de nuevo</string>
+    <string name="checkin_unavailable">Los temporizadores de control de seguridad no están disponibles en esta vista previa.</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="nav_safety">Seguridad</string>
+    <string name="nav_people">Personas</string>
+    <string name="nav_records">Registros</string>
+    <string name="nav_safety_subtitle">Tus herramientas, listas cuando las necesites.</string>
+    <string name="nav_people_subtitle">Mantente en contacto con las personas que elijas.</string>
+    <string name="nav_records_subtitle">Mantén tu información importante reunida.</string>
+    <string name="nav_safety_intro">Un paso a la vez.</string>
+    <string name="nav_people_intro">Tu círculo de apoyo.</string>
+    <string name="nav_records_intro">Un espacio para lo que importa.</string>
+    <string name="nav_private_control">Tú eliges qué abrir y qué compartir. La opción Salida rápida siempre está arriba.</string>
+    <string name="nav_open_feature">Abrir →</string>
+</resources>

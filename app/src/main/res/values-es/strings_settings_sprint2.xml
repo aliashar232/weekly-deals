@@ -82,4 +82,9 @@
     <string name="settings_sos_message_custom">Escribir mi propio mensaje</string>
     <string name="settings_sos_message_custom_label">Tu mensaje</string>
     <string name="settings_sos_message_invalid">Usa hasta 100 letras, números y espacios, y solo estos signos: . , ! ? \' ( ) : -. Los acentos se quitan al guardar.</string>
+    <string name="settings_disguise">Disfraz</string>
+    <string name="settings_disguise_detail">Elige cómo se ve la aplicación cuando está bloqueada</string>
+    <string name="settings_disguise_deals">Ofertas de supermercado</string>
+    <string name="settings_disguise_weather">Clima</string>
+    <string name="settings_disguise_note">El cambio se aplica la próxima vez que la aplicación se bloquee o uses la salida rápida.</string>
 </resources>

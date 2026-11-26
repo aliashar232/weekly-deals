@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Help content for the offline guide (16.2). Describe only features that work. -->
+    <string name="help_reply_emergency">Si estás en peligro ahora, llama al 911. Esta guía no puede ponerse en contacto con nadie por ti.</string>
+    <string name="help_reply_sos">Escribe tu código de alerta de emergencia en el buscador de la aplicación de ofertas para enviar una alerta. La aplicación permanece cerrada. Si no tienes conexión, la alerta se pone en cola y se envía cuando vuelves a conectarte.</string>
+    <string name="help_reply_alert_code">Abre Ajustes y después Código de alerta de emergencia para establecer, cambiar o desactivar tu código. Se parece a tu PIN, pero debe ser diferente.</string>
+    <string name="help_reply_cancel">Cuando aparezca una cuenta atrás antes de una alerta, toca el botón grande Cancelar para detenerla.</string>
+    <string name="help_reply_location">Abre Compartir ubicación para elegir si los contactos de confianza vinculados pueden ver dónde estás.</string>
+    <string name="help_reply_medical">Abre Información médica para guardar alergias, afecciones médicas y medicamentos en este teléfono. Solo se comparten si activas la opción de adjuntarlos a las alertas, y únicamente mientras una alerta está activa.</string>
+    <string name="help_reply_contacts">Abre Contactos de confianza para añadir, editar o eliminar personas. Usa Mover hacia arriba y Mover hacia abajo para definir quién va primero.</string>
+    <string name="help_reply_documents">Abre Documentos para guardar archivos cifrados en este teléfono. Nada se comparte a menos que decidas compartir un documento, y puedes dejar de compartirlo.</string>
+    <string name="help_reply_safety_plan">Abre Plan de seguridad para ver siete pasos breves, incluida una lista de verificación para una bolsa de emergencia. Las respuestas se guardan mientras escribes y permanecen en este teléfono. Una copia en PDF no está cifrada, así que guarda una solo si es seguro.</string>
+    <string name="help_reply_dictation">Toca el micrófono en un campo de mensaje o del plan para hablar en lugar de escribir. El reconocimiento de voz se procesa en este teléfono y puedes editar el texto antes de enviarlo o guardarlo.</string>
+    <string name="help_reply_pin">Abre Ajustes para cambiar tu PIN de privacidad. Necesitas tu PIN actual. Si lo olvidaste, puedes restablecerlo a través de tu cuenta.</string>
+    <string name="help_reply_history">Abre Ajustes y después Historial de acceso para ver las horas de los desbloqueos y los códigos incorrectos. Si hay horas que no reconoces, puede significar que otra persona intentó entrar.</string>
+    <string name="help_reply_erase">Abre Ajustes y después Borrar mis datos, y confirma con tu PIN. Esto elimina tus datos privados de este teléfono, cierra tu sesión y vuelve a la aplicación de ofertas. No elimina los archivos que guardaste fuera de la aplicación.</string>
+    <string name="help_reply_language">Abre Ajustes y después Idioma para elegir el idioma de la aplicación privada. La aplicación visible de ofertas conserva el idioma del teléfono.</string>
+    <string name="help_reply_appearance">Abre Ajustes y después Apariencia para elegir Claro, Oscuro o el ajuste de tu teléfono. La aplicación visible de ofertas siempre permanece blanca.</string>
+    <string name="help_reply_disguise">Abre Ajustes y después Camuflaje para elegir el aspecto de la aplicación bloqueada: ofertas de supermercado o el tiempo. El cambio se aplica la próxima vez que la aplicación se bloquee o uses Salida rápida. Si eliges el tiempo, introduce tu PIN en el buscador de ciudades para abrir la aplicación; un código incorrecto solo muestra Ciudad no encontrada.</string>
+    <string name="help_reply_wallet">El monedero de emergencia es una función de prueba. Utiliza únicamente importes de prueba y no se transfiere dinero real.</string>
+    <string name="help_reply_profile">Abre tu perfil para actualizar tu dirección de emergencia y otros datos. Cada dato solo se comparte si activas la opción de compartirlo.</string>
+</resources>

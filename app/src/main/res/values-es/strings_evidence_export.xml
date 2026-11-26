@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="evidence_title">Exportar pruebas</string>
+    <string name="evidence_settings_detail">Crea un PDF con tus notas, eventos de seguridad y fotos</string>
+    <string name="evidence_intro">Elige qué incluir, confirma tu PIN de privacidad y después elige dónde compartir o guardar el PDF.</string>
+    <string name="evidence_dates">1. Elige las fechas de creación</string>
+    <string name="evidence_week">Últimos 7 días</string>
+    <string name="evidence_month">Últimos 30 días</string>
+    <string name="evidence_from">Desde: %1$s</string>
+    <string name="evidence_through">Hasta: %1$s</string>
+    <string name="evidence_date_detail">Incluye el último día completo en %1$s. Los registros se seleccionan por su fecha de creación original.</string>
+    <string name="evidence_dates_invalid">Elige una fecha de finalización igual o posterior a la fecha de inicio.</string>
+    <string name="evidence_types">2. Elige los registros</string>
+    <string name="evidence_notes">Notas</string>
+    <string name="evidence_events">Eventos de seguridad</string>
+    <string name="evidence_type_required">Selecciona al menos un tipo de registro.</string>
+    <string name="evidence_included">Incluido en tu PDF</string>
+    <string name="evidence_included_detail">Texto guardado actualmente, horas de creación originales, horas de la última actualización y fotos adjuntas. Las marcas de tiempo de las fotos indican cuándo se adjuntaron.</string>
+    <string name="evidence_privacy">No se sube nada automáticamente. El PDF temporal caduca después de 10 minutos o cuando finaliza el proceso de la aplicación. Una nueva exportación lo sustituye. La aplicación que elijas puede conservar o subir su propia copia.</string>
+    <string name="evidence_action">Crear y compartir PDF</string>
+    <string name="evidence_preview">Crear PDF para obtener una vista previa</string>
+    <string name="evidence_continue">Continuar</string>
+    <string name="evidence_working">Comprobando el PIN y preparando tu PDF…</string>
+    <string name="evidence_pin_title">Confirma tu PIN de privacidad</string>
+    <string name="evidence_pin_detail">Este PDF contiene información privada. Introduce tu PIN de privacidad de seis dígitos para continuar.</string>
+    <string name="evidence_pin">PIN de privacidad</string>
+    <string name="evidence_pin_format">Introduce tu PIN de privacidad de seis dígitos.</string>
+    <string name="evidence_pin_wrong">Ese PIN no es correcto. No se creó ningún PDF.</string>
+    <string name="evidence_pin_failed">No se pudo comprobar tu PIN. No se creó ningún PDF. Inténtalo de nuevo.</string>
+    <string name="evidence_cancel">Cancelar</string>
+    <string name="evidence_choose_date">Elegir fecha</string>
+    <string name="evidence_share_title">Compartir o guardar PDF</string>
+    <string name="evidence_empty">Ningún registro coincide con estas fechas y tipos. Prueba con otra selección.</string>
+    <string name="evidence_too_large">Esta exportación es demasiado grande. Elige un intervalo de fechas más corto o un solo tipo de registro.</string>
+    <string name="evidence_failed">No se pudo crear el PDF. Tus registros guardados no han cambiado. Inténtalo de nuevo.</string>
+    <string name="evidence_share_failed">No se pudo abrir el menú para compartir. Vuelve a intentar crear el PDF.</string>
+    <string name="evidence_unavailable">Desbloquea tu espacio privado para exportar registros.</string>
+</resources>

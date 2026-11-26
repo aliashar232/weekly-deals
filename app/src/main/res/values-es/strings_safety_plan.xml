@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Seven steps in the shape of a Stanley-Brown safety plan, reworded for personal safety
+        (design doc 5.5). Guidance adapted from the Public Health Agency of Canada and Alberta's
+        family-violence supports, the sources of #41. Reviewed against both on Nov 2, 2026 (41.1).
+    -->
+    <string name="safety_plan_my_plan">Mi plan de seguridad</string>
+    <string name="safety_plan_intro">Si estás en peligro inmediato, llama al 911. Elige medidas que se adapten a tu situación y que puedas tomar de forma segura. Una persona de confianza o un servicio de apoyo local puede ayudarte a planificar.</string>
+    <string name="safety_plan_private">Se guarda únicamente en tu almacenamiento privado cifrado de este dispositivo.</string>
+    <string name="safety_plan_step_count">Paso %1$d de %2$d</string>
+    <string name="safety_plan_back">Atrás</string>
+    <string name="safety_plan_next">Siguiente</string>
+    <string name="safety_plan_skip">Omitir</string>
+    <string name="safety_plan_finish">Finalizar</string>
+    <string name="safety_plan_edit">Editar mi plan</string>
+    <string name="safety_plan_call">Llamar</string>
+    <string name="safety_plan_remove">Eliminar</string>
+    <string name="safety_plan_call_notice">Al llamar se abrirá la aplicación del teléfono y esta aplicación se bloqueará. Es posible que las llamadas aparezcan en tu historial de llamadas.</string>
+    <string name="safety_plan_sources">Fuentes (al abrir un navegador, sales de la aplicación privada):</string>
+
+    <string name="safety_plan_warning_title">Señales de advertencia</string>
+    <string name="safety_plan_warning_prompt">¿Qué te indica que la situación podría volverse insegura?</string>
+    <string name="safety_plan_warning_examples">Por ejemplo: ciertos estados de ánimo o ciertas palabras, el consumo de alcohol, un mayor control sobre ti o amenazas.</string>
+    <string name="safety_plan_warning_field">Mis señales de advertencia</string>
+
+    <string name="safety_plan_moment_title">En el momento</string>
+    <string name="safety_plan_moment_prompt">¿Qué puedes hacer por tu cuenta para protegerte lo mejor posible?</string>
+    <string name="safety_plan_moment_examples">Por ejemplo: ten el teléfono contigo, desplázate a una habitación con una salida, aléjate de objetos que podrían usarse para hacerte daño, usa tu código de alerta.</string>
+    <string name="safety_plan_moment_field">Lo que puedo hacer</string>
+
+    <string name="safety_plan_places_title">Lugares seguros</string>
+    <string name="safety_plan_places_prompt">¿Adónde podrías ir si necesitaras irte y cómo llegarías?</string>
+    <string name="safety_plan_places_examples">Por ejemplo: un refugio, un lugar abierto toda la noche o la casa de una amistad donde la otra persona no pensaría buscar. Una ruta de autobús, un taxi o una llave de repuesto en casa de una persona vecina.</string>
+    <string name="safety_plan_places_field">Destino seguro / lugar de encuentro</string>
+    <string name="safety_plan_transport_field">Transporte / opciones de salida</string>
+
+    <string name="safety_plan_people_title">Personas que pueden ayudar</string>
+    <string name="safety_plan_people_prompt">¿A quién podrías pedirle ayuda? Elige personas de confianza con las que sea seguro comunicarte.</string>
+    <string name="safety_plan_people_examples">Puedes acordar una palabra clave con esas personas para que sepan cuándo necesitas ayuda.</string>
+    <string name="safety_plan_people_field">Personas y servicios con los que puedo comunicarme</string>
+    <string name="safety_plan_add_trusted">Agregar un contacto de confianza</string>
+    <string name="safety_plan_add_phone">Agregar desde los contactos del teléfono</string>
+    <string name="safety_plan_choose_trusted">Elegir un contacto de confianza</string>
+    <string name="safety_plan_no_trusted">No tienes otros contactos de confianza para agregar.</string>
+    <string name="safety_plan_close">Cerrar</string>
+    <string name="safety_plan_phone_notice_title">¿Elegir desde tu teléfono?</string>
+    <string name="safety_plan_phone_notice_body">Se abrirán los contactos de tu teléfono para que elijas a alguien. En algunos teléfonos, esta aplicación se bloquea mientras eliges. Si eso ocurre, desbloquéala de nuevo para agregar a la persona.</string>
+
+    <string name="safety_plan_services_title">Líneas de apoyo y de crisis</string>
+    <string name="safety_plan_services_prompt">Estos servicios pueden ayudarte en cualquier momento. Agrega otros que utilices.</string>
+    <string name="safety_plan_services_examples">Por ejemplo: un refugio, un servicio de orientación o una clínica jurídica.</string>
+    <string name="safety_plan_services_field">Otros servicios</string>
+    <string name="safety_plan_line_emergency">Servicios de emergencia</string>
+    <string name="safety_plan_line_crisis">Línea de ayuda en crisis por suicidio</string>
+    <string name="safety_plan_line_family">Línea de información sobre violencia familiar (Alberta)</string>
+    <string name="safety_plan_open_resources">Ver más servicios</string>
+
+    <string name="safety_plan_safer_title">Medidas para aumentar la seguridad</string>
+    <string name="safety_plan_safer_prompt">¿Qué aumentaría la seguridad tuya y de las personas que dependen de ti?</string>
+    <string name="safety_plan_safer_examples">Por ejemplo: guarda copias de los documentos en un lugar seguro, reserva algo de dinero y enseña a los menores cómo llamar al 911.</string>
+    <string name="safety_plan_safer_field">Medidas que puedo tomar</string>
+    <string name="safety_plan_dependents_field">Hijos, personas a cargo y mascotas</string>
+    <string name="safety_plan_checklist_title">Lista para la bolsa de emergencia: reúne solo lo que sea seguro y práctico llevar</string>
+
+    <string name="safety_plan_reasons_title">Mis razones para seguir adelante</string>
+    <string name="safety_plan_reasons_prompt">¿Qué es lo más importante para ti? Leerlo cuando atraviesas momentos difíciles puede ayudarte.</string>
+    <string name="safety_plan_reasons_examples">Por ejemplo: mis hijos, mis mascotas, una meta, alguien que cree en mí.</string>
+    <string name="safety_plan_reasons_field">Mis razones</string>
+    <string name="safety_plan_notes_field">Mis notas / próximos pasos</string>
+
+    <string name="safety_plan_export">Guardar una copia como PDF</string>
+    <string name="safety_plan_export_title">¿Guardar una copia sin protección?</string>
+    <string name="safety_plan_export_body">El PDF no está cifrado. Cualquiera que pueda acceder a tu teléfono o al lugar donde lo guardes podrá leer tu plan. La aplicación se bloquea mientras eliges dónde guardarlo, así que desbloquéala de nuevo para terminar.</string>
+    <string name="safety_plan_continue">Continuar</string>
+    <string name="safety_plan_not_now">Ahora no</string>
+    <string name="safety_plan_exported">Se guardó tu copia.</string>
+    <string name="safety_plan_export_failed">No se pudo guardar tu copia.</string>
+    <string name="safety_plan_save_failed">No se pudieron guardar los cambios. Tu plan sigue en esta pantalla.</string>
+    <string name="safety_plan_too_long">Usa un máximo de 1.000 caracteres por campo.</string>
+    <string name="safety_plan_contact_failed">No se pudo agregar ese contacto.</string>
+    <string name="safety_plan_load_failed">No se pudo cargar tu plan.</string>
+    <string name="safety_plan_unlock">Desbloquea tu almacenamiento privado para continuar.</string>
+</resources>

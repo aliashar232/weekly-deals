@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Nearby services map (backlog #48). Shown only inside the PIN-unlocked private app; the
+        location permission explanation reuses the cover wording ("Find deals near you").
+    -->
+    <string name="nearby_title">Servicios cercanos</string>
+    <string name="nearby_back_to_plan">← Plan de seguridad</string>
+    <string name="nearby_subtitle">Hospitales y policía cerca de ti</string>
+    <string name="nearby_emergency_note">En una emergencia, llama al 911.</string>
+    <string name="nearby_filter_hospitals">Hospitales</string>
+    <string name="nearby_filter_police">Policía</string>
+    <string name="nearby_filters_description">Mostrar en el mapa y en la lista</string>
+    <string name="nearby_search_again">Buscar de nuevo</string>
+    <string name="nearby_loading">Buscando servicios cerca de ti…</string>
+    <string name="nearby_map_description">Mapa de %1$d servicios cercanos. Los mismos lugares aparecen en la lista de abajo.</string>
+    <string name="nearby_you_are_here">Estás aquí</string>
+    <string name="nearby_last_location_here">Tu última ubicación guardada</string>
+    <string name="nearby_hospital">Hospital</string>
+    <string name="nearby_police">Policía</string>
+    <string name="nearby_unnamed_hospital">Hospital (sin nombre registrado)</string>
+    <string name="nearby_unnamed_police">Comisaría (sin nombre registrado)</string>
+    <string name="nearby_distance_meters">A %1$d m</string>
+    <string name="nearby_distance_km">A %1$s km</string>
+    <string name="nearby_no_address">No hay dirección registrada</string>
+    <string name="nearby_no_phone">No hay número de teléfono registrado</string>
+    <string name="nearby_call">Llamar</string>
+    <string name="nearby_call_description">Llamar a %1$s</string>
+    <string name="nearby_directions">Cómo llegar</string>
+    <string name="nearby_directions_description">Cómo llegar a %1$s</string>
+    <string name="nearby_leaves_app">Al usar Llamar o Cómo llegar, se abre otra aplicación y este espacio se bloquea.</string>
+    <string name="nearby_list_heading">Lugares cerca de ti</string>
+    <string name="nearby_filtered_empty">Activa Hospitales o Policía para ver lugares.</string>
+    <string name="nearby_nothing_yet">Todavía no hay lugares para mostrar.</string>
+    <string name="nearby_saved_from">Resultados guardados de %1$s</string>
+    <string name="nearby_source_osm">Datos del mapa © colaboradores de OpenStreetMap</string>
+    <string name="nearby_source_other">Datos de lugares de %1$s</string>
+    <string name="nearby_location_off_title">La ubicación está desactivada para este espacio</string>
+    <string name="nearby_location_off_text">Permite el acceso a la ubicación para encontrar los servicios más cercanos. Los resultados guardados siguen disponibles sin este permiso.</string>
+    <string name="nearby_allow_location">Permitir ubicación</string>
+    <string name="nearby_msg_not_available">Los servicios cercanos no están disponibles en este momento. Vuelve a desbloquear el espacio e inténtalo otra vez.</string>
+    <string name="nearby_msg_denied">La ubicación está desactivada para esta aplicación, por lo que el mapa no puede localizarte. Si hay resultados guardados, se mostrarán.</string>
+    <string name="nearby_msg_denied_last_known">La ubicación está desactivada para esta aplicación, por lo que estos son servicios cercanos a tu última ubicación guardada.</string>
+    <string name="nearby_msg_open_settings">La ubicación está desactivada para esta aplicación. Actívala en Ajustes para encontrar servicios cerca de ti.</string>
+    <string name="nearby_msg_unavailable">No se pudo obtener tu ubicación. Comprueba que la ubicación esté activada y toca Buscar de nuevo.</string>
+    <string name="nearby_msg_unavailable_last_known">No se pudo obtener tu ubicación en este momento, por lo que estos son servicios cercanos a tu última ubicación guardada.</string>
+    <string name="nearby_msg_offline">No se pudo conectar con el servicio de mapas, por lo que estos son tus resultados guardados.</string>
+    <string name="nearby_msg_failed">No se pudieron cargar los servicios cercanos. Comprueba tu conexión y toca Buscar de nuevo.</string>
+    <string name="nearby_msg_none_found">No se encontraron hospitales ni comisarías cerca.</string>
+</resources>

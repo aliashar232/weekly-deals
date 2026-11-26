@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trusted_people_support">Personas a las que apoyas</string>
+    <string name="trusted_sign_out">Cerrar sesión</string>
+    <string name="trusted_back_everyone">Volver a todas las personas</string>
+    <string name="trusted_connected_subtitle">Personas sobrevivientes que se conectaron contigo</string>
+    <string name="trusted_connected_people">Personas conectadas</string>
+    <plurals name="trusted_people_count"><item quantity="one">%d persona</item><item quantity="other">%d personas</item></plurals>
+    <string name="trusted_refresh">Actualizar</string>
+    <string name="trusted_refreshing">Actualizando…</string>
+    <string name="trusted_person_label">Persona · %s</string>
+    <string name="trusted_connected">Conectada</string>
+    <string name="trusted_last_seen_private">No ha compartido la hora de su última actividad</string>
+    <string name="trusted_last_seen_now">Última actividad: ahora mismo</string>
+    <string name="trusted_last_seen_toggle">Permitir que las personas de confianza vinculadas vean cuándo fue mi última actividad</string>
+    <string name="trusted_last_seen_description">Desactivado de forma predeterminada. Al desactivarlo, se elimina la hora almacenada, por lo que ya no verán cuándo fue tu última actividad.</string>
+    <string name="trusted_last_seen_load_error">No se pudo comprobar este ajuste. Vuelve a intentarlo cuando tengas conexión.</string>
+    <string name="trusted_last_seen_save_error">No se pudo cambiar este ajuste. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <plurals name="trusted_last_seen_minutes"><item quantity="one">Última actividad hace %d minuto</item><item quantity="other">Última actividad hace %d minutos</item></plurals>
+    <plurals name="trusted_last_seen_hours"><item quantity="one">Última actividad hace %d hora</item><item quantity="other">Última actividad hace %d horas</item></plurals>
+    <plurals name="trusted_last_seen_days"><item quantity="one">Última actividad hace %d día</item><item quantity="other">Última actividad hace %d días</item></plurals>
+    <string name="trusted_message">Mensaje</string>
+    <string name="trusted_shared_heading">Lo que ha compartido</string>
+    <string name="trusted_shared_explanation">Aquí solo aparecen los datos que decidió compartir contigo.</string>
+    <string name="trusted_nothing_shared">Todavía no se ha compartido nada</string>
+    <string name="trusted_field_situation">Resumen de la situación</string>
+    <string name="trusted_field_documents">Documentos que reunir</string>
+    <string name="trusted_field_medical">Información médica</string>
+    <string name="trusted_loading">Cargando las personas a las que apoyas…</string>
+    <string name="trusted_load_title">No se pudieron cargar las personas</string>
+    <string name="trusted_load_connection">No se pudieron cargar las personas a las que apoyas. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="trusted_load_timeout">La solicitud superó el tiempo de espera. Vuelve a intentarlo cuando tengas conexión.</string>
+    <string name="trusted_retry">Volver a intentarlo</string>
+    <string name="trusted_empty_title">Todavía no hay nadie conectado</string>
+    <string name="trusted_empty_description">Una persona sobreviviente aparecerá aquí cuando su código de invitación se use para crear tu cuenta de persona de confianza.</string>
+    <string name="trusted_live_heading">Ubicación en tiempo real</string>
+    <string name="trusted_live_checking">Comprobando si comparte su ubicación contigo…</string>
+    <string name="trusted_live_not_shared">No está compartiendo su ubicación contigo en este momento. Aparecerá aquí mientras la comparta.</string>
+    <string name="trusted_live_updated">Última actualización: %s</string>
+    <string name="trusted_alerts_heading">Alertas</string>
+    <string name="trusted_alerts_loading">Buscando alertas…</string>
+    <string name="trusted_alerts_error">No se pudieron cargar las alertas. Actualiza para volver a intentarlo.</string>
+    <string name="trusted_alerts_empty">No hay alertas compartidas contigo.</string>
+    <string name="trusted_alert_active">Alerta activa</string>
+    <string name="trusted_alert_acknowledged">Alerta con acuse de recibo</string>
+    <string name="trusted_alert_cancelled">Alerta cancelada</string>
+    <string name="trusted_alert_resolved">Alerta resuelta</string>
+    <string name="trusted_alert_received">Recibida: %s</string>
+    <string name="trusted_alert_location">Ubicación: %s</string>
+    <string name="trusted_alert_last_shared_location">Última ubicación compartida (%2$s): %1$s</string>
+    <string name="trusted_alert_last_known_location">Última ubicación conocida (%2$s): %1$s</string>
+    <string name="trusted_alert_via_simulated_satellite">Enviada por satélite (simulado): su teléfono no tenía red móvil. Esto es una simulación para la demostración, no una conexión satelital real.</string>
+    <string name="trusted_alert_short_message">Su mensaje: %s</string>
+    <string name="trusted_alert_no_location">No se envió ninguna ubicación con esta alerta.</string>
+    <string name="trusted_alert_open_map">Abrir en una aplicación de mapas</string>
+    <string name="trusted_alert_false_alarm">Canceló la alerta: era una falsa alarma.</string>
+    <string name="trusted_alert_acknowledge">Confirmar recibo</string>
+    <string name="trusted_alert_sending">Confirmando recibo…</string>
+    <string name="trusted_alert_acknowledged_by_you">Recibo confirmado por ti</string>
+    <string name="trusted_alert_acknowledged_success">Se guardó tu confirmación de recibo.</string>
+    <string name="trusted_alert_unavailable">La función de confirmación de recibo aún no está conectada al servidor. Esta alerta no se ha marcado como recibida.</string>
+    <string name="trusted_alert_acknowledge_error">No se pudo guardar tu confirmación de recibo. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="wallet_title">Billetera</string>
+    <string name="wallet_back">Atrás</string>
+    <string name="wallet_test_mode">Modo de prueba · sin dinero real</string>
+    <string name="wallet_test_description">Prueba la billetera con fondos de prueba. No necesitas una tarjeta y no se realiza ningún cargo.</string>
+    <string name="wallet_balance">Saldo de prueba</string>
+    <string name="wallet_add_heading">Agregar fondos de prueba</string>
+    <string name="wallet_amount_label">Importe en CAD</string>
+    <string name="wallet_amount_placeholder">10.00</string>
+    <string name="wallet_add">Agregar fondos de prueba</string>
+    <string name="wallet_adding">Agregando…</string>
+    <string name="wallet_amount_invalid">Ingresa un importe entre $0.01 y $500.00, con un máximo de dos decimales.</string>
+    <string name="wallet_add_success">Fondos de prueba agregados.</string>
+    <string name="wallet_add_error">No se pudieron agregar los fondos de prueba. Vuelve a intentarlo.</string>
+    <string name="wallet_loading">Cargando la billetera…</string>
+    <string name="wallet_load_error">No se pudo cargar tu billetera. Vuelve a intentarlo.</string>
+    <string name="wallet_retry">Volver a intentarlo</string>
+    <string name="wallet_history">Historial</string>
+    <string name="wallet_history_empty">Todavía no hay transacciones. Agrega fondos de prueba para probar la billetera.</string>
+    <string name="wallet_test_credit">Fondos de prueba agregados</string>
+    <string name="wallet_session_only">Los fondos de prueba y el historial se borran cuando sales del espacio privado o se reinicia el proceso de la aplicación.</string>
+</resources>

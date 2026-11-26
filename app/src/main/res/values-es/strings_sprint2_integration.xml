@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_back_settings">← Ajustes</string>
+    <string name="private_help_subtitle">Ayuda para usar tu aplicación</string>
+    <string name="private_wallet_subtitle">Practica con fondos de prueba</string>
+    <string name="private_history_unavailable">El historial de acceso no está disponible. Sal y vuelve a desbloquear el espacio.</string>
+    <string name="private_cleanup_title">Limpieza de la aplicación</string>
+    <string name="private_cleanup_failed">No se pudieron borrar algunos ajustes de la aplicación. Vuelve a intentar la limpieza.</string>
+    <string name="private_cleanup_retry">Intentar de nuevo</string>
+    <string name="private_cloud_cleanup_failed">Se borraron los datos de este teléfono, pero no se pudieron eliminar los datos de tu cuenta en línea. Cuando tengas conexión, inicia sesión de nuevo y repite la limpieza.</string>
+</resources>

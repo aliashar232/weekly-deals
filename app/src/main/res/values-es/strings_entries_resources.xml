@@ -1,0 +1,22 @@
+<resources>
+    <string name="safe_to_stay_badge">Seguro para quedarse</string>
+    <string name="resources_open_now">Abierto ahora</string>
+    <string name="resources_open_now_notice">Según los horarios indicados para Edmonton. Los horarios de los días festivos pueden variar.</string>
+    <string name="resources_none_open">No hay servicios con horarios conocidos abiertos ahora.</string>
+    <string name="resources_hours_unknown">Horarios desconocidos</string>
+    <string name="manage_entry_sharing">Compartir o dejar de compartir</string>
+    <string name="entry_sharing_explanation">Envía una copia cifrada del texto de este registro a un contacto vinculado. Las fotos adjuntas permanecen en este dispositivo.</string>
+    <string name="entry_sharing_loading">Comprobando si está compartido…</string>
+    <string name="entry_sharing_failed">No se pudo confirmar si está compartido. Abre de nuevo este diálogo cuando tengas conexión para comprobar el estado actual.</string>
+    <string name="entry_sharing_no_contacts">No hay contactos vinculados. Vincula primero a un contacto de confianza.</string>
+    <string name="entry_share_with">Compartir con %1$s</string>
+    <string name="entry_unshare_from">Dejar de compartir con %1$s</string>
+    <string name="entry_unshare_explanation">Elimina la copia en la nube de esta persona. Esto no puede eliminar nada que ya haya copiado.</string>
+    <string name="entry_share">Compartir</string>
+    <string name="entry_unshare">Dejar de compartir</string>
+    <string name="entry_delete_sharing_notice">Las copias compartidas se eliminarán en línea antes de que este dispositivo elimine el original.</string>
+    <string name="entry_cloud_delete_failed">No se pudo confirmar la eliminación de las copias compartidas. Este registro sigue en tu dispositivo. Conéctate y vuelve a intentarlo con Eliminar.</string>
+    <string name="received_entries">Notas y eventos de seguridad compartidos</string>
+    <string name="received_entries_unavailable">Conéctate para verificar el acceso a los registros compartidos.</string>
+    <string name="received_entries_empty">No hay registros compartidos contigo.</string>
+</resources>

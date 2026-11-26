@@ -1,0 +1,7 @@
+<resources>
+    <string name="preparation_medical_title">Información médica</string>
+    <string name="preparation_plan_title">Plan de seguridad</string>
+    <string name="preparation_medical_subtitle">Datos de salud para una emergencia</string>
+    <string name="preparation_plan_subtitle">Tus pasos para mantenerte a salvo</string>
+    <string name="preparation_back">Volver a tu espacio</string>
+</resources>

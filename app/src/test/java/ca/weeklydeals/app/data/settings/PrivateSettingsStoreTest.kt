@@ -234,4 +234,28 @@ class PrivateSettingsStoreTest {
         assertEquals(HiddenAppLanguage.DEVICE, first.state.value.language)
         assertEquals(HiddenAppLanguage.DEVICE, HiddenAppLanguage.fromTag("unsupported"))
     }
+
+    @Test fun `shake to record is off by default, persists, and keeps the other settings`() = runTest {
+        val first = store()
+        first.load()
+        assertFalse(first.state.value.shakeVoiceNote)
+        first.setLanguage(HiddenAppLanguage.SPANISH)
+        first.setShakeVoiceNote(true)
+        val second = store()
+        second.load()
+        assertTrue(second.state.value.shakeVoiceNote)
+        assertEquals(HiddenAppLanguage.SPANISH, second.state.value.language)
+        second.setShakeVoiceNote(false)
+        val third = store()
+        third.load()
+        assertFalse(third.state.value.shakeVoiceNote)
+        assertEquals(HiddenAppLanguage.SPANISH, third.state.value.language)
+    }
+
+    @Test fun `forgetting in memory turns shake to record off`() = runTest {
+        val first = store()
+        first.setShakeVoiceNote(true)
+        first.forgetInMemory()
+        assertFalse(first.state.value.shakeVoiceNote)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import ca.weeklydeals.app.R
+import kotlinx.coroutines.launch
 import ca.weeklydeals.app.data.repository.UnlockHistoryRepository
 import ca.weeklydeals.app.data.repository.NoteRepository
 import ca.weeklydeals.app.ui.export.EvidenceExportRoute
@@ -40,6 +41,8 @@ fun PrivateSettingsNavigation(
     onDemoApplied: () -> Unit = {},
 ) {
     var page by remember { mutableStateOf(SettingsPage.Home) }
+    val settingsState by settings.state.collectAsState()
+    val settingsScope = rememberCoroutineScope()
     BackHandler(page != SettingsPage.Home) { page = SettingsPage.Home }
     Column(modifier) {
         if (page != SettingsPage.Home) TextButton(onClick = { page = SettingsPage.Home }, Modifier.testTag("privateSettingsBack")) {
@@ -68,6 +71,8 @@ fun PrivateSettingsNavigation(
             SettingsPage.Trigger -> TriggerPhraseRoute(settings, Modifier.weight(1f), phraseListening, onPhraseListeningChange)
             SettingsPage.Microphone -> MicrophoneSettingsScreen(
                 modifier = Modifier.weight(1f),
+                shakeEnabled = settingsState.shakeVoiceNote,
+                onShakeChange = { on -> settingsScope.launch { runCatching { settings.setShakeVoiceNote(on) } } },
                 listening = soundListening,
                 onListeningChange = onSoundListeningChange,
             )

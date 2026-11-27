@@ -257,6 +257,7 @@ class MainActivity : ComponentActivity() {
                         },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
+                        shakeVoiceNote = container.shakeVoiceNote,
                         verifyPrivacyPin = container::verifyPrivacyPin,
                         eraseLocalData = container::eraseLocalData,
                         eraseCloudData = container::eraseCloudData,
@@ -410,6 +411,7 @@ fun WeeklyDealsApp(
     getDemoSeeder: () -> ca.weeklydeals.app.core.DemoSeeder? = { null },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
+    shakeVoiceNote: ca.weeklydeals.app.ui.voice.ShakeVoiceNoteSession? = null,
     verifyPrivacyPin: suspend (String) -> Boolean = { false },
     eraseLocalData: suspend () -> Boolean = { false },
     eraseCloudData: suspend () -> Boolean = { true },
@@ -1980,6 +1982,13 @@ fun WeeklyDealsApp(
                 Screen.Admin -> adminContent?.invoke(authState, ::exitToCover) {
                     screen = Screen.SupportInbox
                 }
+            }
+            if (screen == Screen.Dashboard && shakeVoiceNote != null) {
+                ca.weeklydeals.app.ui.voice.ShakeVoiceNoteHost(
+                    enabled = privateSettingsState.shakeVoiceNote,
+                    session = shakeVoiceNote,
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(12.dp),
+                )
             }
             if (screen == Screen.Dashboard && alertState is SoundAlertState.Counting) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

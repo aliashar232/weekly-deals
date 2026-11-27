@@ -635,15 +635,22 @@ fun MicrophoneSettingsScreen(
     modifier: Modifier = Modifier,
     listening: ListeningStatus = ListeningStatus.Off,
     onListeningChange: (Boolean) -> Unit = {},
+    shakeEnabled: Boolean = false,
+    onShakeChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun permissionGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     var granted by remember { mutableStateOf(permissionGranted()) }
     var denied by remember { mutableStateOf(false) }
+    var shakeWantsMic by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         granted = allowed
         denied = !allowed
+        if (shakeWantsMic) {
+            shakeWantsMic = false
+            if (allowed) onShakeChange(true)
+        }
     }
     LaunchedEffect(granted) { onPermissionChanged(granted) }
     DisposableEffect(lifecycle, context) {
@@ -664,7 +671,44 @@ fun MicrophoneSettingsScreen(
         if (denied) ErrorText(R.string.settings_mic_denied)
         if (!granted) Button(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.fillMaxWidth().testTag("microphoneAllow")) { Text(stringResource(R.string.settings_mic_allow)) }
         if (granted) SoundAlertsToggle(listening, onListeningChange)
+        ShakeVoiceNoteToggle(
+            checked = shakeEnabled && granted,
+            micGranted = granted,
+            micDenied = denied && shakeWantsMic.not() && !granted,
+            onChange = { on ->
+                if (!on || granted) onShakeChange(on)
+                else { shakeWantsMic = true; launcher.launch(Manifest.permission.RECORD_AUDIO) }
+            },
+        )
         OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_mic_system_settings)) }
+    }
+}
+
+/** #123: the shake switch. Turning it on without microphone permission asks for it first. */
+@Composable
+private fun ShakeVoiceNoteToggle(checked: Boolean, micGranted: Boolean, micDenied: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag("shakeVoiceNoteToggle"),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.night_extras_shake_title), style = MaterialTheme.typography.titleSmall, color = DealsText)
+            Text(stringResource(R.string.night_extras_shake_detail), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+        }
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp))
+    }
+    Text(stringResource(R.string.night_extras_shake_legal), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+    if (!micGranted) {
+        Text(
+            stringResource(if (micDenied) R.string.night_extras_shake_mic_denied else R.string.night_extras_shake_mic_needed),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (micDenied) MaterialTheme.colorScheme.error else DealsMuted,
+            modifier = Modifier.testTag("shakeVoiceNoteMicNote"),
+        )
     }
 }
 

@@ -10,6 +10,8 @@ import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import ca.weeklydeals.app.data.local.ChainVerification
+import ca.weeklydeals.app.data.local.NoteHashChain
 import ca.weeklydeals.app.data.local.dao.NoteExportSnapshot
 import ca.weeklydeals.app.data.local.entity.NotePhotoEntity
 import ca.weeklydeals.app.data.local.entity.NoteType
@@ -20,6 +22,82 @@ import java.time.format.DateTimeFormatter
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal const val TIMELINE_VERIFICATION_NOTE =
+    "These entries were written on this phone. The check below shows whether any entry changed " +
+        "after it was saved. To give this timeline an outside date, share it with a trusted " +
+        "advocate or legal clinic soon after writing."
+
+internal data class TimelineVerificationSummary(
+    val entryCount: Int,
+    val firstEntryIso: String,
+    val lastEntryIso: String,
+    val finalChainHash: String,
+    val verification: ChainVerification,
+    val exportedAtIso: String,
+    val appVersion: String,
+) {
+    fun verificationResultText(): String = when (verification) {
+        is ChainVerification.Intact -> {
+            val noun = if (verification.verifiedCount == 1) "entry" else "entries"
+            "Record intact - ${verification.verifiedCount} $noun verified"
+        }
+        is ChainVerification.Broken ->
+            "Changed after saving: entry ${verification.firstBrokenIndex}"
+    }
+
+    fun summaryLines(): List<String> = listOf(
+        TIMELINE_VERIFICATION_NOTE,
+        "Entries in this export: $entryCount",
+        "First entry (UTC): $firstEntryIso",
+        "Last entry (UTC): $lastEntryIso",
+        "Verification result: ${verificationResultText()}",
+        "Final chain hash: $finalChainHash",
+        "Exported at (UTC): $exportedAtIso",
+        "App version: $appVersion",
+    )
+
+    companion object {
+        fun from(
+            snapshot: NoteExportSnapshot,
+            verification: ChainVerification,
+            generatedAt: Long,
+            appVersion: String,
+        ): TimelineVerificationSummary {
+            val ordered = snapshot.entries.sortedWith(compareBy({ it.createdAt }, { it.id }))
+            val firstIso = ordered.firstOrNull()?.let { it.createdAtIso.ifEmpty { stamp(it.createdAt) } }.orEmpty()
+            val lastIso = ordered.lastOrNull()?.let { it.createdAtIso.ifEmpty { stamp(it.createdAt) } }.orEmpty()
+            val finalHash = when (verification) {
+                is ChainVerification.Intact -> verification.finalChainHash
+                is ChainVerification.Broken -> verification.finalChainHash
+            }
+            return TimelineVerificationSummary(
+                entryCount = ordered.size,
+                firstEntryIso = firstIso,
+                lastEntryIso = lastIso,
+                finalChainHash = finalHash,
+                verification = verification,
+                exportedAtIso = stamp(generatedAt),
+                appVersion = appVersion.ifBlank { "1.0" },
+            )
+        }
+    }
+}
+
+internal fun entryMetadataLines(entry: ca.weeklydeals.app.data.local.entity.NoteEntity): List<String> = buildList {
+    val createdIso = entry.createdAtIso.ifEmpty { stamp(entry.createdAt) }
+    val shortHash = NoteHashChain.shortHash(entry.chainHash)
+    add("Entry ID: ${entry.id}")
+    add("Recorded (ISO UTC): $createdIso")
+    if (entry.editedAtIso != null) {
+        add("Edited (ISO UTC): ${entry.editedAtIso}")
+    } else if (entry.updatedAt > entry.createdAt) {
+        add("Last updated (UTC): ${stamp(entry.updatedAt)}")
+    }
+    if (shortHash.isNotEmpty()) {
+        add("Entry hash (short): $shortHash")
+    }
+}
+
 /** All timestamps below are the stored instants, displayed explicitly as UTC. */
 internal suspend fun writeEvidencePdf(
     selection: EvidenceSelection,
@@ -27,26 +105,29 @@ internal suspend fun writeEvidencePdf(
     generatedAt: Long,
     photo: suspend (String) -> NotePhotoEntity?,
     output: OutputStream,
+    verification: ChainVerification = NoteHashChain.verifyChain(snapshot.entries),
+    appVersion: String = "1.0",
 ) {
     if (snapshot.entries.isEmpty()) throw NoEvidenceEntries()
+    val summary = TimelineVerificationSummary.from(snapshot, verification, generatedAt, appVersion)
     val pdf = PdfDocument()
     val pages = EvidencePages(pdf)
     try {
-        pages.text("Evidence record", 22f, bold = true)
+        pages.text("Timeline record", 22f, bold = true)
         pages.text("Created: ${stamp(generatedAt)}", 10f)
         pages.text("Selected creation dates: ${selection.firstDay} to ${selection.lastDay} (${selection.zone.id})", 10f)
         pages.text("Entry types: " + selection.types.sortedBy { it.ordinal }.joinToString { if (it == NoteType.NOTE) "Notes" else "Security events" }, 10f)
         pages.text("${snapshot.entries.size} entries. ${snapshot.photos.size} attached photos.", 10f)
-        pages.text("Timestamps below are UTC. Photo times show when the photo was attached, not when it was taken. This export contains the current saved text and photos; it is not an edit history.", 10f)
+        pages.text("Timestamps below are UTC. Photo times show when the photo was attached, not when it was taken.", 10f)
         val attachments = snapshot.photos.groupBy { it.noteId }
         snapshot.entries.forEachIndexed { index, entry ->
             coroutineContext.ensureActive()
             pages.gap(14f)
             pages.text("${index + 1}. ${if (entry.type == NoteType.NOTE) "Note" else "Security event"}", 15f, bold = true)
             pages.text(entry.title.ifBlank { "Untitled entry" }, 13f, bold = true)
-            pages.text("Entry ID: ${entry.id}", 9f)
-            pages.text("Originally created: ${stamp(entry.createdAt)}", 10f)
-            pages.text("Last updated: ${stamp(entry.updatedAt)}", 10f)
+            entryMetadataLines(entry).forEach { line ->
+                pages.text(line, if (line.startsWith("Entry ID:") || line.startsWith("Entry hash")) 9f else 10f)
+            }
             pages.text(entry.body, 11f)
             attachments[entry.id].orEmpty().forEachIndexed { photoIndex, metadata ->
                 coroutineContext.ensureActive()
@@ -57,6 +138,12 @@ internal suspend fun writeEvidencePdf(
                     pages.image(image.bytes)
                 } finally { image.bytes.fill(0) }
             }
+        }
+        pages.newPage()
+        pages.text("Timeline verification summary", 18f, bold = true)
+        pages.gap(8f)
+        summary.summaryLines().forEachIndexed { idx, line ->
+            pages.text(line, if (idx == 0) 10.5f else 10f)
         }
         pages.finish()
         coroutineContext.ensureActive()
@@ -76,6 +163,10 @@ private class EvidencePages(private val pdf: PdfDocument) {
     private var photoPixels = 0L
 
     fun gap(height: Float) { y += height }
+
+    fun newPage() {
+        finish()
+    }
 
     fun text(value: String, size: Float, bold: Boolean = false) {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -132,7 +223,7 @@ private class EvidencePages(private val pdf: PdfDocument) {
 
     fun finish() {
         page?.let {
-            it.canvas.drawText("Evidence record - page $number", MARGIN, HEIGHT - 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = Color.DKGRAY })
+            it.canvas.drawText("Timeline record - page $number", MARGIN, HEIGHT - 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = Color.DKGRAY })
             pdf.finishPage(it)
         }
         page = null

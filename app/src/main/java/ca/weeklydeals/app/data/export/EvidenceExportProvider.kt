@@ -19,6 +19,9 @@ import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
 import java.io.FileNotFoundException
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 data class SharedEvidencePdf(val uri: Uri, val entries: Int, val photos: Int)
@@ -31,21 +34,33 @@ data class SharedEvidencePdf(val uri: Uri, val entries: Int, val photos: Int)
  */
 object EvidenceExports {
     const val LIFETIME_MILLIS = 10 * 60_000L
-    private data class Item(val context: Context, val uri: Uri, val bytes: ByteArray, val until: Long)
+    private data class Item(val context: Context, val uri: Uri, val displayName: String, val bytes: ByteArray, val until: Long)
     private var current: Item? = null
     private val expiry = Handler(Looper.getMainLooper())
     private val reader by lazy { Handler(HandlerThread("evidence-pdf-reader").apply { start() }.looper) }
     private var expire: Runnable? = null
 
+    internal fun genericFileName(epochMillis: Long = System.currentTimeMillis()): String {
+        val date = DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneOffset.UTC))
+        return "receipt-$date.pdf"
+    }
+
     /** Takes ownership of bytes. Only the most recent export remains readable. */
     @Synchronized
-    internal fun publish(context: Context, bytes: ByteArray, entries: Int, photos: Int): SharedEvidencePdf {
+    internal fun publish(
+        context: Context,
+        bytes: ByteArray,
+        entries: Int,
+        photos: Int,
+        generatedAt: Long = System.currentTimeMillis(),
+    ): SharedEvidencePdf {
         require(bytes.isNotEmpty() && bytes.size <= EvidencePdfBuffer.MAX_BYTES)
         clearAll()
         val app = context.applicationContext
+        val fileName = genericFileName(generatedAt)
         val uri = Uri.Builder().scheme("content").authority("${app.packageName}.evidence")
-            .appendPath("export").appendPath(UUID.randomUUID().toString()).appendPath("evidence.pdf").build()
-        current = Item(app, uri, bytes, SystemClock.elapsedRealtime() + LIFETIME_MILLIS)
+            .appendPath("export").appendPath(UUID.randomUUID().toString()).appendPath(fileName).build()
+        current = Item(app, uri, fileName, bytes, SystemClock.elapsedRealtime() + LIFETIME_MILLIS)
         expire = Runnable { discard(uri) }.also { expiry.postDelayed(it, LIFETIME_MILLIS) }
         return SharedEvidencePdf(uri, entries, photos)
     }
@@ -66,6 +81,9 @@ object EvidenceExports {
 
     @Synchronized
     internal fun size(uri: Uri): Int = item(uri).bytes.size
+
+    @Synchronized
+    internal fun displayName(uri: Uri): String = item(uri).displayName
 
     private fun item(uri: Uri): Item {
         val value = current
@@ -108,10 +126,11 @@ class EvidenceExportProvider : ContentProvider() {
     }
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
         val size = EvidenceExports.size(uri)
+        val displayName = EvidenceExports.displayName(uri)
         val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(columns).apply {
             val row = Array<Any?>(columns.size) { index -> when (columns[index]) {
-                OpenableColumns.DISPLAY_NAME -> "evidence.pdf"
+                OpenableColumns.DISPLAY_NAME -> displayName
                 OpenableColumns.SIZE -> size
                 else -> null
             } }

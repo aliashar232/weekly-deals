@@ -17,4 +17,9 @@ data class NoteEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val shared: Boolean = false,
+    val createdAtIso: String = "",
+    val previousChainHash: String = "",
+    val originalHash: String = "",
+    val chainHash: String = "",
+    val editedAtIso: String? = null,
 )

@@ -129,6 +129,7 @@ fun EvidenceExportScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.evidence_included), style = MaterialTheme.typography.titleSmall, color = DealsGreen)
                 Text(stringResource(R.string.evidence_included_detail), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.evidence_timeline_summary_detail), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.evidence_privacy), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
             }
         }

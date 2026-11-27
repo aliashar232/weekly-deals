@@ -33,7 +33,8 @@ class EvidenceExportProviderTest {
         assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, preview.flags)
         EvidenceExportProvider().query(pdf.uri, null, null, null, null).use {
             assertTrue(it.moveToFirst())
-            assertEquals("evidence.pdf", it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)))
+            val name = it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+            assertTrue("Expected generic receipt filename, got $name", name.matches(Regex("^receipt-\\d{4}-\\d{2}-\\d{2}\\.pdf$")))
             assertEquals(9, it.getInt(it.getColumnIndexOrThrow(OpenableColumns.SIZE)))
         }
     }

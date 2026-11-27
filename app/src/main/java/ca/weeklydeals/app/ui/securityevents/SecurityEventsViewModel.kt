@@ -5,6 +5,7 @@ import ca.weeklydeals.app.ui.text.UiText
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ca.weeklydeals.app.data.local.NoteHashChain
 import ca.weeklydeals.app.data.local.entity.NoteEntity
 import ca.weeklydeals.app.data.local.entity.NoteType
 import ca.weeklydeals.app.data.local.entity.NotePhotoMetadata
@@ -57,6 +58,7 @@ class SecurityEventsViewModel(
                     entries to photos.groupBy(NotePhotoMetadata::noteId)
                 }.collect { (entries, photosByNote) ->
                     notes.value = entries
+                    val chainStatus = NoteHashChain.verifyChain(entries)
                     mutableState.update {
                         it.copy(
                             entries = entries.map { entry ->
@@ -73,6 +75,7 @@ class SecurityEventsViewModel(
                                     },
                                 )
                             },
+                            chainStatus = chainStatus,
                             isLoading = false, errorMessage = null,
                         )
                     }

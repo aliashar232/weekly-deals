@@ -1,5 +1,7 @@
 package ca.weeklydeals.app.data.repository
 
+import ca.weeklydeals.app.data.local.ChainVerification
+import ca.weeklydeals.app.data.local.NoteHashChain
 import ca.weeklydeals.app.data.local.dao.NoteDao
 import ca.weeklydeals.app.data.local.entity.NoteEntity
 import ca.weeklydeals.app.data.local.entity.NotePhotoEntity
@@ -36,6 +38,10 @@ public class NoteRepository(
         return noteDao.exportSnapshot(start, end, types.toList())
     }
 
+    /** Verifies the hash chain across all stored entries in creation order (#93). */
+    public suspend fun verifyChain(): ChainVerification =
+        NoteHashChain.verifyChain(noteDao.getAllChronological())
+
     /** Creates a note whose creation and update times come from one clock read. */
     public suspend fun create(
         type: NoteType = NoteType.NOTE,
@@ -43,6 +49,10 @@ public class NoteRepository(
         body: String,
     ): NoteEntity {
         val now = clock()
+        val createdAtIso = NoteHashChain.formatIso(now)
+        val previousHash = noteDao.latestOriginalHash()?.ifEmpty { null } ?: NoteHashChain.GENESIS_HASH
+        val canonical = NoteHashChain.canonicalContent(type, title, body)
+        val hash = NoteHashChain.computeHash(createdAtIso, previousHash, canonical)
         val note = NoteEntity(
             id = UUID.randomUUID().toString(),
             type = type,
@@ -50,18 +60,29 @@ public class NoteRepository(
             body = body,
             createdAt = now,
             updatedAt = now,
+            createdAtIso = createdAtIso,
+            previousChainHash = previousHash,
+            originalHash = hash,
+            chainHash = hash,
+            editedAtIso = null,
         )
         noteDao.insert(note)
         return note
     }
 
     /**
-     * Changes a note's title and body and stamps a new update time. The creation timestamp is
-     * evidence and is never overwritten (backlog #27), so this goes through
+     * Changes a note's title and body and stamps a new update time. The creation timestamp and
+     * original chain hash are never overwritten (backlog #27, #93), so this goes through
      * `NoteDao.updateContent` only. Returns the stored note, or null if [id] does not exist.
      */
     public suspend fun edit(id: String, title: String, body: String): NoteEntity? {
-        noteDao.updateContent(id, title, body, clock())
+        val existing = noteDao.get(id) ?: return null
+        val now = clock()
+        val editedAtIso = NoteHashChain.formatIso(now)
+        val anchorHash = existing.originalHash.ifEmpty { existing.chainHash }
+        val canonical = NoteHashChain.canonicalContent(existing.type, title, body)
+        val newChainHash = NoteHashChain.computeHash(editedAtIso, anchorHash, canonical)
+        noteDao.updateContent(id, title, body, now, editedAtIso, newChainHash)
         return noteDao.get(id)
     }
 
@@ -86,6 +107,10 @@ public class NoteRepository(
 
             val now = clock()
             val note = if (id == null) {
+                val createdAtIso = NoteHashChain.formatIso(now)
+                val previousHash = noteDao.latestOriginalHash()?.ifEmpty { null } ?: NoteHashChain.GENESIS_HASH
+                val canonical = NoteHashChain.canonicalContent(type, title, body)
+                val hash = NoteHashChain.computeHash(createdAtIso, previousHash, canonical)
                 NoteEntity(
                     id = UUID.randomUUID().toString(),
                     type = type,
@@ -93,10 +118,25 @@ public class NoteRepository(
                     body = body,
                     createdAt = now,
                     updatedAt = now,
+                    createdAtIso = createdAtIso,
+                    previousChainHash = previousHash,
+                    originalHash = hash,
+                    chainHash = hash,
+                    editedAtIso = null,
                 )
             } else {
                 val existing = checkNotNull(noteDao.get(id)) { "Note does not exist." }
-                existing.copy(title = title, body = body, updatedAt = now)
+                val editedAtIso = NoteHashChain.formatIso(now)
+                val anchorHash = existing.originalHash.ifEmpty { existing.chainHash }
+                val canonical = NoteHashChain.canonicalContent(existing.type, title, body)
+                val newChainHash = NoteHashChain.computeHash(editedAtIso, anchorHash, canonical)
+                existing.copy(
+                    title = title,
+                    body = body,
+                    updatedAt = now,
+                    editedAtIso = editedAtIso,
+                    chainHash = newChainHash,
+                )
             }
             val rows = photos.map { photo ->
                 val bytes = photo.bytes.copyOf().also(copiedBytes::add)
@@ -111,7 +151,15 @@ public class NoteRepository(
             if (id == null) {
                 noteDao.insertNoteWithPhotos(note, rows)
             } else {
-                noteDao.updateNoteWithPhotos(note.id, note.title, note.body, note.updatedAt, rows)
+                noteDao.updateNoteWithPhotos(
+                    note.id,
+                    note.title,
+                    note.body,
+                    note.updatedAt,
+                    checkNotNull(note.editedAtIso),
+                    note.chainHash,
+                    rows,
+                )
             }
             return checkNotNull(noteDao.get(note.id))
         } finally {

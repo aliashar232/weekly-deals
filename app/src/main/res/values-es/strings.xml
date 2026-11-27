@@ -1,4 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weekly Deals</string>
+    <!-- BEGIN W3 -->
+    <plurals name="evidence_record_intact">
+        <item quantity="one">Registro intacto: %1$d entrada verificada</item>
+        <item quantity="other">Registro intacto: %1$d entradas verificadas</item>
+    </plurals>
+    <string name="evidence_record_changed">Cambiado después de guardar: entrada %1$d</string>
+    <string name="evidence_timeline_summary_detail">Incluye una página de resumen de verificación de cronología con la hora guardada de cada entrada, código corto de verificación y resultado de comprobación. Se exporta con un nombre de archivo genérico (receipt-fecha.pdf).</string>
+    <string name="resources_category_campus">Campus</string>
+    <string name="resources_link_notice_title">Antes de salir de este espacio</string>
+    <string name="resources_link_notice_body">Las llamadas y los sitios web pueden aparecer en tu registro de llamadas o historial del navegador. Puedes borrarlos después o copiar el número para llamar desde otro teléfono.</string>
+    <string name="resources_link_notice_copy_number">Copiar número</string>
+    <string name="resources_link_notice_copy_link">Copiar enlace</string>
+    <string name="resources_link_notice_continue">Continuar</string>
+    <string name="resources_link_copied">Copiado al portapapeles. Se borrará cuando bloquees la aplicación.</string>
+    <string name="tech_safety_title">Revisión de seguridad del teléfono</string>
+    <string name="tech_safety_subtitle">Revisa los ajustes de tu teléfono en privado y a tu ritmo</string>
+    <string name="tech_safety_warning">Eliminar una aplicación de monitoreo puede alertar a la persona que la instaló. Habla primero con una defensora o consejera.</string>
+    <string name="tech_safety_scan_title">Aplicaciones con acceso especial en este teléfono</string>
+    <string name="tech_safety_scan_intro">Revisado solo localmente en este teléfono. El acceso de Accesibilidad o Administrador del dispositivo permite leer la pantalla o impedir la desinstalación.</string>
+    <string name="tech_safety_scan_none">No se encontraron aplicaciones con acceso de Accesibilidad o Administrador del dispositivo.</string>
+    <string name="tech_safety_rescan">Volver a revisar</string>
+    <string name="tech_safety_right_accessibility">Acceso de accesibilidad</string>
+    <string name="tech_safety_right_device_admin">Acceso de administrador</string>
+    <string name="tech_safety_progress">%1$d de %2$d pasos revisados</string>
+    <string name="tech_safety_reset">Reiniciar</string>
+    <string name="tech_safety_settings_unavailable">No se pudo abrir esa pantalla de ajustes en este teléfono.</string>
+    <string name="tech_safety_open_accessibility">Abrir ajustes de Accesibilidad</string>
+    <string name="tech_safety_open_security">Abrir ajustes de Seguridad</string>
+    <string name="tech_safety_open_location">Abrir ajustes de Ubicación</string>
+    <string name="tech_safety_open_accounts">Abrir ajustes de Cuentas</string>
+    <string name="tech_safety_open_bluetooth">Abrir ajustes de Bluetooth</string>
+    <string name="tech_safety_open_apps">Abrir ajustes de Aplicaciones</string>
+    <string name="tech_safety_step_monitoring_title">Aplicaciones desconocidas con acceso especial</string>
+    <string name="tech_safety_step_monitoring_why">Las aplicaciones de monitoreo suelen usar permisos de Accesibilidad o Administrador del dispositivo para vigilar actividad u ocultarse.</string>
+    <string name="tech_safety_step_monitoring_how">Cómo revisar: Revisa la lista de arriba o abre Ajustes &gt; Accesibilidad y Seguridad &gt; Apps de administración.</string>
+    <string name="tech_safety_step_find_my_title">Ubicación de Encontrar mi dispositivo</string>
+    <string name="tech_safety_step_find_my_why">Quien tenga acceso a tu cuenta de Google o Apple puede ver dónde está este teléfono con Encontrar mi dispositivo.</string>
+    <string name="tech_safety_step_find_my_how">Cómo revisar: Abre Seguridad &gt; Encontrar mi dispositivo y confirma que solo esté conectada tu cuenta.</string>
+    <string name="tech_safety_step_location_title">Ubicación compartida en Google Maps y apps</string>
+    <string name="tech_safety_step_location_why">Compartir la ubicación de forma continua puede mostrar tus desplazamientos incluso cuando no usas mapas.</string>
+    <string name="tech_safety_step_location_how">Cómo revisar: Abre Ajustes de ubicación para ver permisos y revisa Google Maps &gt; Perfil &gt; Compartir ubicación.</string>
+    <string name="tech_safety_step_accounts_title">Cuentas compartidas de Google, Apple o Familia</string>
+    <string name="tech_safety_step_accounts_why">Una cuenta compartida o grupo familiar puede sincronizar mensajes, fotos, copias de seguridad y ubicaciones.</string>
+    <string name="tech_safety_step_accounts_how">Cómo revisar: Abre Ajustes de cuentas y busca correos desconocidos o vínculos de control familiar.</string>
+    <string name="tech_safety_step_trackers_title">Rastreadores Bluetooth y alertas de rastreadores</string>
+    <string name="tech_safety_step_trackers_why">Etiquetas pequeñas como AirTag o Tile pueden colocarse en un bolso o auto para seguir tu ubicación.</string>
+    <string name="tech_safety_step_trackers_how">Cómo revisar: En Ajustes &gt; Seguridad y emergencias &gt; Alertas de rastreadores desconocidos, activa las alertas y haz un escaneo manual.</string>
+    <string name="tech_safety_step_photos_title">Fotos compartidas en la nube</string>
+    <string name="tech_safety_step_photos_why">Compartir con pareja o álbumes compartidos en Google Fotos o iCloud puede enviar automáticamente las fotos nuevas que tomes.</string>
+    <string name="tech_safety_step_photos_how">Cómo revisar: Abre Google Fotos &gt; Compartir y revisa Compartir con pareja y los álbumes compartidos.</string>
+    <string name="tech_safety_step_passwords_title">Contraseñas guardadas en navegadores compartidos</string>
+    <string name="tech_safety_step_passwords_why">Las contraseñas sincronizadas permiten que otra persona en un dispositivo conectado lea o cambie tus cuentas.</string>
+    <string name="tech_safety_step_passwords_how">Cómo revisar: En Chrome o los ajustes del navegador &gt; Gestor de contraseñas, revisa los inicios guardados y dispositivos sincronizados.</string>
+    <string name="tech_safety_step_sim_title">Bloqueo de SIM y PIN de la operadora</string>
+    <string name="tech_safety_step_sim_why">Una cuenta compartida de telefonía puede mostrar registros de llamadas o permitir transferir tu número a otra SIM.</string>
+    <string name="tech_safety_step_sim_how">Cómo revisar: Pide a tu operadora un PIN de cuenta y revisa Ajustes de seguridad &gt; Bloqueo de tarjeta SIM.</string>
+    <string name="tech_safety_step_lock_title">Bloqueo de pantalla solo conocido por ti</string>
+    <string name="tech_safety_step_lock_why">Quien conozca tu código o tenga su huella registrada puede desbloquear tu teléfono directamente.</string>
+    <string name="tech_safety_step_lock_how">Cómo revisar: Abre Seguridad &gt; Bloqueo de pantalla y comprueba que solo estén tus huellas o rostro.</string>
+    <!-- END W3 -->
 </resources>

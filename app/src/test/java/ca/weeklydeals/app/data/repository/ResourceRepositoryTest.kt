@@ -230,4 +230,35 @@ class ResourceRepositoryTest {
         assertEquals(bundled.website, repository.get(bundled.id)!!.website)
         assertEquals(bundled.phone, repository.get(bundled.id)!!.phone)
     }
+
+    @Test
+    fun `seeded Alberta and campus directory has no duplicates and covers all required services`() = runTest {
+        repository.seedDefaults()
+        val defaults = repository.observeDirectory().first()
+        val ids = defaults.map { it.id }
+        assertEquals("Duplicate default IDs found", ids.size, ids.distinct().size)
+        assertEquals(19, defaults.size)
+
+        val byId = defaults.associateBy { it.id }
+        assertEquals("1-866-331-3933", byId["default-acws"]?.phone)
+        assertEquals("310-1818", byId["default-fvil"]?.phone)
+        assertEquals("1-877-644-9992", byId["default-alberta-supports"]?.phone)
+        assertEquals("780-423-4121", byId["default-sace"]?.phone)
+        assertEquals("780-479-0058", byId["default-winhouse"]?.phone)
+        assertEquals("780-455-6880", byId["default-today-centre"]?.phone)
+        assertEquals("780-482-4357", byId["default-distress"]?.phone)
+        assertEquals("211", byId["default-211"]?.phone)
+        assertEquals("https://warriorswayforward.ca/", byId["default-warriors-way-forward"]?.website)
+        assertEquals("911", byId["default-911"]?.phone)
+
+        val campus = repository.observeByCategory(ResourceCategory.CAMPUS).first()
+        assertEquals(
+            setOf("default-macewan-security", "default-macewan-osvper", "default-macewan-wellness"),
+            campus.map { it.id }.toSet(),
+        )
+        assertEquals("780-497-5555", byId["default-macewan-security"]?.phone)
+        assertEquals(null, byId["default-macewan-osvper"]?.phone)
+        assertTrue(byId["default-macewan-osvper"]?.address?.contains("osvper@macewan.ca") == true)
+        assertEquals(null, byId["default-macewan-wellness"]?.phone)
+    }
 }

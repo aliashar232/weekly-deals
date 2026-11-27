@@ -150,6 +150,7 @@ class LocalDataEraser(
             NotificationOffer.PREFERENCES,
             // The chosen cover and the weather cover's cached forecast and saved cities (13.2).
             ca.weeklydeals.app.data.weather.CoverVariantStore.PREFS_NAME,
+            ca.weeklydeals.app.ui.techsafety.TechSafetyStore.PREFS_NAME,
         )
     }
 }

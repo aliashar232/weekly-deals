@@ -1,6 +1,8 @@
 package ca.weeklydeals.app.data.local
 
 import android.content.Context
+import ca.weeklydeals.app.data.crypto.DuressConfigStore
+import ca.weeklydeals.app.data.crypto.DuressPin
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.WrapKeyProvider
 import ca.weeklydeals.app.data.settings.PrivateSettingsStore
@@ -102,6 +104,23 @@ class LocalDataEraserTest {
 
         assertFalse(phraseFile.exists())
         assertFalse(PrivateSettingsStore.KEY_ALIAS in keystore.entries)
+    }
+
+    @Test
+    fun `duress PIN, decoy config and their wrapping keys are erased`() {
+        val pinFile = File(keyDir, DuressPin.FILE_NAME)
+        val configFile = File(keyDir, DuressConfigStore.FILE_NAME)
+        assertTrue(pinFile.isFile)
+        assertTrue(configFile.isFile)
+        assertTrue(DuressPin.ALIAS in keystore.entries)
+        assertTrue(DuressConfigStore.ALIAS in keystore.entries)
+
+        assertTrue(eraser.erase())
+
+        assertFalse(pinFile.exists())
+        assertFalse(configFile.exists())
+        assertFalse(DuressPin.ALIAS in keystore.entries)
+        assertFalse(DuressConfigStore.ALIAS in keystore.entries)
     }
 
     @Test

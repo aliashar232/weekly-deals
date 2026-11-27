@@ -46,6 +46,8 @@ import ca.weeklydeals.app.data.auth.AuthState
 import ca.weeklydeals.app.data.auth.Role
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.AlertCodeSettings
+import ca.weeklydeals.app.data.crypto.DuressSettings
+import ca.weeklydeals.app.ui.settings.DuressRoute
 import ca.weeklydeals.app.data.crypto.GateResult
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.local.entity.ConversationKind
@@ -200,6 +202,8 @@ class MainActivity : ComponentActivity() {
                         verifyPassword = container.authManager::verifyPassword,
                         resetPin = container::resetForgottenPin,
                         alertCodeSettings = container.alertCodeSettings,
+                        duressSettings = container.duressSettings,
+                        onUnlockDecoy = { container.unlockDecoy() },
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
@@ -352,6 +356,9 @@ fun WeeklyDealsApp(
     resetPin: (suspend (uid: String, newPin: String) -> Boolean)? = null,
     /** The emergency alert code in the real app's Settings (12.1); null hides it. */
     alertCodeSettings: AlertCodeSettings? = null,
+    duressSettings: DuressSettings? = null,
+    /** Opens the decoy space (story 92); runs off the main thread, like [onUnlock]. */
+    onUnlockDecoy: () -> Unit = {},
     /** The cover search saw the alert code (12.2): queue an SOS, show nothing. */
     onSecretAlert: () -> Unit = {},
     onUnlock: (ByteArray) -> Unit = {},
@@ -615,6 +622,30 @@ fun WeeklyDealsApp(
                 GateResult.Alert -> {
                     if (isCurrentSearch()) submittedQuery = "\u0000"
                     onSecretAlert()
+                }
+                // The duress PIN (story 92) opens the decoy space exactly like a real unlock: same
+                // lock, same animation, same screen. The silent alert, if on, never shows anything.
+                is GateResult.Duress -> {
+                    if (result.silentAlert) onSecretAlert()
+                    try {
+                        val opened = routingLock.withLock {
+                            runPrivateUnlock(
+                                isCurrent = ::isCurrentSearch,
+                                unlock = { withContext(Dispatchers.IO) { onUnlockDecoy() } },
+                                lock = onLock,
+                            )
+                        }
+                        if (opened) {
+                            submittedQuery = ""
+                            screen = Screen.Dashboard
+                        } else if (isCurrentSearch()) {
+                            submittedQuery = "\u0000"
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        if (isCurrentSearch()) submittedQuery = "\u0000"
+                    }
                 }
                 is GateResult.Unlocked -> {
                     // Opening the database performs the SQLCipher key derivation, which blocks.
@@ -1362,7 +1393,7 @@ fun WeeklyDealsApp(
                     helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
-                    settingsContent = if (privateSettings != null) ({ change, alert, modifier ->
+                    settingsContent = if (privateSettings != null) ({ change, alert, duress, modifier ->
                         CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {
                         PrivateSettingsNavigation(
                             settings = privateSettings,
@@ -1381,6 +1412,7 @@ fun WeeklyDealsApp(
                             onErased = {}, // Completion is owned above even if this page is disposed.
                             onChangePin = change,
                             onAlertCode = alert,
+                            onDuress = duress,
                             coverVariant = coverChoice,
                             onCoverVariantChange = { choice ->
                                 coverVariantStore?.set(choice)
@@ -1564,6 +1596,9 @@ fun WeeklyDealsApp(
                                 isAlertCode = { pin -> alertCodeSettings?.isAlertCode(pin) == true },
                             )
                         }
+                    },
+                    duressContent = duressSettings?.let { settings ->
+                        { modifier -> DuressRoute(settings = settings, modifier = modifier) }
                     },
                     alertCodeContent = alertCodeSettings?.let { settings ->
                         { modifier -> AlertCodeRoute(settings = settings, modifier = modifier) }

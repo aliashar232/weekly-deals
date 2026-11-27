@@ -111,6 +111,7 @@ private enum class DashboardDestination(
     Settings(R.string.hidden_root_settings_c7f73b, DashboardTab.Settings),
     ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
+    Duress(R.string.duress_settings_title, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
     AlertReceipts(R.string.alert_receipts_title),
     FakeCall(R.string.fake_call_title),
@@ -233,7 +234,9 @@ fun DashboardScreen(
     changePinContent: (@Composable (Modifier) -> Unit)? = null,
     /** Emergency alert code (12.1); null hides its Settings entry. */
     alertCodeContent: (@Composable (Modifier) -> Unit)? = null,
-    settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, Modifier) -> Unit)? = null,
+    /** Duress PIN (story 92); null hides its Settings entry. */
+    duressContent: (@Composable (Modifier) -> Unit)? = null,
+    settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, onDuress: () -> Unit, Modifier) -> Unit)? = null,
     helpContent: (@Composable (Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** Fake incoming call scheduling (63.1); null keeps the prototype placeholder on its tile. */
@@ -283,7 +286,7 @@ fun DashboardScreen(
     BackHandler(enabled = destination != DashboardDestination.Home) {
         destination = when (destination) {
             DashboardDestination.PeopleRoot, DashboardDestination.RecordsRoot, DashboardDestination.Settings -> DashboardDestination.Home
-            DashboardDestination.ChangePin, DashboardDestination.AlertCode -> DashboardDestination.Settings
+            DashboardDestination.ChangePin, DashboardDestination.AlertCode, DashboardDestination.Duress -> DashboardDestination.Settings
             DashboardDestination.NearbyServices -> nearbyServicesBack
             else -> dashboardRoot(destination.tab)
         }
@@ -339,6 +342,7 @@ fun DashboardScreen(
                             if (changePinContent != null) stringResource(R.string.hidden_root_your_space_your_way_a0198f) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.ChangePin -> stringResource(R.string.hidden_root_keep_your_code_private_dea611)
                         DashboardDestination.AlertCode -> stringResource(R.string.hidden_root_send_an_alert_without_opening_this_space_bba1e3)
+                        DashboardDestination.Duress -> stringResource(R.string.duress_subtitle)
                         DashboardDestination.Archive -> stringResource(R.string.hidden_root_archive_subtitle)
                         DashboardDestination.Documents -> stringResource(R.string.hidden_root_documents_subtitle)
                         DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
@@ -596,7 +600,8 @@ fun DashboardScreen(
             fakeCallContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && settingsContent != null) {
             settingsContent({ destination = DashboardDestination.ChangePin },
-                { destination = DashboardDestination.AlertCode }, Modifier.fillMaxSize().padding(padding))
+                { destination = DashboardDestination.AlertCode },
+                { destination = DashboardDestination.Duress }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && changePinContent != null) {
             SurvivorSettingsScreen(
                 onChangePin = { destination = DashboardDestination.ChangePin },
@@ -612,6 +617,13 @@ fun DashboardScreen(
                     Text(stringResource(R.string.hidden_root_settings_861b68))
                 }
                 alertCodeContent(Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.Duress && duressContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Settings }, modifier = Modifier.testTag("duressBack")) {
+                    Text(stringResource(R.string.hidden_root_settings_861b68))
+                }
+                duressContent(Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {

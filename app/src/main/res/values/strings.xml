@@ -1,4 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weekly Deals</string>
+    <!-- BEGIN W1 -->
+    <string name="duress_settings_title">Duress PIN</string>
+    <string name="duress_settings_detail">A second code that opens a stand-in space, if someone makes you open this one</string>
+    <string name="duress_subtitle">A second code for a safer way out</string>
+    <string name="duress_intro">If someone makes you open this space, type # and your duress PIN into the search bar instead of your Privacy PIN. It opens a space that looks real but holds only everyday, harmless things. Your real information stays hidden and locked.</string>
+    <string name="duress_status_on">Your duress PIN is on.</string>
+    <string name="duress_status_off">No duress PIN yet.</string>
+    <string name="duress_status_checking">Checking…</string>
+    <string name="duress_pin">Duress PIN (6 digits)</string>
+    <string name="duress_pin_new">New duress PIN (6 digits)</string>
+    <string name="duress_pin_confirm">Type it again</string>
+    <string name="duress_save">Save duress PIN</string>
+    <string name="duress_change">Change duress PIN</string>
+    <string name="duress_turn_off">Turn off duress PIN</string>
+    <string name="duress_format">Use exactly six digits.</string>
+    <string name="duress_mismatch">The two codes do not match.</string>
+    <string name="duress_same_as_pin">Choose a code different from your Privacy PIN.</string>
+    <string name="duress_same_as_alert">Choose a code different from your emergency alert code.</string>
+    <string name="duress_failed">That did not save. Please try again.</string>
+    <string name="duress_saved">Your duress PIN is saved.</string>
+    <string name="duress_cleared">Your duress PIN is off.</string>
+    <string name="duress_silent_title">Also send a silent alert to my trusted contacts</string>
+    <string name="duress_silent_detail">When you use the duress PIN, an alert goes out quietly in the background. Nothing shows on screen. Off unless you turn it on.</string>
+    <string name="duress_decoy_heading">What the stand-in space shows</string>
+    <string name="duress_decoy_intro">Pick names and note titles that fit your real life, so it looks believable. Leave a box empty to skip it.</string>
+    <string name="duress_contact_label">Contact name</string>
+    <string name="duress_note_label">Note title</string>
+    <string name="duress_decoy_save">Save these</string>
+    <string name="duress_decoy_saved">Saved.</string>
+    <string name="duress_decoy_failed">That did not save. Please try again.</string>
+    <string name="duress_default_contact_1">Mom</string>
+    <string name="duress_default_contact_2">Work</string>
+    <string name="duress_default_note_1">Gift ideas</string>
+    <string name="duress_default_note_2">Car maintenance</string>
+    <string name="duress_default_note_3">Book list</string>
+    <string name="duress_decoy_relationship_1">Family</string>
+    <string name="duress_decoy_relationship_2">Work</string>
+    <string name="duress_decoy_relationship_3">Friend</string>
+    <string name="duress_decoy_note_body_1">A few things to think about before the weekend.</string>
+    <string name="duress_decoy_note_body_2">Check the list again and pick one for next month.</string>
+    <string name="duress_decoy_note_body_3">Ask around for good suggestions.</string>
+    <string name="duress_decoy_plan_place">A friend\'s place across town</string>
+    <string name="duress_decoy_plan_transport">Bus or a ride from a friend</string>
+    <string name="duress_decoy_plan_notes">Keep a small bag packed in a safe spot.</string>
+    <!-- END W1 -->
 </resources>

@@ -253,5 +253,14 @@ abstract class DealsDatabase : RoomDatabase() {
                 .build()
                 .also { it.openHelper.writableDatabase }
         }
+
+        /**
+         * The decoy space's store (story 92): the same schema in plain in-memory SQLite. Nothing is ever
+         * written to disk, it holds only decoy rows, and closing it throws everything away.
+         */
+        fun openInMemory(context: Context): DealsDatabase =
+            Room.inMemoryDatabaseBuilder(context, DealsDatabase::class.java)
+                .build()
+                .also { it.openHelper.writableDatabase }
     }
 }

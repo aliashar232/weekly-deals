@@ -1,4 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weekly Deals</string>
+    <!-- BEGIN W1 -->
+    <string name="duress_settings_title">PIN de coacción</string>
+    <string name="duress_settings_detail">Un segundo código que abre un espacio alternativo, si alguien te obliga a abrir este</string>
+    <string name="duress_subtitle">Un segundo código para salir con más seguridad</string>
+    <string name="duress_intro">Si alguien te obliga a abrir este espacio, escribe # y tu PIN de coacción en la barra de búsqueda en lugar de tu PIN de privacidad. Abre un espacio que parece real pero solo contiene cosas cotidianas e inofensivas. Tu información real sigue oculta y bloqueada.</string>
+    <string name="duress_status_on">Tu PIN de coacción está activado.</string>
+    <string name="duress_status_off">Aún no hay PIN de coacción.</string>
+    <string name="duress_status_checking">Comprobando…</string>
+    <string name="duress_pin">PIN de coacción (6 dígitos)</string>
+    <string name="duress_pin_new">Nuevo PIN de coacción (6 dígitos)</string>
+    <string name="duress_pin_confirm">Escríbelo otra vez</string>
+    <string name="duress_save">Guardar PIN de coacción</string>
+    <string name="duress_change">Cambiar PIN de coacción</string>
+    <string name="duress_turn_off">Desactivar PIN de coacción</string>
+    <string name="duress_format">Usa exactamente seis dígitos.</string>
+    <string name="duress_mismatch">Los dos códigos no coinciden.</string>
+    <string name="duress_same_as_pin">Elige un código distinto de tu PIN de privacidad.</string>
+    <string name="duress_same_as_alert">Elige un código distinto de tu código de alerta de emergencia.</string>
+    <string name="duress_failed">No se guardó. Inténtalo de nuevo.</string>
+    <string name="duress_saved">Tu PIN de coacción está guardado.</string>
+    <string name="duress_cleared">Tu PIN de coacción está desactivado.</string>
+    <string name="duress_silent_title">Enviar también una alerta silenciosa a mis contactos de confianza</string>
+    <string name="duress_silent_detail">Al usar el PIN de coacción, se envía una alerta en silencio en segundo plano. No se muestra nada en pantalla. Desactivado a menos que lo actives.</string>
+    <string name="duress_decoy_heading">Lo que muestra el espacio alternativo</string>
+    <string name="duress_decoy_intro">Elige nombres y títulos de notas que encajen con tu vida real, para que parezca creíble. Deja un campo vacío para omitirlo.</string>
+    <string name="duress_contact_label">Nombre del contacto</string>
+    <string name="duress_note_label">Título de la nota</string>
+    <string name="duress_decoy_save">Guardar</string>
+    <string name="duress_decoy_saved">Guardado.</string>
+    <string name="duress_decoy_failed">No se guardó. Inténtalo de nuevo.</string>
+    <string name="duress_default_contact_1">Mamá</string>
+    <string name="duress_default_contact_2">Trabajo</string>
+    <string name="duress_default_note_1">Ideas de regalos</string>
+    <string name="duress_default_note_2">Mantenimiento del coche</string>
+    <string name="duress_default_note_3">Lista de libros</string>
+    <string name="duress_decoy_relationship_1">Familia</string>
+    <string name="duress_decoy_relationship_2">Trabajo</string>
+    <string name="duress_decoy_relationship_3">Amistad</string>
+    <string name="duress_decoy_note_body_1">Algunas cosas en las que pensar antes del fin de semana.</string>
+    <string name="duress_decoy_note_body_2">Revisa la lista otra vez y elige una para el próximo mes.</string>
+    <string name="duress_decoy_note_body_3">Pregunta por ahí para recibir buenas sugerencias.</string>
+    <string name="duress_decoy_plan_place">La casa de una amiga al otro lado de la ciudad</string>
+    <string name="duress_decoy_plan_transport">Autobús o un aventón de una amiga</string>
+    <string name="duress_decoy_plan_notes">Ten una bolsa pequeña lista en un lugar seguro.</string>
+    <!-- END W1 -->
 </resources>

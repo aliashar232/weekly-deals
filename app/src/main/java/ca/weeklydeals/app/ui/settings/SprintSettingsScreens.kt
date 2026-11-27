@@ -134,11 +134,13 @@ fun SprintSettingsScreen(
     modifier: Modifier = Modifier,
     onExportEvidence: () -> Unit = {},
     onDisguise: () -> Unit = {},
+    onDuress: () -> Unit = {},
 ) {
     SettingsColumn(modifier) {
         Text(stringResource(R.string.settings_security_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
         SprintSettingsEntry(R.string.settings_change_pin, R.string.settings_change_pin_detail, "settingsChangePin", onChangePin)
         SprintSettingsEntry(R.string.settings_alert_code, R.string.settings_alert_code_detail, "settingsAlertCode", onAlertCode)
+        SprintSettingsEntry(R.string.duress_settings_title, R.string.duress_settings_detail, "settingsDuress", onDuress)
         SprintSettingsEntry(R.string.settings_sos_message, R.string.settings_sos_message_detail, "settingsSosMessage", onSosMessage)
         SprintSettingsEntry(R.string.settings_history, R.string.settings_history_detail, "settingsLoginHistory", onLoginHistory)
         SprintSettingsEntry(R.string.settings_language, R.string.settings_language_detail, "settingsLanguage", onLanguage)

@@ -25,6 +25,12 @@ sealed interface GateResult {
      */
     data object Alert : GateResult
 
+    /**
+     * The duress PIN (story 92): open the hidden app in decoy mode, which looks exactly like a real
+     * unlock. [silentAlert] asks the caller to also start the alert-code SOS quietly.
+     */
+    data class Duress(val silentAlert: Boolean) : GateResult
+
     /** The PIN opened [KeyManager]'s wrap; [key] is the 32-byte SQLCipher key, owned by the caller. */
     class Unlocked(val key: ByteArray) : GateResult {
         override fun equals(other: Any?): Boolean =
@@ -72,6 +78,8 @@ class PasscodeGate(
     private val attempts: PendingAttempts =
         PendingAttempts(keyManager.gateFile.resolveSibling(PendingAttempts.FILE_NAME), keyManager.wrapKeys),
     private val alertCode: AlertCode? = null,
+    private val duressPin: DuressPin? = null,
+    private val duressConfig: DuressConfigStore? = null,
 ) {
 
     private val mutex = Mutex()
@@ -83,6 +91,14 @@ class PasscodeGate(
         val pin = trimmed.substring(1)
 
         if (alertCode != null && withContext(Dispatchers.IO) { alertCode.matches(pin) }) return GateResult.Alert
+        if (duressPin != null && withContext(Dispatchers.IO) { duressPin.matches(pin) }) {
+            // A real unlock pays for one PBKDF2 derivation; pay the same so the timing cannot tell.
+            // The duress PIN never opens the wrap, so this only burns time. It is not an attempt: no
+            // counter moves and no history is written, so nothing differs from a quiet success.
+            withContext(Dispatchers.Default) { keyManager.unlock(pin)?.fill(0) }
+            val silent = withContext(Dispatchers.IO) { duressConfig?.read()?.silentAlert == true }
+            return GateResult.Duress(silent)
+        }
         return mutex.withLock {
             attempt { keyManager.unlock(pin) }?.let(GateResult::Unlocked) ?: GateResult.Rejected
         }

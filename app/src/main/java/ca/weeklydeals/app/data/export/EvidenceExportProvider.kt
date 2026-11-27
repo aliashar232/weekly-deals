@@ -44,7 +44,7 @@ object EvidenceExports {
         clearAll()
         val app = context.applicationContext
         val uri = Uri.Builder().scheme("content").authority("${app.packageName}.evidence")
-            .appendPath("export").appendPath(UUID.randomUUID().toString()).appendPath("evidence.pdf").build()
+            .appendPath("export").appendPath(UUID.randomUUID().toString()).appendPath("document.pdf").build()
         current = Item(app, uri, bytes, SystemClock.elapsedRealtime() + LIFETIME_MILLIS)
         expire = Runnable { discard(uri) }.also { expiry.postDelayed(it, LIFETIME_MILLIS) }
         return SharedEvidencePdf(uri, entries, photos)
@@ -111,7 +111,7 @@ class EvidenceExportProvider : ContentProvider() {
         val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(columns).apply {
             val row = Array<Any?>(columns.size) { index -> when (columns[index]) {
-                OpenableColumns.DISPLAY_NAME -> "evidence.pdf"
+                OpenableColumns.DISPLAY_NAME -> "document.pdf"
                 OpenableColumns.SIZE -> size
                 else -> null
             } }

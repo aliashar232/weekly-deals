@@ -33,7 +33,7 @@ class EvidenceExportProviderTest {
         assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, preview.flags)
         EvidenceExportProvider().query(pdf.uri, null, null, null, null).use {
             assertTrue(it.moveToFirst())
-            assertEquals("evidence.pdf", it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)))
+            assertEquals("document.pdf", it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)))
             assertEquals(9, it.getInt(it.getColumnIndexOrThrow(OpenableColumns.SIZE)))
         }
     }

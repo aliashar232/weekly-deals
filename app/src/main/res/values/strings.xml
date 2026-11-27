@@ -142,5 +142,18 @@
     <string name="chapter_fresh_sace_call">Call SACE Edmonton (780-423-4121)</string>
     <string name="chapter_fresh_distress_call">Call Distress Line (780-482-4357)</string>
     <string name="chapter_fresh_acws_call">Call ACWS (1-866-331-3933)</string>
+
+    <string name="chapter_guide_prompt_money">Money to leave &amp; Alberta benefits</string>
+    <string name="chapter_guide_prompt_housing">Breaking a lease &amp; where to stay</string>
+    <string name="chapter_guide_prompt_legal">Protection orders &amp; court dates</string>
+    <string name="chapter_guide_prompt_fresh">Fresh start, new phone &amp; peer support</string>
+    <string name="chapter_guide_reply_money">Alberta\'s Escaping Abuse Benefit can help cover moving costs, a new home setup allowance, and a damage deposit, often within about 2 days. The Housing Benefit for Survivors can also help with rent or utilities with no income or asset limit. Open Money &amp; benefits for phone numbers, links, and a documents checklist.</string>
+    <string name="chapter_guide_reply_housing">Under Alberta\'s Safer Spaces law, you can end a lease early without penalty by giving 28 days\' written notice with a certificate from an authorized professional (does not apply on First Nations reserves). For longer-term safe housing in Edmonton, shelters and ACWS (1-866-331-3933) can refer you to second-stage programs like La Salle or WINGS. Open Housing &amp; moving to draft a notice letter and view the safe-move checklist.</string>
+    <string name="chapter_guide_reply_legal">For urgent protection, police, RCMP, or the court can help you apply for an Emergency Protection Order (EPO), sometimes the same day, followed by a King\'s Bench Protection Order (KBPO) for longer-term safety. You can also ask about Clare\'s Law, Legal Aid Alberta, or call the 24/7 Family Violence Info Line at 310-1818. Open Legal &amp; court to track court dates or prepare your timeline verification export.</string>
+    <string name="chapter_guide_reply_fresh">You do not have to carry this alone—Warriors Way Forward in Edmonton offers survivor-led peer support, alongside SACE (780-423-4121) and the 24/7 Distress Line (780-482-4357). If you are setting up a new phone, SIM, or email, the digital fresh start checklist walks through each step privately. Open Fresh start &amp; healing for peer support, a gentle check-in, and your intake checklist.</string>
+    <string name="chapter_guide_open_money">Open Money &amp; benefits</string>
+    <string name="chapter_guide_open_housing">Open Housing &amp; moving</string>
+    <string name="chapter_guide_open_legal">Open Legal &amp; court</string>
+    <string name="chapter_guide_open_fresh">Open Fresh start &amp; healing</string>
     <!-- END W2 -->
 </resources>

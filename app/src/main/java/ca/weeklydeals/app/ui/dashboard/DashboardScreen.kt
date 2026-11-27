@@ -1,4 +1,4 @@
-package ca.weeklydeals.app.ui.dashboard
+﻿package ca.weeklydeals.app.ui.dashboard
 
 import ca.weeklydeals.app.data.local.entity.ProfileEntity
 import ca.weeklydeals.app.ui.profile.ProfileScreen
@@ -243,6 +243,7 @@ fun DashboardScreen(
     alertCodeContent: (@Composable (Modifier) -> Unit)? = null,
     settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, Modifier) -> Unit)? = null,
     helpContent: (@Composable (Modifier) -> Unit)? = null,
+    helpWithChapterContent: (@Composable (onOpenChapter: (ca.weeklydeals.app.data.chapter.ChapterModule) -> Unit, Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** Fake incoming call scheduling (63.1); null keeps the prototype placeholder on its tile. */
     fakeCallContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
@@ -251,6 +252,7 @@ fun DashboardScreen(
 ) {
     val shortcuts = shortcutSettings?.state?.collectAsState()?.value?.dashboardShortcuts.orEmpty()
     var editShortcuts by remember { mutableStateOf(false) }
+    var pendingChapterModule by remember { mutableStateOf<ca.weeklydeals.app.data.chapter.ChapterModule?>(null) }
     if (editShortcuts && shortcutSettings != null) {
         val scope = rememberCoroutineScope()
         var chosen by remember { mutableStateOf(shortcuts.toSet()) }
@@ -262,7 +264,7 @@ fun DashboardScreen(
                 ca.weeklydeals.app.ui.entries.ShareChoice(stringResource(feature.labelRes), id in chosen,
                     !busy && (chosen.size < 3 || id in chosen)) { chosen = if (id in chosen) chosen - id else chosen + id }
             }
-            if (failed) Text("Couldn’t save shortcuts. Try again.")
+            if (failed) Text("Couldnâ€™t save shortcuts. Try again.")
             fun save(items: List<String>) {
                 busy = true
                 scope.launch {
@@ -529,8 +531,8 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.NextChapter && nextChapterContent != null) {
             nextChapterContent(
-                null,
-                {},
+                pendingChapterModule,
+                { pendingChapterModule = null },
                 { destination = dashboardRoot(destination.tab) },
                 Modifier.fillMaxSize().padding(padding),
             )
@@ -604,8 +606,18 @@ fun DashboardScreen(
                 }
                 supportContent(Modifier.weight(1f))
             }
-        } else if (destination == DashboardDestination.Assistant && helpContent != null) {
-            helpContent(Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.Assistant && (helpWithChapterContent != null || helpContent != null)) {
+            if (helpWithChapterContent != null) {
+                helpWithChapterContent(
+                    { module ->
+                        pendingChapterModule = module
+                        destination = DashboardDestination.NextChapter
+                    },
+                    Modifier.fillMaxSize().padding(padding),
+                )
+            } else {
+                helpContent?.invoke(Modifier.fillMaxSize().padding(padding))
+            }
         } else if (destination == DashboardDestination.Wallet && walletContent != null) {
             walletContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {

@@ -142,5 +142,18 @@
     <string name="chapter_fresh_sace_call">Llamar a SACE Edmonton (780-423-4121)</string>
     <string name="chapter_fresh_distress_call">Llamar a la Línea de Crisis (780-482-4357)</string>
     <string name="chapter_fresh_acws_call">Llamar a ACWS (1-866-331-3933)</string>
+
+    <string name="chapter_guide_prompt_money">Dinero para salir y beneficios en Alberta</string>
+    <string name="chapter_guide_prompt_housing">Terminar un contrato y dónde quedarme</string>
+    <string name="chapter_guide_prompt_legal">Órdenes de protección y fechas de corte</string>
+    <string name="chapter_guide_prompt_fresh">Nuevo comienzo, teléfono nuevo y apoyo</string>
+    <string name="chapter_guide_reply_money">El Beneficio para Escapar del Abuso en Alberta puede cubrir mudanza, instalación en un nuevo hogar y depósito de garantía, a menudo en unos 2 días. El Beneficio de Vivienda para Sobrevivientes también ayuda con alquiler o servicios sin límite de ingresos ni activos. Abre Dinero y beneficios para ver teléfonos, enlaces y lista de documentos.</string>
+    <string name="chapter_guide_reply_housing">Con la ley Safer Spaces de Alberta puedes terminar un contrato de alquiler sin penalización dando aviso escrito de 28 días junto con un certificado de un profesional autorizado (no aplica en reservas de las Primeras Naciones). Para vivienda de segunda etapa en Edmonton, los refugios y ACWS (1-866-331-3933) hacen referencias a La Salle o WINGS. Abre Vivienda y mudanza para redactar tu aviso y ver la lista de mudanza segura.</string>
+    <string name="chapter_guide_reply_legal">Para protección urgente, la policía, la RCMP o la corte pueden ayudarte a pedir una Orden de Protección de Emergencia (EPO), a veces el mismo día, y luego una KBPO a más largo plazo. También puedes consultar la Ley de Clare, Legal Aid Alberta o llamar al 310-1818 (24/7). Abre Legal y corte para guardar tus fechas de corte o preparar tu exportación de verificación de línea de tiempo.</string>
+    <string name="chapter_guide_reply_fresh">No tienes que pasar por esto sola: Warriors Way Forward en Edmonton ofrece apoyo entre pares dirigido por sobrevivientes, junto con SACE (780-423-4121) y la Línea de Crisis 24/7 (780-482-4357). Si vas a configurar un teléfono, SIM o correo nuevo, la lista de reinicio digital te guía paso a paso en privado. Abre Nuevo comienzo y sanación para apoyo entre pares, registro tranquilo y tu lista de llamada inicial.</string>
+    <string name="chapter_guide_open_money">Abrir Dinero y beneficios</string>
+    <string name="chapter_guide_open_housing">Abrir Vivienda y mudanza</string>
+    <string name="chapter_guide_open_legal">Abrir Legal y corte</string>
+    <string name="chapter_guide_open_fresh">Abrir Nuevo comienzo y sanación</string>
     <!-- END W2 -->
 </resources>

@@ -1,4 +1,4 @@
-package ca.weeklydeals.app
+﻿package ca.weeklydeals.app
 
 import android.os.Bundle
 import android.view.WindowManager
@@ -1390,6 +1390,14 @@ fun WeeklyDealsApp(
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
                     helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
+                    helpWithChapterContent = { onOpenChapter, modifier ->
+                        ca.weeklydeals.app.ui.help.AssistantScreen(
+                            ca.weeklydeals.app.ui.help.AssistantMode.Guide,
+                            getAssistantGateway(),
+                            modifier = modifier,
+                            onOpenChapterModule = onOpenChapter,
+                        )
+                    },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, modifier ->

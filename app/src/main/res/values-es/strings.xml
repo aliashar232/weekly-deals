@@ -488,4 +488,7 @@
     <string name="codeword_choose_other">Elegir a otra persona</string>
     <string name="codeword_share_text">Hola %1$s. Quiero que tengamos una palabra clave. Si alguna vez te envío la palabra “%2$s”, significa que necesito ayuda y no puedo hablar con libertad. Por favor, pregunta por mí o llámame de una forma que parezca normal, y llama al 911 si crees que estoy en peligro. No respondas con la palabra y borra este mensaje después de leerlo.</string>
     <!-- END APPS6 -->
+    <!-- BEGIN APPS7 -->
+    <string name="capture_take_photo">Tomar una foto</string>
+    <!-- END APPS7 -->
 </resources>

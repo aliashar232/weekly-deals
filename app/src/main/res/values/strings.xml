@@ -488,4 +488,7 @@
     <string name="codeword_choose_other">Choose someone else</string>
     <string name="codeword_share_text">Hi %1$s. I would like us to have a code word. If I ever send you the word “%2$s”, it means I need help and can’t talk freely. Please check on me or call me in a way that seems normal, and call 911 if you think I’m in danger. Please don’t reply with the word, and delete this message after you read it.</string>
     <!-- END APPS6 -->
+    <!-- BEGIN APPS7 -->
+    <string name="capture_take_photo">Take a photo</string>
+    <!-- END APPS7 -->
 </resources>

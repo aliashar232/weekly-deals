@@ -186,6 +186,7 @@ fun DashboardScreen(
     documentsState: ca.weeklydeals.app.ui.documents.DocumentsUiState = ca.weeklydeals.app.ui.documents.DocumentsUiState(),
     pendingDocumentUri: android.net.Uri? = null,
     onPickDocument: (Boolean) -> Unit = {},
+    onTakeDocumentPhoto: (() -> Unit)? = null,
     onImportDocument: (android.net.Uri, ca.weeklydeals.app.data.local.entity.DocCategory, Boolean) -> Unit = { _, _, _ -> },
     onCreateDocumentInvite: () -> Unit = {},
     onAcceptDocumentInvite: (String) -> Unit = {},
@@ -503,7 +504,8 @@ fun DashboardScreen(
                 TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
                     onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
-                    onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f), onSaveRedacted)
+                    onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f), onSaveRedacted,
+                    onTakePhoto = onTakeDocumentPhoto)
             }
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
             Column(Modifier.fillMaxSize().padding(padding)) {

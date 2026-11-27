@@ -43,4 +43,11 @@ class DemoPersonasTest {
         assertEquals(CoverVariant.DEALS, DemoPersonas.script(DemoPersona.PREPARING).cover)
         assertEquals(CoverVariant.COMPANION, DemoPersonas.script(DemoPersona.AFTER).cover)
     }
+
+    @Test fun demoNotesPassTheTamperCheck() {
+        DemoPersona.entries.forEach { persona ->
+            val rows = DemoPersonas.noteRows(DemoPersonas.script(persona).notes, 1_800_000_000_000L)
+            assertTrue(persona.name, ca.weeklydeals.app.data.local.NoteHashChain.verifyChain(rows) is ca.weeklydeals.app.data.local.ChainVerification.Intact)
+        }
+    }
 }

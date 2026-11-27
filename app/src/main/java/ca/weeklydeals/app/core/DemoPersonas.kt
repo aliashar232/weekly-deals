@@ -106,9 +106,21 @@ object DemoPersonas {
     private val CHECKLIST_DONE = PreparationRepository.CHECKLIST_IDS
 
     /** Rows for [NoteRepository.restoreMissing], so entries keep their original (backdated) times. */
-    fun noteRows(notes: List<DemoNote>, nowMillis: Long): List<NoteEntity> = notes.map {
-        val at = nowMillis - it.daysAgo * DAY - (it.title.length % 7) * HOUR
-        NoteEntity(id = UUID.randomUUID().toString(), type = NoteType.NOTE, title = it.title, body = it.body, createdAt = at, updatedAt = at)
+    fun noteRows(notes: List<DemoNote>, nowMillis: Long): List<NoteEntity> {
+        // Oldest first, chained from the genesis value exactly like NoteRepository.create (#93), so the
+        // "Record intact" check passes for a demo story that starts on an empty journal (reset runs first).
+        var previous = ca.weeklydeals.app.data.local.NoteHashChain.GENESIS_HASH
+        return notes.sortedByDescending { it.daysAgo }.map {
+            val at = nowMillis - it.daysAgo * DAY - (it.title.length % 7) * HOUR
+            val iso = ca.weeklydeals.app.data.local.NoteHashChain.formatIso(at)
+            val canonical = ca.weeklydeals.app.data.local.NoteHashChain.canonicalContent(NoteType.NOTE, it.title, it.body)
+            val hash = ca.weeklydeals.app.data.local.NoteHashChain.computeHash(iso, previous, canonical)
+            NoteEntity(
+                id = UUID.randomUUID().toString(), type = NoteType.NOTE, title = it.title, body = it.body,
+                createdAt = at, updatedAt = at, createdAtIso = iso, previousChainHash = previous,
+                originalHash = hash, chainHash = hash, editedAtIso = null,
+            ).also { previous = hash }
+        }
     }
 
     private const val HOUR = 3_600_000L

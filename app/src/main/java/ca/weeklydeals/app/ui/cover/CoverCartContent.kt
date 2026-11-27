@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.res.stringResource
+import ca.weeklydeals.app.R
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +66,7 @@ internal fun CoverCartContent(
     onBrowse: () -> Unit,
     onCheckout: () -> Unit = {},
     onViewProduct: (String) -> Unit = {},
+    onShopLocal: (() -> Unit)? = null,
 ) {
     if (lines.isEmpty()) {
         Column(
@@ -120,6 +124,14 @@ internal fun CoverCartContent(
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DealsGreen),
         ) { Text("Check out on Amazon", fontWeight = FontWeight.SemiBold) }
+        if (onShopLocal != null) {
+            OutlinedButton(
+                onClick = onShopLocal,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 8.dp).testTag("shopLocalButton"),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, DealsGreen),
+            ) { Text(stringResource(R.string.instacart_shop_local), color = DealsGreen, fontWeight = FontWeight.SemiBold) }
+        }
         Text(
             "Sample discounts are fictional. Amazon.ca confirms the actual price before you pay.",
             color = DealsMuted,

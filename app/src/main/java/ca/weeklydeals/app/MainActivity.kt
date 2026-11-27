@@ -518,6 +518,8 @@ fun WeeklyDealsApp(
     // The Amazon page open in the private checkout browser, if any (#55).
     var checkoutUrl by remember { mutableStateOf<String?>(null) }
     val checkoutSession = remember { getCheckoutSession() }
+    // Optional Instacart handoff (#108); only offered when a key is configured at build time.
+    val instacartLinks = remember { ca.weeklydeals.app.data.cart.InstacartLinks(BuildConfig.INSTACART_API_KEY) }
     // The PIN chosen on Create Account, applied only once the account exists.
     var pendingPin by remember { mutableStateOf<String?>(null) }
     var showNotificationOffer by remember { mutableStateOf(false) }
@@ -1160,6 +1162,16 @@ fun WeeklyDealsApp(
                     onRemoveFromCart = { asin -> cartViewModel?.remove(asin) },
                     onCheckout = { lines -> checkoutUrl = AmazonLinks.cart(lines) },
                     onViewProduct = { asin -> checkoutUrl = AmazonLinks.product(asin) },
+                    onShopLocal = if (instacartLinks.isConfigured) { items ->
+                        scope.launch {
+                            val link = instacartLinks.shoppingListUrl(items)
+                            if (screen == Screen.Cover) {
+                                if (link != null) checkoutUrl = link
+                                else android.widget.Toast.makeText(context, context.getString(R.string.instacart_error), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        Unit
+                    } else null,
                     assistant = { close -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Shopping, getAssistantGateway(), signedIn, onClose = close) },
                 )
                 Screen.ResetPin -> Column(Modifier.fillMaxSize()) {

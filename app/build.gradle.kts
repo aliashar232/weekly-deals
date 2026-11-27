@@ -63,6 +63,19 @@ android {
         // Optional Google Places key for Nearby services (#48), from the ignored local.properties
         // (`places.apiKey=...`) or PLACES_API_KEY, never from the repository. Empty by default:
         // the app then uses OpenStreetMap's keyless Overpass API. See docs/saad/48.1-cloud-safeguards.md.
+        // Optional Instacart Developer Platform key (#108) for "Shop at a local store", from the
+        // ignored local.properties (`INSTACART_API_KEY=...`), a Gradle property or the environment,
+        // never from the repository. Empty by default: the cover then offers Amazon only.
+        buildConfigField(
+            "String",
+            "INSTACART_API_KEY",
+            quoted(
+                localProperties.getProperty("INSTACART_API_KEY")
+                    ?: providers.gradleProperty("INSTACART_API_KEY").orNull
+                    ?: providers.environmentVariable("INSTACART_API_KEY").orNull
+                    ?: "",
+            ),
+        )
         buildConfigField(
             "String",
             "PLACES_API_KEY",

@@ -161,5 +161,7 @@
     <string name="callout_no_sms">No se encontró ninguna app de mensajes en este teléfono.</string>
     <string name="callout_change_contact">Elegir a otra persona</string>
     <string name="callout_fake_call">Iniciar una llamada falsa</string>
+    <string name="instacart_shop_local">Comprar en una tienda local</string>
+    <string name="instacart_error">No se pudo abrir la página de la tienda. Revisa tu conexión e inténtalo de nuevo.</string>
     <!-- END W1 -->
 </resources>

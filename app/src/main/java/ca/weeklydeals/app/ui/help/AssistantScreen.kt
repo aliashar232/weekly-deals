@@ -15,7 +15,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ca.weeklydeals.app.BuildConfig
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.data.supportchat.GroqChatClient
 import ca.weeklydeals.app.data.chapter.ChapterModule
 import ca.weeklydeals.app.ui.theme.*
 import kotlinx.coroutines.CancellationException
@@ -50,6 +52,14 @@ fun AssistantScreen(
     var messages by remember { mutableStateOf(emptyList<AssistantMessage>()) }
     var error by remember { mutableStateOf<String?>(null) }
     val guide = mode == AssistantMode.Guide
+    var talking by remember { mutableStateOf(false) }
+    val talkAvailable = guide && BuildConfig.GROQ_API_KEY.isNotBlank() &&
+        BuildConfig.SUPPORT_CHAT_URL.isNotBlank() && BuildConfig.SUPPORT_CHAT_MODEL.isNotBlank()
+    if (talking && talkAvailable) {
+        val client = remember { GroqChatClient(BuildConfig.GROQ_API_KEY, BuildConfig.SUPPORT_CHAT_URL, BuildConfig.SUPPORT_CHAT_MODEL) }
+        TalkItThroughScreen(client, onUseOfflineGuide = { talking = false }, modifier = modifier)
+        return
+    }
 
     fun ask(text: String, topic: String? = null, localTopic: HelpTopic? = null) {
         if (busy || text.isBlank()) return
@@ -107,6 +117,14 @@ fun AssistantScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                if (talkAvailable) {
+                    Button(
+                        onClick = { talking = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("talkEntry"),
+                    ) { Text(stringResource(R.string.talk_entry)) }
+                    Text(stringResource(R.string.talk_entry_hint), style = MaterialTheme.typography.bodySmall, color = DealsMuted)
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (guide) {
                     val topics = listOf(Triple("Pairing a trusted contact", "pairing", HelpTopic.PAIRING), Triple("Messaging my contacts", "messages", HelpTopic.MESSAGES), Triple("Notes and incidents", "notes", HelpTopic.NOTES), Triple("Privacy and Quick Exit", "privacy", HelpTopic.PRIVACY))
                     topics.forEach { (label, topic, localTopic) ->

@@ -464,4 +464,10 @@
     <string name="readaloud_stop">Dejar de leer</string>
     <string name="readaloud_unavailable">La lectura en voz alta no está disponible en este teléfono</string>
     <!-- END APPS4 -->
+    <!-- BEGIN APPS5 -->
+    <string name="checkin_destination">¿A dónde vas? (opcional)</string>
+    <string name="checkin_destination_hint">Una etiqueta corta, como “casa de Maya”. Se queda en este teléfono.</string>
+    <string name="checkin_going_to">Voy a: %1$s</string>
+    <string name="checkin_battery_note">Si tu batería baja al 5% o menos, tus contactos de confianza reciben tu última ubicación conocida una sola vez.</string>
+    <!-- END APPS5 -->
 </resources>

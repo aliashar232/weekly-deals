@@ -8,6 +8,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.net.Uri
 import androidx.work.*
 import ca.weeklydeals.app.MainActivity
@@ -55,6 +57,7 @@ class AndroidCheckInScheduler(private val context: Context, private val clock: (
         // Persist fallbacks before registering alarms. Revoked exact-alarm access is recoverable,
         // but WorkManager's timing is approximate and is not advertised as an exact replacement.
         CheckInWork.schedule(context, plan, clock())
+        runCatching { CheckInWork.watchBattery(context, plan.id) }
         if (!canSchedule()) return
         val manager = alarms ?: return
         val deadline = intent(plan.id, false)
@@ -91,7 +94,17 @@ object CheckInWork {
     fun cancel(context: Context, id: String) {
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork(name(id, true)); manager.cancelUniqueWork(name(id, false))
+        manager.cancelUniqueWork(batteryName(id))
     }
+    private fun batteryName(id: String) = "check-in-$id-battery"
+    /** Checks the battery about every 15 minutes while a check-in is active (the system's shortest repeat). */
+    fun watchBattery(context: Context, id: String) {
+        val request = PeriodicWorkRequestBuilder<CheckInWorker>(15, TimeUnit.MINUTES)
+            .setInputData(workDataOf(ID to id, BATTERY to true))
+            .setInitialDelay(5, TimeUnit.MINUTES).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(batteryName(id), ExistingPeriodicWorkPolicy.REPLACE, request)
+    }
+    const val BATTERY = "battery"
     fun recover(context: Context) {
         WorkManager.getInstance(context).enqueueUniqueWork("check-in-recovery", ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<CheckInWorker>().setInputData(workDataOf(RECOVER to true)).build())
@@ -103,8 +116,14 @@ class CheckInWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result = try {
         val coordinator = (applicationContext as WeeklyDealsApplication).container.checkIns
         val id = inputData.getString(CheckInWork.ID)
-        val done = if (id == null) coordinator.recover() else coordinator.tick(id)
-        if (done) Result.success() else Result.retry()
+        if (inputData.getBoolean(CheckInWork.BATTERY, false)) {
+            val battery = BatteryLevel.read(applicationContext)
+            val ok = battery == null || coordinator.onBattery(battery.percent, battery.charging)
+            if (ok) Result.success() else Result.retry()
+        } else {
+            val done = if (id == null) coordinator.recover() else coordinator.tick(id)
+            if (done) Result.success() else Result.retry()
+        }
     } catch (e: CancellationException) { throw e }
       catch (_: Exception) { Result.retry() }
 }
@@ -132,5 +151,19 @@ class CheckInRestoreReceiver : BroadcastReceiver() {
     companion object {
         private val ACTIONS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
+    }
+}
+
+data class BatteryReading(val percent: Int, val charging: Boolean)
+
+/** Reads the current battery level from the sticky system broadcast. Nothing is stored. */
+object BatteryLevel {
+    fun read(context: Context): BatteryReading? {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return null
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return BatteryReading(level * 100 / scale, plugged)
     }
 }

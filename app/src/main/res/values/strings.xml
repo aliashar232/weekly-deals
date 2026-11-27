@@ -464,4 +464,10 @@
     <string name="readaloud_stop">Stop reading</string>
     <string name="readaloud_unavailable">Read aloud isn’t available on this phone</string>
     <!-- END APPS4 -->
+    <!-- BEGIN APPS5 -->
+    <string name="checkin_destination">Where are you going? (optional)</string>
+    <string name="checkin_destination_hint">A short label, like “Maya’s place”. It stays on this phone.</string>
+    <string name="checkin_going_to">Heading to: %1$s</string>
+    <string name="checkin_battery_note">If your battery drops to 5% or less, your trusted contacts get your last known location once.</string>
+    <!-- END APPS5 -->
 </resources>

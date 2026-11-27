@@ -122,9 +122,13 @@ fun NextChapterRoute(
             onBack = { activeModule = null },
             modifier = modifier,
         )
-        ChapterModule.LegalCourt -> PlaceholderChapterModule(
-            titleRes = R.string.chapter_legal_title,
-            introRes = R.string.chapter_legal_summary,
+        ChapterModule.LegalCourt -> LegalCourtScreen(
+            state = state,
+            upcomingCourtDates = repository.upcomingCourtDates(),
+            onToggleChecklist = repository::toggleChecklist,
+            onAddCourtDate = repository::addCourtDate,
+            onRemoveCourtDate = repository::removeCourtDate,
+            onPrepareEvidence = if (evidenceExportContent != null) ({ showEvidenceExport = true }) else null,
             onBack = { activeModule = null },
             modifier = modifier,
         )
@@ -177,7 +181,7 @@ private fun NextChapterHubScreen(
                 module = ChapterModule.LegalCourt,
                 titleRes = R.string.chapter_legal_title,
                 summaryRes = R.string.chapter_legal_summary,
-                checklistIds = emptyList(),
+                checklistIds = legalChecklistItems.map { it.id },
             ),
             ModuleTile(
                 module = ChapterModule.FreshStart,

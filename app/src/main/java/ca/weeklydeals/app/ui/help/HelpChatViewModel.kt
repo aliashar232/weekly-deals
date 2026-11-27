@@ -56,6 +56,14 @@ private data class HelpRule(
     val chapterModule: ChapterModule? = null,
 )
 
+/**
+ * Short keywords ("cat", "pet", "sos") must match a whole word, so "location" never reads as "cat".
+ * Longer keywords keep substring matching, which deliberate stems such as "allerg" rely on.
+ */
+internal fun keywordMatches(text: String, keyword: String): Boolean =
+    if (keyword.length <= 4) Regex("(^|[^\\p{L}])" + Regex.escape(keyword) + "($|[^\\p{L}])").containsMatchIn(text)
+    else text.contains(keyword)
+
 /** First match wins, so specific phrases come before broad words such as "code". */
 private val helpRules: List<HelpRule> = listOf(
     HelpRule(listOf("danger", "emergency help", "hurt", "scared", "peligro"), R.string.help_reply_emergency),
@@ -157,7 +165,7 @@ class LocalAppGuide : HelpReplyProvider {
             )
             null -> {
                 val normalized = question.lowercase(Locale.ROOT)
-                val match = helpRules.firstOrNull { rule -> rule.keywords.any(normalized::contains) }
+                val match = helpRules.firstOrNull { rule -> rule.keywords.any { keywordMatches(normalized, it) } }
                 if (match != null) {
                     HelpAnswer(textRes = match.replyRes, chapterModule = match.chapterModule)
                 } else {

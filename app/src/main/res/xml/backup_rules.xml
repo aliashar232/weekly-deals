@@ -29,4 +29,19 @@
     <exclude domain="root" path="no_backup/outbox.key" />
     <exclude domain="root" path="no_backup/trusted.key" />
     <exclude domain="sharedpref" path="message_key_material_v1.xml" />
+    <exclude domain="root" path="no_backup/gate_attempts.bin" />
+    <exclude domain="root" path="no_backup/gate_owner.bin" />
+    <exclude domain="root" path="no_backup/private_settings.bin" />
+    <exclude domain="root" path="no_backup/check_in.bin" />
+    <exclude domain="root" path="no_backup/codesign_session.bin" />
+    <exclude domain="root" path="no_backup/voice_pending" />
+    <exclude domain="root" path="no_backup/vosk-model-en" />
+    <exclude domain="file" path="chapter_state.bin" />
+    <exclude domain="file" path="docs" />
+    <exclude domain="sharedpref" path="display_prefs.xml" />
+    <exclude domain="sharedpref" path="tech_safety_checkup.xml" />
+    <exclude domain="sharedpref" path="deal_alerts.xml" />
+    <exclude domain="sharedpref" path="private_browser_session.xml" />
+    <exclude domain="sharedpref" path="resource_links_notice.xml" />
+    <exclude domain="sharedpref" path="fake_call_time.xml" />
 </full-backup-content>

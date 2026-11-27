@@ -127,11 +127,21 @@ fun SafetyPlanRoute(
         model.exportFinished(exportPlanPdf(resolver, uri, pdfTitle, latestSections))
         links.exportHandled()
     }
+    var showHandoffCard by remember { mutableStateOf(false) }
     when {
         state.loading -> CircularProgressIndicator(modifier.testTag("planLoading"))
         state.loadFailed -> Text(stringResource(R.string.safety_plan_load_failed), modifier)
-        state.showPlan -> MyPlanScreen(state, sections, model, links, call, modifier)
-        else -> SafetyPlanBuilder(state, model, links, call, modifier)
+        state.showPlan -> MyPlanScreen(state, sections, model, links, call, { showHandoffCard = true }, modifier)
+        else -> SafetyPlanBuilder(state, model, links, call, { showHandoffCard = true }, modifier)
+    }
+    if (showHandoffCard) {
+        val prefill = remember(state.plan, state.contacts) {
+            HandoffCardFormatter.prefillFromPlan(state.plan, state.contacts)
+        }
+        HandoffCardFullScreen(
+            initial = prefill,
+            onClose = { showHandoffCard = false },
+        )
     }
 }
 
@@ -158,6 +168,7 @@ private fun SafetyPlanBuilder(
     model: SafetyPlanViewModel,
     links: SafetyPlanLinks,
     onCall: (String) -> Unit,
+    onShowHandoffCard: () -> Unit,
     modifier: Modifier,
 ) {
     val step = state.step
@@ -201,6 +212,12 @@ private fun SafetyPlanBuilder(
                     ),
                 )
             }
+        }
+        OutlinedButton(
+            onClick = onShowHandoffCard,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("planShowHandoffCard"),
+        ) {
+            Text(stringResource(R.string.handoff_show_button))
         }
     }
 }
@@ -400,6 +417,7 @@ private fun MyPlanScreen(
     model: SafetyPlanViewModel,
     links: SafetyPlanLinks,
     onCall: (String) -> Unit,
+    onShowHandoffCard: () -> Unit,
     modifier: Modifier,
 ) {
     var confirmingExport by remember { mutableStateOf(false) }
@@ -431,6 +449,12 @@ private fun MyPlanScreen(
         }
         Button(onClick = { model.startEditing() }, modifier = Modifier.fillMaxWidth().testTag("planEdit")) {
             Text(stringResource(R.string.safety_plan_edit))
+        }
+        OutlinedButton(
+            onClick = onShowHandoffCard,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("planShowHandoffCard"),
+        ) {
+            Text(stringResource(R.string.handoff_show_button))
         }
         OutlinedButton(onClick = { confirmingExport = true }, modifier = Modifier.fillMaxWidth().testTag("planExport")) {
             Text(stringResource(R.string.safety_plan_export))

@@ -60,5 +60,31 @@
     <string name="tech_safety_step_lock_title">Screen lock known only to you</string>
     <string name="tech_safety_step_lock_why">Someone who knows your passcode or has their fingerprint added can unlock your phone directly.</string>
     <string name="tech_safety_step_lock_how">How to check: Open Security settings &gt; Screen lock and verify only your fingerprints or face are enrolled.</string>
+    <string name="handoff_show_button">Show my handoff card</string>
+    <string name="handoff_title">Advocate handoff card</string>
+    <string name="handoff_subtitle">Show this card or QR code to an advocate so you do not have to repeat your story.</string>
+    <string name="handoff_close">Close</string>
+    <string name="handoff_empty_card">Tap Edit details below to add only what feels safe to share.</string>
+    <string name="handoff_qr_header">ADVOCATE HANDOFF CARD</string>
+    <string name="handoff_qr_description">QR code of your advocate handoff card</string>
+    <string name="handoff_qr_caption">An advocate can scan this QR code to read your card text.</string>
+    <string name="handoff_edit_details">Edit details</string>
+    <string name="handoff_done_editing">Done editing</string>
+    <string name="handoff_clear_all">Clear everything</string>
+    <string name="handoff_field_name">First name or nickname</string>
+    <string name="handoff_field_contact">Safest way to contact me</string>
+    <string name="handoff_field_safe_times">Safe times</string>
+    <string name="handoff_field_needs">What I need</string>
+    <string name="handoff_field_languages">Languages</string>
+    <string name="handoff_field_accessibility">Accessibility needs</string>
+    <string name="handoff_field_note">One line for the advocate</string>
+    <string name="handoff_need_shelter">Shelter</string>
+    <string name="handoff_need_protection_order">Protection order</string>
+    <string name="handoff_need_money">Money</string>
+    <string name="handoff_need_housing">Housing</string>
+    <string name="handoff_need_counselling">Counselling</string>
+    <string name="handoff_need_children">Children</string>
+    <string name="handoff_need_pets">Pets</string>
+    <string name="handoff_privacy_note">Nothing you type leaves this phone.</string>
     <!-- END W3 -->
 </resources>

@@ -72,6 +72,8 @@
             android:name=".data.notifications.SoundAlertCancelReceiver"
             android:exported="false" />
         <receiver android:name=".data.checkin.CheckInAlarmReceiver" android:exported="false" />
+        <!-- Private reminders (#102): disguised unless companion mode is on when it fires. -->
+        <receiver android:name=".data.reminders.PrivateReminderReceiver" android:exported="false" />
         <receiver android:name=".data.checkin.CheckInRestoreReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

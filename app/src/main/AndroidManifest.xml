@@ -32,10 +32,17 @@
     <!-- Normal permission, no prompt: checks for a cell network before an SOS (47.2 simulated satellite). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Lets the mic button find the phone's on-device speech recognizer (backlog #49). -->
+    <!-- Lets the mic button find the phone's on-device speech recognizer (backlog #49) and
+         lets the Phone safety check (#96) resolve labels for Accessibility / Device Admin apps on Android 11+. -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
+        <intent>
+            <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
         </intent>
     </queries>
 

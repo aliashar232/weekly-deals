@@ -116,6 +116,7 @@ private enum class DashboardDestination(
     FakeCall(R.string.fake_call_title),
     Medical(R.string.preparation_medical_title, DashboardTab.Records),
     SafetyPlan(R.string.preparation_plan_title),
+    TechSafetyCheck(R.string.tech_safety_title),
     CheckIn(R.string.checkin_title),
 }
 
@@ -129,6 +130,7 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.alert_receipts_title, DashboardIcon.Messages, DashboardDestination.AlertReceipts),
     DashboardFeature(R.string.preparation_medical_title, DashboardIcon.Notes, DashboardDestination.Medical),
     DashboardFeature(R.string.preparation_plan_title, DashboardIcon.Notes, DashboardDestination.SafetyPlan),
+    DashboardFeature(R.string.tech_safety_title, DashboardIcon.Settings, DashboardDestination.TechSafetyCheck),
     DashboardFeature(R.string.checkin_title, DashboardIcon.Notes, DashboardDestination.CheckIn),
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
@@ -326,6 +328,7 @@ fun DashboardScreen(
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
                         DashboardDestination.Medical -> stringResource(R.string.preparation_medical_subtitle)
                         DashboardDestination.SafetyPlan -> stringResource(R.string.preparation_plan_subtitle)
+                        DashboardDestination.TechSafetyCheck -> stringResource(R.string.tech_safety_subtitle)
                         DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
                         DashboardDestination.Resources -> stringResource(R.string.hidden_root_find_local_support_f4f468)
                         DashboardDestination.NearbyServices ->
@@ -511,6 +514,14 @@ fun DashboardScreen(
                     onSaveCard = onSaveResourceCard,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        } else if (destination == DashboardDestination.TechSafetyCheck) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = { destination = dashboardRoot(destination.tab) },
+                    modifier = Modifier.testTag("techSafetyBackHome"),
+                ) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                ca.weeklydeals.app.ui.techsafety.TechSafetyRoute(Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.CheckIn) {
             Column(Modifier.fillMaxSize().padding(padding)) {

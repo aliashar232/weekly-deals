@@ -27,7 +27,8 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
     onImport: (Uri, DocCategory, Boolean) -> Unit, onCreateInvite: () -> Unit, onAcceptInvite: (String) -> Unit,
     onRefresh: () -> Unit, onShare: (String, DocumentCase?, List<DocumentTrustedContact>) -> Unit, onRevoke: (String) -> Unit,
     onPreview: (String) -> Unit, onPreviewShared: (SharedDocument) -> Unit, onClosePreview: () -> Unit,
-    modifier: Modifier = Modifier, onSaveRedacted: ((android.graphics.Bitmap) -> Unit)? = null) {
+    modifier: Modifier = Modifier, onSaveRedacted: ((android.graphics.Bitmap) -> Unit)? = null,
+    onTakePhoto: (() -> Unit)? = null) {
     var category by remember { mutableStateOf(DocCategory.OTHER) }
     var sensitive by remember { mutableStateOf(true) }
     var caseId by remember { mutableStateOf<String?>(null) }
@@ -80,6 +81,9 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onPick(false) }, enabled = !state.busy, modifier = Modifier.testTag("pickDocument")) { Text(stringResource(R.string.hidden_choose_file_eb7e)) }
                 Button(onClick = { onPick(true) }, enabled = !state.busy) { Text(stringResource(R.string.hidden_choose_photo_4a7e)) }
+                if (onTakePhoto != null) {
+                    Button(onClick = onTakePhoto, enabled = !state.busy, modifier = Modifier.testTag("takePhoto")) { Text(stringResource(R.string.capture_take_photo)) }
+                }
             }
             if (pendingUri != null) {
                 Text(selectedInfo)

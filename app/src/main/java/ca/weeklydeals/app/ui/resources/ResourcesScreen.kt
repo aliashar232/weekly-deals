@@ -7,7 +7,9 @@ import androidx.compose.ui.res.stringResource
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +40,8 @@ fun ResourcesScreen(
     onOpenWebsite: ((String) -> Unit)? = null,
 ) {
     var openOnly by remember { mutableStateOf(false) }
-    var campusOnly by remember { mutableStateOf(false) }
+    var showSignal by remember { mutableStateOf(false) }
+    var need by remember { mutableStateOf<Need?>(null) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -48,7 +51,7 @@ fun ResourcesScreen(
     }
     val displayed = state.directory.filter {
         (!openOnly || ResourceHours.status(it, now) == Availability.OPEN) &&
-            (!campusOnly || it.category == ResourceCategory.CAMPUS)
+            (need == null || ResourceNeedFilter.matches(it, need!!))
     }
     val context = LocalContext.current
     val localPrivateBrowser = LocalPrivateBrowser.current
@@ -60,6 +63,10 @@ fun ResourcesScreen(
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
+    if (showSignal) {
+        SignalForHelpScreen(onClose = { showSignal = false }, modifier = modifier)
+        return
+    }
     inlineBrowserUrl?.let { url ->
         PrivateBrowserScreen(
             url = url,
@@ -141,6 +148,9 @@ fun ResourcesScreen(
                 Text(if (state.isRefreshing) stringResource(R.string.hidden_refreshing) else stringResource(R.string.hidden_refresh_directory_bbec))
             }
             state.refreshMessage?.let { Text(it.asString(), color = DealsMuted, modifier = Modifier.testTag("resourcesRefreshMessage")) }
+            OutlinedButton(onClick = { showSignal = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("openSignalForHelp")) {
+                Text(stringResource(R.string.signal_open))
+            }
             if (notice.isNotEmpty()) Text(notice)
             linkError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
         }
@@ -180,8 +190,13 @@ fun ResourcesScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = openOnly, onClick = { now = Instant.now(); openOnly = !openOnly },
                         label = { Text(stringResource(R.string.resources_open_now)) }, modifier = Modifier.testTag("resourcesOpenNow"))
-                    FilterChip(selected = campusOnly, onClick = { campusOnly = !campusOnly },
-                        label = { Text(stringResource(R.string.resources_category_campus)) }, modifier = Modifier.testTag("resourcesCampusFilter"))
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Need.entries.forEach { option ->
+                        FilterChip(selected = need == option, onClick = { need = if (need == option) null else option },
+                            label = { Text(stringResource(option.labelRes)) },
+                            modifier = Modifier.testTag(if (option == Need.Campus) "resourcesCampusFilter" else "resourcesNeed-" + option.name))
+                    }
                 }
                 if (openOnly) Text(stringResource(R.string.resources_open_now_notice), color = DealsMuted)
             }
@@ -193,7 +208,7 @@ fun ResourcesScreen(
             } else {
                 if (displayed.isEmpty()) item { Text(stringResource(R.string.resources_none_open)) }
                 ResourceCategory.entries.forEach { category ->
-                    val group = displayed.filter { it.category == category }.sortedBy { it.name.lowercase() }
+                    val group = ResourceNeedFilter.sortOpenFirst(displayed.filter { it.category == category }, now)
                     if (group.isNotEmpty()) {
                         item(key = "category-" + category.name) {
                             Text(category.label(), color = DealsGreen, fontWeight = FontWeight.SemiBold,

@@ -15,6 +15,7 @@ data class CheckInPlan(
     val id: String, val owner: String, val startedAt: Long, val dueAt: Long,
     val remindAt: Long, val note: String, val location: LocationReading?,
     val reminded: Boolean = false, val phase: CheckInPhase = CheckInPhase.ACTIVE,
+    val destination: String = "", val lowBatteryAlerted: Boolean = false,
 ) {
     override fun toString() = "CheckInPlan(<private>)"
 }
@@ -50,8 +51,8 @@ class CheckInCoordinator(
     private val mutableState = MutableStateFlow<CheckInPlan?>(null)
     val state = mutableState.asStateFlow()
 
-    suspend fun start(minutes: Int, note: String) = locked {
-        require(minutes in 1..1440 && note.length <= MAX_NOTE)
+    suspend fun start(minutes: Int, note: String, destination: String = "") = locked {
+        require(minutes in 1..1440 && note.length <= MAX_NOTE && destination.length <= MAX_DESTINATION)
         check(scheduler.canSchedule()) { "Alarms and reminders access is needed." }
         val uid = checkNotNull(owner()) { "Sign in first." }
         val old = ownedPlan()
@@ -61,7 +62,8 @@ class CheckInCoordinator(
         val now = clock()
         val duration = minutes * 60_000L
         val plan = CheckInPlan(newId(), uid, now, now + duration,
-            now + duration - minOf(60_000L, duration / 2), note.trim(), location)
+            now + duration - minOf(60_000L, duration / 2), note.trim(), location,
+            destination = destination.trim())
         storage.write(plan)
         try { scheduler.schedule(plan) }
         catch (e: Exception) {
@@ -122,6 +124,22 @@ class CheckInCoordinator(
         mutableState.value = null
     }
 
+    /**
+     * Low-battery alert: while a check-in is active and the phone is not charging, a level at or
+     * below [LOW_BATTERY_PERCENT] sends the last-location alert once. Returns false when the alert
+     * could not be queued yet, so the caller can try again.
+     */
+    suspend fun onBattery(percent: Int, charging: Boolean): Boolean = locked {
+        val plan = ownedPlan() ?: return@locked true
+        if (plan.phase != CheckInPhase.ACTIVE || plan.lowBatteryAlerted || charging || percent !in 0..LOW_BATTERY_PERCENT) {
+            return@locked true
+        }
+        // A separate id from the missed-check-in alert, so the two never suppress each other.
+        if (!queueSos(plan.id + "-battery", plan.location, plan.owner)) return@locked false
+        save(plan.copy(lowBatteryAlerted = true))
+        true
+    }
+
     private suspend fun process(plan: CheckInPlan): Boolean {
         if (clock() >= plan.dueAt) {
             reminder.hide()
@@ -148,5 +166,9 @@ class CheckInCoordinator(
     private fun save(plan: CheckInPlan) { storage.write(plan); mutableState.value = plan }
     private fun stop(id: String) { runCatching { scheduler.cancel(id) }; reminder.hide() }
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
-    companion object { const val MAX_NOTE = 240 }
+    companion object {
+        const val MAX_NOTE = 240
+        const val MAX_DESTINATION = 60
+        const val LOW_BATTERY_PERCENT = 5
+    }
 }

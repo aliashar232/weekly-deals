@@ -46,10 +46,12 @@ fun CheckInRoute(coordinator: CheckInCoordinator, onOpenLocation: () -> Unit, mo
     val plan by coordinator.state.collectAsStateWithLifecycle()
     var minutes by remember { mutableStateOf("15") }
     var note by remember { mutableStateOf("") }
+    var destination by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lastBatteryCheck by remember { mutableLongStateOf(0L) }
     fun canAlarm() = context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
     fun canNotify(): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
@@ -80,6 +82,12 @@ fun CheckInRoute(coordinator: CheckInCoordinator, onOpenLocation: () -> Unit, mo
                 try { if (!coordinator.tick(current.id)) error = R.string.checkin_queue_retry }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { error = R.string.checkin_queue_retry }
+            }
+            if (current?.phase == CheckInPhase.ACTIVE && now - lastBatteryCheck >= 60_000) {
+                lastBatteryCheck = now
+                ca.weeklydeals.app.data.checkin.BatteryLevel.read(context)?.let {
+                    runCatching { coordinator.onBattery(it.percent, it.charging) }
+                }
             }
             delay(1000)
         }
@@ -123,7 +131,9 @@ fun CheckInRoute(coordinator: CheckInCoordinator, onOpenLocation: () -> Unit, mo
             Text(stringResource(R.string.checkin_due, format.format(Date(current.dueAt))))
             val seconds = ((current.dueAt - now).coerceAtLeast(0) + 999) / 1000
             Text("${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.displaySmall, modifier = Modifier.testTag("checkInCountdown"))
+            if (current.destination.isNotEmpty()) Text(stringResource(R.string.checkin_going_to, current.destination), Modifier.testTag("checkInDestination"))
             if (current.note.isNotEmpty()) Text(current.note, Modifier.testTag("checkInPrivateNote"))
+            Text(stringResource(R.string.checkin_battery_note), color = DealsMuted, style = MaterialTheme.typography.bodySmall)
             Text(current.location?.let { stringResource(R.string.checkin_location_time, format.format(Date(it.recordedAt))) }
                 ?: stringResource(R.string.checkin_no_location), color = DealsMuted)
             Button(onClick = { action { if (!coordinator.checkIn()) error = R.string.checkin_too_late } }, enabled = !busy,
@@ -149,10 +159,13 @@ fun CheckInRoute(coordinator: CheckInCoordinator, onOpenLocation: () -> Unit, mo
                 label = { Text(stringResource(R.string.checkin_duration)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy,
                 supportingText = { Text(stringResource(R.string.checkin_duration_hint)) }, modifier = Modifier.fillMaxWidth().testTag("checkInMinutes"))
+            OutlinedTextField(destination, { destination = it.take(CheckInCoordinator.MAX_DESTINATION) },
+                label = { Text(stringResource(R.string.checkin_destination)) }, enabled = !busy, singleLine = true,
+                supportingText = { Text(stringResource(R.string.checkin_destination_hint)) }, modifier = Modifier.fillMaxWidth().testTag("checkInDestinationInput"))
             OutlinedTextField(note, { note = it.take(CheckInCoordinator.MAX_NOTE) },
                 label = { Text(stringResource(R.string.checkin_note)) }, enabled = !busy, minLines = 2,
                 supportingText = { Text(stringResource(R.string.checkin_note_hint)) }, modifier = Modifier.fillMaxWidth().testTag("checkInNote"))
-            Button(onClick = { action { coordinator.start(minutes.toInt(), note); note = "" } },
+            Button(onClick = { action { coordinator.start(minutes.toInt(), note, destination); note = ""; destination = "" } },
                 enabled = alarms && !busy && minutes.toIntOrNull()?.let { it in 1..1440 } == true,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("checkInStart")) { Text(stringResource(R.string.checkin_start)) }
         }

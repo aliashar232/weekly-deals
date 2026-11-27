@@ -492,6 +492,22 @@ fun WeeklyDealsApp(
     var chatOperationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var pendingDocumentUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingDocumentUri = uri }
+    // "Take a photo": the camera app writes to a private cache file that is deleted after import (#117).
+    val captureContext = androidx.compose.ui.platform.LocalContext.current
+    var captureFile by remember { mutableStateOf<java.io.File?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val file = captureFile
+        if (taken && file != null) {
+            pendingDocumentUri = ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)
+        } else {
+            ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
+            captureFile = null
+        }
+    }
+    fun clearCapture() {
+        ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
+        captureFile = null
+    }
     // Both pickers leave the app, so their results wait here for the next unlock (#52).
     var pendingPlanContact by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingPlanExport by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -576,6 +592,7 @@ fun WeeklyDealsApp(
         if (screen == Screen.Admin || screen == Screen.SupportInbox) authViewModel.signOut()
         archiveLabels = emptyMap()
         pendingDocumentUri = null
+        clearCapture()
         pendingPlanContact = null
         pendingPlanExport = null
         chatOperationJob?.cancel()
@@ -1425,7 +1442,14 @@ fun WeeklyDealsApp(
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
-                    onImportDocument = { uri, category, sensitive -> documentModel?.import(uri, category, sensitive) { pendingDocumentUri = null } },
+                    onTakeDocumentPhoto = {
+                        clearCapture()
+                        val file = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
+                        captureFile = file
+                        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
+                            .onFailure { clearCapture() }
+                    },
+                    onImportDocument = { uri, category, sensitive -> documentModel?.import(uri, category, sensitive) { pendingDocumentUri = null; clearCapture() } },
                     onCreateDocumentInvite = { documentModel?.createInvite() },
                     onAcceptDocumentInvite = { documentModel?.acceptInvite(it) },
                     onRefreshDocuments = { documentModel?.refresh() },
@@ -1499,6 +1523,12 @@ fun WeeklyDealsApp(
                         ca.weeklydeals.app.ui.callout.CallMeOutRoute(
                             getContactRepository = getContactRepository,
                             onStartFakeCall = if (fakeCall != null) openFakeCall else null,
+                            modifier = modifier,
+                        )
+                    },
+                    codeWordContent = { modifier ->
+                        ca.weeklydeals.app.ui.codeword.CodeWordRoute(
+                            getContactRepository = getContactRepository,
                             modifier = modifier,
                         )
                     },

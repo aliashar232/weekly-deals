@@ -459,4 +459,9 @@
     <string name="signal_if_yesno">Ask yes or no questions, so they can answer safely.</string>
     <string name="signal_if_911">If they are in danger, call 911.</string>
     <!-- END APPS3 -->
+    <!-- BEGIN APPS4 -->
+    <string name="readaloud_start">Read aloud</string>
+    <string name="readaloud_stop">Stop reading</string>
+    <string name="readaloud_unavailable">Read aloud isn’t available on this phone</string>
+    <!-- END APPS4 -->
 </resources>

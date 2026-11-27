@@ -110,6 +110,9 @@ internal fun ChapterModuleScaffold(
                             style = MaterialTheme.typography.bodyMedium,
                             color = DealsText,
                         )
+                        ca.weeklydeals.app.ui.components.ReadAloudButton(
+                            stringResource(titleRes) + ". " + stringResource(introRes),
+                        )
                     }
                 }
             }

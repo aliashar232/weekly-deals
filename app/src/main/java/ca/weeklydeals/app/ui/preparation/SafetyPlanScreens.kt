@@ -3,6 +3,7 @@ package ca.weeklydeals.app.ui.preparation
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,11 +129,23 @@ fun SafetyPlanRoute(
         links.exportHandled()
     }
     var showHandoffCard by remember { mutableStateOf(false) }
-    when {
-        state.loading -> CircularProgressIndicator(modifier.testTag("planLoading"))
-        state.loadFailed -> Text(stringResource(R.string.safety_plan_load_failed), modifier)
-        state.showPlan -> MyPlanScreen(state, sections, model, links, call, { showHandoffCard = true }, modifier)
-        else -> SafetyPlanBuilder(state, model, links, call, { showHandoffCard = true }, modifier)
+    val readText = if (state.showPlan) {
+        sections.joinToString(". ") { section -> section.title + ". " + section.lines.joinToString(". ") }
+    } else {
+        stringResource(stepText(state.step).prompt)
+    }
+    Column(modifier) {
+        if (!state.loading && !state.loadFailed) {
+            ca.weeklydeals.app.ui.components.ReadAloudButton(readText, Modifier.padding(horizontal = 20.dp))
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                state.loading -> CircularProgressIndicator(Modifier.testTag("planLoading"))
+                state.loadFailed -> Text(stringResource(R.string.safety_plan_load_failed))
+                state.showPlan -> MyPlanScreen(state, sections, model, links, call, { showHandoffCard = true }, Modifier)
+                else -> SafetyPlanBuilder(state, model, links, call, { showHandoffCard = true }, Modifier)
+            }
+        }
     }
     if (showHandoffCard) {
         val prefill = remember(state.plan, state.contacts) {

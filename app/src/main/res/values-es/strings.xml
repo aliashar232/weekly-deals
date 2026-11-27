@@ -459,4 +459,9 @@
     <string name="signal_if_yesno">Haz preguntas de sí o no, para que pueda responder con seguridad.</string>
     <string name="signal_if_911">Si está en peligro, llama al 911.</string>
     <!-- END APPS3 -->
+    <!-- BEGIN APPS4 -->
+    <string name="readaloud_start">Leer en voz alta</string>
+    <string name="readaloud_stop">Dejar de leer</string>
+    <string name="readaloud_unavailable">La lectura en voz alta no está disponible en este teléfono</string>
+    <!-- END APPS4 -->
 </resources>

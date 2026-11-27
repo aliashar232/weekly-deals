@@ -237,7 +237,8 @@ class ResourceRepositoryTest {
         val defaults = repository.observeDirectory().first()
         val ids = defaults.map { it.id }
         assertEquals("Duplicate default IDs found", ids.size, ids.distinct().size)
-        assertEquals(19, defaults.size)
+        assertEquals(21, defaults.size)
+        assertEquals("Ontario-only line must not ship in an Alberta directory", null, defaults.firstOrNull { it.id == "default-awh" })
 
         val byId = defaults.associateBy { it.id }
         assertEquals("1-866-331-3933", byId["default-acws"]?.phone)
@@ -250,6 +251,9 @@ class ResourceRepositoryTest {
         assertEquals("211", byId["default-211"]?.phone)
         assertEquals("https://warriorswayforward.ca/", byId["default-warriors-way-forward"]?.website)
         assertEquals("911", byId["default-911"]?.phone)
+        assertEquals("1-866-403-8000", byId["default-ab-sexual-violence"]?.phone)
+        assertEquals("1-855-443-5722", byId["default-ab-abuse-helpline"]?.phone)
+        assertEquals("780-423-4567", byId["default-eps-nonemergency"]?.phone)
 
         val campus = repository.observeByCategory(ResourceCategory.CAMPUS).first()
         assertEquals(
@@ -260,5 +264,12 @@ class ResourceRepositoryTest {
         assertEquals(null, byId["default-macewan-osvper"]?.phone)
         assertTrue(byId["default-macewan-osvper"]?.address?.contains("osvper@macewan.ca") == true)
         assertEquals(null, byId["default-macewan-wellness"]?.phone)
+    }
+
+    @Test
+    fun `retired defaults are removed on seeding but personal entries stay`() = runTest {
+        db.resourceDao.insert(ca.weeklydeals.app.data.local.entity.ResourceEntity(id = "default-awh", name = "Old", category = ResourceCategory.HOTLINE, phone = "1-866-863-0511", source = ResourceSource.DEFAULT))
+        repository.seedDefaults()
+        assertEquals(null, repository.get("default-awh"))
     }
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #122 Safe places on the Nearby map -->
+    <string name="night_extras_nearby_filter_safe_places">Safe places</string>
+    <string name="night_extras_nearby_safe_place">Safe place to wait</string>
+    <string name="night_extras_nearby_unnamed_safe_place">Safe place (no name listed)</string>
+
+    <!-- #123 Shake to record -->
+    <string name="night_extras_shake_title">Shake to start a private voice note</string>
+    <string name="night_extras_shake_detail">While this app is open, a firm shake starts an encrypted voice note. It stops when you tap Stop, after 2 minutes, or when the app locks.</string>
+    <string name="night_extras_shake_legal">Recording someone in Canada is legal when you are part of the conversation. Ask an advocate how to use recordings.</string>
+    <string name="night_extras_shake_mic_needed">Microphone access is needed. Turning this on will ask for it.</string>
+    <string name="night_extras_shake_mic_denied">Microphone access was not allowed, so shake recording stays off. You can allow it in your phone settings.</string>
+    <string name="night_extras_shake_recording">Recording %1$s</string>
+    <string name="night_extras_shake_stop">Stop</string>
+    <string name="night_extras_shake_saved">Voice note saved in Documents</string>
+    <string name="night_extras_shake_failed">Voice note could not be saved</string>
+</resources>

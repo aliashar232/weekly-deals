@@ -6,8 +6,11 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** The two kinds of place the Nearby services map shows (backlog 48.3). */
-enum class NearbyCategory { HOSPITAL, POLICE }
+/**
+ * The kinds of place the Nearby services map shows (backlog 48.3, #122). Stored by name in the
+ * encrypted cache, so new entries need no migration.
+ */
+enum class NearbyCategory { HOSPITAL, POLICE, SAFE_PLACE }
 
 /**
  * One hospital or police station near the survivor (backlog #48). Public directory data, but

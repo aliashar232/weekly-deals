@@ -123,6 +123,7 @@ val DealsIsDark: Boolean @Composable @ReadOnlyComposable get() = MaterialTheme.c
 /** Nearby services (#48): hospital dots match the red map markers, police the azure ones. */
 val DealsHospital: Color @Composable @ReadOnlyComposable get() = if (DealsIsDark) Color(0xFFFF8A80) else Color(0xFFC62828)
 val DealsPolice: Color @Composable @ReadOnlyComposable get() = if (DealsIsDark) Color(0xFF8AB4F8) else Color(0xFF1A56B8)
+val DealsSafePlace: Color @Composable @ReadOnlyComposable get() = if (DealsIsDark) Color(0xFF81C995) else Color(0xFF1E7B3A)
 
 private val DealsTypography = Typography(
     headlineLarge = TextStyle(

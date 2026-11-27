@@ -25,4 +25,13 @@ class CourtDateRemindersTest {
         assertNotEquals(CourtDateReminders.reminderId("abc"), CourtDateReminders.reminderId("abd"))
         assertTrue(CourtDateReminders.reminderId("x") >= 7_000_000_000L)
     }
+
+    @Test fun eraseCancelsEveryCourtDateReminder() {
+        val state = ca.weeklydeals.app.data.chapter.ChapterState(courtDates = listOf(
+            ca.weeklydeals.app.data.chapter.CourtDateItem("a", "2026-12-10", "x"),
+            ca.weeklydeals.app.data.chapter.CourtDateItem("b", "2026-12-11", "y"),
+        ))
+        assertEquals(listOf(CourtDateReminders.reminderId("a"), CourtDateReminders.reminderId("b")), CourtDateReminders.idsToCancel(state))
+        assertTrue(CourtDateReminders.idsToCancel(ca.weeklydeals.app.data.chapter.ChapterState()).isEmpty())
+    }
 }

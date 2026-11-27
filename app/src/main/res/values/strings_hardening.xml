@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hardening_reminder_companion">Reminder: you have something scheduled tomorrow</string>
+</resources>

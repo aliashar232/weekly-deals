@@ -17,10 +17,10 @@ import ca.weeklydeals.app.data.weather.CoverVariantStore
  * Private reminders (story #102): court dates, benefit deadlines and other after-leaving dates.
  *
  * The encrypted database is closed while the app is locked, so the alarm cannot read the real
- * label when it fires. By default the notification shows only a grocery-style line from
- * [ReminderWording]. The real label is passed along only when the survivor has turned on
- * companion mode (#103), and it is shown only if companion mode is still on when the alarm fires;
- * anyone who brings the disguise back gets the grocery wording again.
+ * label when it fires, and the label is never put in the PendingIntent either (an alarm entry can
+ * be read by other tools on the phone). The notification shows a grocery-style line from
+ * [ReminderWording], or, when companion mode is on at fire time, one neutral line that says
+ * something is scheduled without saying what.
  */
 object ReminderWording {
     val disguised = listOf(
@@ -29,9 +29,9 @@ object ReminderWording {
         "Your weekly basket is waiting",
     )
 
-    /** What the notification says. [companion] is the cover at fire time, not at scheduling time. */
-    fun text(id: Long, label: String?, companion: Boolean): String =
-        if (companion && !label.isNullOrBlank()) label.trim().take(MAX_LABEL)
+    /** What the notification says. [companion] is the cover at fire time; [companionText] is the neutral localized line. */
+    fun text(id: Long, companion: Boolean, companionText: String): String =
+        if (companion) companionText
         else disguised[Math.floorMod(id, disguised.size.toLong()).toInt()]
 
     /** The default time to remind: 9:00 the day before [eventMillis] (local), never in the past. */
@@ -52,28 +52,25 @@ class PrivateReminderScheduler(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
     /** Schedules (or replaces) reminder [id]. Inexact on purpose: no exact-alarm permission needed. */
-    fun schedule(id: Long, atMillis: Long, label: String?) {
-        val companion = coverStore(context).get() == CoverVariant.COMPANION
-        alarms?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(id, if (companion) label else null))
+    fun schedule(id: Long, atMillis: Long) {
+        alarms?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(id))
     }
 
     fun cancel(id: Long) {
-        alarms?.cancel(pending(id, null))
+        alarms?.cancel(pending(id))
     }
 
-    private fun pending(id: Long, label: String?): PendingIntent {
+    private fun pending(id: Long): PendingIntent {
         val intent = Intent(context, PrivateReminderReceiver::class.java)
             .setAction(ACTION)
             .setData(android.net.Uri.parse("reminder://$id"))
             .putExtra(EXTRA_ID, id)
-        if (label != null) intent.putExtra(EXTRA_LABEL, label)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     companion object {
         const val ACTION = "ca.weeklydeals.app.REMINDER"
         const val EXTRA_ID = "id"
-        const val EXTRA_LABEL = "label"
         fun coverStore(context: Context) =
             CoverVariantStore(context.getSharedPreferences(CoverVariantStore.PREFS_NAME, Context.MODE_PRIVATE))
     }
@@ -86,7 +83,9 @@ class PrivateReminderReceiver : BroadcastReceiver() {
         if (!manager.areNotificationsEnabled()) return
         val id = intent.getLongExtra(PrivateReminderScheduler.EXTRA_ID, 0L)
         val companion = PrivateReminderScheduler.coverStore(context).get() == CoverVariant.COMPANION
-        val text = ReminderWording.text(id, intent.getStringExtra(PrivateReminderScheduler.EXTRA_LABEL), companion)
+        // After a data erase there is no PIN file: stay silent if an old alarm still fires.
+        if (!java.io.File(context.noBackupFilesDir, ca.weeklydeals.app.data.crypto.KeyManager.GATE_FILE_NAME).exists()) return
+        val text = ReminderWording.text(id, companion, context.getString(R.string.hardening_reminder_companion))
         manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             context, 0,

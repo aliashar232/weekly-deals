@@ -872,6 +872,12 @@ class AppContainer(private val context: Context) {
         // Cloud data, including the shared position, is deleted first (13.3); stop the updates too.
         runCatching { LocationSharingService.stop(context) }
         cancelSoundAlert()
+        // Court-date reminders can only be listed while the chapter state is readable, so cancel them before locking.
+        runCatching {
+            val scheduler = ca.weeklydeals.app.data.reminders.PrivateReminderScheduler(context)
+            chapter?.state?.value?.let { ca.weeklydeals.app.data.reminders.CourtDateReminders.idsToCancel(it) }
+                ?.forEach { scheduler.cancel(it) }
+        }
         runCatching { checkIns.clear() } // The eraser below still removes a damaged timer file/key.
         lock()
         LocalDataEraser(

@@ -13,27 +13,25 @@ class ReminderWordingTest {
     private val zone = ZoneId.of("America/Edmonton")
     private fun at(y: Int, m: Int, d: Int, h: Int) = LocalDateTime.of(y, m, d, h, 0).atZone(zone).toInstant().toEpochMilli()
 
+    private val neutral = "Reminder: you have something scheduled tomorrow"
+
     @Test fun disguisedByDefault() {
-        val text = ReminderWording.text(7, "Court: protection order hearing", companion = false)
+        val text = ReminderWording.text(7, companion = false, companionText = neutral)
         assertTrue(text in ReminderWording.disguised)
-        assertFalse(text.contains("Court"))
     }
 
-    @Test fun realLabelOnlyInCompanionMode() {
-        assertEquals("Court: protection order hearing", ReminderWording.text(7, " Court: protection order hearing ", companion = true))
-    }
-
-    @Test fun companionWithoutLabelStaysNeutral() {
-        assertTrue(ReminderWording.text(3, null, companion = true) in ReminderWording.disguised)
-        assertTrue(ReminderWording.text(3, "  ", companion = true) in ReminderWording.disguised)
+    @Test fun companionModeShowsOnlyTheNeutralLine() {
+        assertEquals(neutral, ReminderWording.text(7, companion = true, companionText = neutral))
     }
 
     @Test fun negativeIdsStillPickAPhrase() {
-        assertTrue(ReminderWording.text(-5, null, companion = false) in ReminderWording.disguised)
+        assertTrue(ReminderWording.text(-5, companion = false, companionText = neutral) in ReminderWording.disguised)
     }
 
-    @Test fun longLabelsAreCut() {
-        assertEquals(ReminderWording.MAX_LABEL, ReminderWording.text(1, "x".repeat(200), companion = true).length)
+    @Test fun wordingApiHasNoLabelParameter() {
+        // The real label must never reach the notification or the PendingIntent.
+        val m = ReminderWording::class.java.methods.first { it.name == "text" }
+        assertEquals(listOf(Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, String::class.java), m.parameterTypes.toList())
     }
 
     @Test fun remindsAtNineTheDayBefore() {

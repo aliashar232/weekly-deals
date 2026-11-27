@@ -117,6 +117,7 @@ fun AssistantScreen(
                         R.string.chapter_guide_prompt_housing to HelpTopic.CHAPTER_HOUSING,
                         R.string.chapter_guide_prompt_legal to HelpTopic.CHAPTER_LEGAL,
                         R.string.chapter_guide_prompt_fresh to HelpTopic.CHAPTER_FRESH,
+                        R.string.chapter_guide_prompt_children_pets to HelpTopic.CHAPTER_CHILDREN_PETS,
                     )
                     chapterTopics.forEach { (labelRes, localTopic) ->
                         val label = stringResource(labelRes)
@@ -145,6 +146,7 @@ fun AssistantScreen(
                                     ChapterModule.HousingMoving -> R.string.chapter_guide_open_housing
                                     ChapterModule.LegalCourt -> R.string.chapter_guide_open_legal
                                     ChapterModule.FreshStart -> R.string.chapter_guide_open_fresh
+                                    ChapterModule.ChildrenPets -> R.string.chapter_guide_open_children_pets
                                 }
                                 OutlinedButton(
                                     onClick = { onOpenChapterModule(targetModule) },

@@ -155,5 +155,35 @@
     <string name="chapter_guide_open_housing">Abrir Vivienda y mudanza</string>
     <string name="chapter_guide_open_legal">Abrir Legal y corte</string>
     <string name="chapter_guide_open_fresh">Abrir Nuevo comienzo y sanación</string>
+    <string name="chapter_guide_prompt_children_pets">Planificar con seguridad para hijos y mascotas</string>
+    <string name="chapter_guide_reply_children_pets">Mantener seguros a tus hijos y mascotas es parte importante de planificar tu salida. Actualiza las listas de recogida en la escuela o guardería, guarda copias de órdenes de custodia o crianza en Documentos, lleva la identificación, tarjeta de salud y medicamentos de tus hijos, y practica una palabra clave sencilla juntos. Para mascotas, pregunta en tu refugio sobre opciones que acepten mascotas —Edmonton Humane Society y Alberta SPCA también pueden conocer opciones de cuidado temporal— y reúne registros veterinarios, vacunas y comprobante de propiedad. Abre Hijos y mascotas para ver listas y consejos.</string>
+    <string name="chapter_guide_open_children_pets">Abrir Hijos y mascotas</string>
+
+    <string name="chapter_children_title">Hijos y mascotas</string>
+    <string name="chapter_children_summary">Listas de recogida escolar, copias de custodia, palabra clave, consejos para hijos y planes para mascotas.</string>
+    <string name="chapter_children_intro">Pasos prácticos para ayudar a mantener seguros a tus hijos y mascotas mientras planificas o te instalas en un lugar nuevo. Todo lo que guardes aquí permanece cifrado en este teléfono.</string>
+    <string name="chapter_children_checklist_title">Lista de seguridad para hijos</string>
+    <string name="chapter_children_checklist_subtitle">Avanza a tu ritmo con lo que aplique a tu familia.</string>
+    <string name="chapter_children_check_pickup">Actualiza las listas de recogida en escuela o guardería con quién puede y quién no puede recoger a tu hijo</string>
+    <string name="chapter_children_check_orders">Guarda una copia de las órdenes de custodia o crianza en tu carpeta de Documentos</string>
+    <string name="chapter_children_check_id_meds">Empaca la identificación de tu hijo, su tarjeta de salud de Alberta y sus medicamentos</string>
+    <string name="chapter_children_check_safe_word">Practica una palabra clave sencilla con tu hijo para que sepa cuándo salir o pedir ayuda</string>
+    <string name="chapter_children_safe_word_title">Palabra clave para tu hijo</string>
+    <string name="chapter_children_safe_word_body">Elige una palabra cotidiana que tu hijo pueda recordar fácilmente. Puedes guardar un recordatorio privado aquí, cifrado solo en este teléfono.</string>
+    <string name="chapter_children_safe_word_label">Palabra clave (opcional)</string>
+    <string name="chapter_children_safe_word_save">Guardar palabra clave</string>
+    <string name="chapter_children_safe_word_clear">Borrar</string>
+    <string name="chapter_children_safe_word_saved">Palabra clave guardada en privado en este teléfono.</string>
+    <string name="chapter_children_tips_title">Consejos para explicarlo a los niños</string>
+    <string name="chapter_children_tips_body">Mantén las explicaciones breves, tranquilas y acordes a la edad de tu hijo. Recuérdale que lo ocurrido no es su culpa y que está seguro contigo. Dile con claridad dónde dormirá esta noche y con qué adultos de confianza puede hablar. Conserva pequeñas rutinas familiares, como un cuento o su juguete favorito, cuando puedas.</string>
+    <string name="chapter_pets_support_title">Salir con seguridad con mascotas</string>
+    <string name="chapter_pets_support_body">Muchas personas retrasan salir porque se preocupan por sus mascotas; no estás sola. Pregunta en tu refugio sobre opciones seguras para mascotas antes de salir. Edmonton Humane Society y Alberta SPCA también pueden conocer opciones de resguardo temporal para mascotas mientras te instalas.</string>
+    <string name="chapter_pets_acws_call">Llamar a ACWS por opciones de refugio (1-866-331-3933)</string>
+    <string name="chapter_pets_checklist_title">Lista de preparación para mascotas</string>
+    <string name="chapter_pets_checklist_subtitle">Mantén los registros juntos para facilitar el cuidado temporal o la vivienda.</string>
+    <string name="chapter_pets_check_records">Reúne los registros veterinarios y los medicamentos de tu mascota</string>
+    <string name="chapter_pets_check_vaccines">Ten listos los certificados de vacunación</string>
+    <string name="chapter_pets_check_ownership">Guarda comprobante de propiedad (registro municipal, microchip o registro veterinario a tu nombre)</string>
+    <string name="chapter_pets_check_supplies">Empaca correa, transportadora, comida y un objeto familiar si es seguro hacerlo</string>
     <!-- END W2 -->
 </resources>

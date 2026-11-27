@@ -123,6 +123,13 @@ class ChapterRepository(
         }
     }
 
+    fun updateChildSafeWord(safeWord: String) {
+        val clean = safeWord.trim().take(MAX_SAFE_WORD_LENGTH)
+        update { current ->
+            current.copy(childSafeWord = clean)
+        }
+    }
+
     fun close() {
         store.close()
     }
@@ -140,5 +147,6 @@ class ChapterRepository(
         const val MAX_WELLBEING_DAYS = 90
         const val MAX_LABEL_LENGTH = 120
         const val MAX_WELLBEING_NOTE_LENGTH = 160
+        const val MAX_SAFE_WORD_LENGTH = 60
     }
 }

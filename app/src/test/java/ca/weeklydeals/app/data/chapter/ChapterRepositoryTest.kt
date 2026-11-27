@@ -116,4 +116,25 @@ class ChapterRepositoryTest {
             repo.close()
         }
     }
+
+    @Test
+    fun `child safe word trims caps length and persists across sessions`() {
+        val (repo1, file) = newRepo()
+        val longWord = "  " + "a".repeat(80) + "  "
+        repo1.updateChildSafeWord(longWord)
+        repo1.toggleChecklist("children_pickup")
+        repo1.toggleChecklist("pets_ownership")
+        repo1.close()
+
+        val repo2 = ChapterRepository(ChapterStore(file, ByteArray(32) { 42 }))
+        try {
+            assertEquals("a".repeat(ChapterRepository.MAX_SAFE_WORD_LENGTH), repo2.state.value.childSafeWord)
+            assertTrue("children_pickup" in repo2.state.value.checkedIds)
+            assertTrue("pets_ownership" in repo2.state.value.checkedIds)
+            repo2.updateChildSafeWord("   ")
+            assertEquals("", repo2.state.value.childSafeWord)
+        } finally {
+            repo2.close()
+        }
+    }
 }

@@ -30,11 +30,12 @@ class ChapterStoreTest {
         val file = File(tempFolder.root, ChapterStore.FILE_NAME)
         val key = ByteArray(32) { (it * 7 + 3).toByte() }
         val expected = ChapterState(
-            checkedIds = setOf("money_id", "money_sin"),
+            checkedIds = setOf("money_id", "money_sin", "children_pickup", "pets_vaccines"),
             savingsGoal = SavingsGoal(goalCents = 150000L, savedCents = 42550L),
             courtDates = listOf(CourtDateItem("c1", "2026-12-10", "KBPO review \"Room 3\"")),
             wellbeing = listOf(WellbeingCheckIn("2026-11-26", 4, "Slept better\ntoday")),
             personalGoals = listOf(PersonalGoal("g1", "Call Alberta Supports", true)),
+            childSafeWord = "sunflower",
         )
 
         val writer = ChapterStore(file, key)
@@ -46,6 +47,7 @@ class ChapterStoreTest {
         assertFalse(raw.contains("KBPO review"))
         assertFalse(raw.contains("money_id"))
         assertFalse(raw.contains("Alberta Supports"))
+        assertFalse(raw.contains("sunflower"))
 
         val reader = ChapterStore(file, key)
         try {
@@ -104,5 +106,13 @@ class ChapterStoreTest {
         store.close()
         assertThrows(IllegalStateException::class.java) { store.read() }
         assertThrows(IllegalStateException::class.java) { store.write(ChapterState()) }
+    }
+
+    @Test
+    fun `legacy json without childSafeWord decodes cleanly`() {
+        val legacyJson = """{"v":1,"checked":["money_id"],"savings":{"goal":0,"saved":0},"courtDates":[],"wellbeing":[],"goals":[]}"""
+        val decoded = ChapterStateJson.decode(legacyJson)
+        assertEquals(setOf("money_id"), decoded.checkedIds)
+        assertEquals("", decoded.childSafeWord)
     }
 }

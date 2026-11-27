@@ -7,6 +7,7 @@ enum class ChapterModule {
     HousingMoving,
     LegalCourt,
     FreshStart,
+    ChildrenPets,
 }
 
 data class SavingsGoal(
@@ -43,6 +44,7 @@ data class ChapterState(
     val courtDates: List<CourtDateItem> = emptyList(),
     val wellbeing: List<WellbeingCheckIn> = emptyList(),
     val personalGoals: List<PersonalGoal> = emptyList(),
+    val childSafeWord: String = "",
 )
 
 /**
@@ -86,7 +88,8 @@ internal object ChapterStateJson {
             sb.append(",\"done\":"); sb.append(goal.done)
             sb.append('}')
         }
-        sb.append("]}")
+        sb.append("],\"childSafeWord\":"); appendString(sb, state.childSafeWord)
+        sb.append('}')
         return sb.toString()
     }
 
@@ -129,12 +132,14 @@ internal object ChapterStateJson {
                 PersonalGoal(id = id, text = text, done = done)
             }
             ?: emptyList()
+        val childSafeWord = root["childSafeWord"] as? String ?: ""
         return ChapterState(
             checkedIds = checked,
             savingsGoal = savings,
             courtDates = courtDates,
             wellbeing = wellbeing,
             personalGoals = goals,
+            childSafeWord = childSafeWord,
         )
     }
 

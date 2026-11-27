@@ -51,11 +51,23 @@ class ChapterGuideRoutingTest {
     }
 
     @Test
+    fun routesChildrenAndPetsQueriesToChildrenPetsModule() = runBlocking {
+        val children = guide.answer("How do I update my child's school pickup list?", null)
+        assertEquals(R.string.chapter_guide_reply_children_pets, children.textRes)
+        assertEquals(ChapterModule.ChildrenPets, children.chapterModule)
+
+        val pets = guide.answer("I am worried about leaving my dog behind", null)
+        assertEquals(R.string.chapter_guide_reply_children_pets, pets.textRes)
+        assertEquals(ChapterModule.ChildrenPets, pets.chapterModule)
+    }
+
+    @Test
     fun routesChapterTopicsDirectly() = runBlocking {
         assertEquals(ChapterModule.MoneyBenefits, guide.answer("", HelpTopic.CHAPTER_MONEY).chapterModule)
         assertEquals(ChapterModule.HousingMoving, guide.answer("", HelpTopic.CHAPTER_HOUSING).chapterModule)
         assertEquals(ChapterModule.LegalCourt, guide.answer("", HelpTopic.CHAPTER_LEGAL).chapterModule)
         assertEquals(ChapterModule.FreshStart, guide.answer("", HelpTopic.CHAPTER_FRESH).chapterModule)
+        assertEquals(ChapterModule.ChildrenPets, guide.answer("", HelpTopic.CHAPTER_CHILDREN_PETS).chapterModule)
     }
 
     @Test

@@ -155,5 +155,35 @@
     <string name="chapter_guide_open_housing">Open Housing &amp; moving</string>
     <string name="chapter_guide_open_legal">Open Legal &amp; court</string>
     <string name="chapter_guide_open_fresh">Open Fresh start &amp; healing</string>
+    <string name="chapter_guide_prompt_children_pets">Planning safely for children &amp; pets</string>
+    <string name="chapter_guide_reply_children_pets">Keeping children and pets safe is a big part of planning to leave. Update school or daycare pickup lists, keep copies of parenting or custody orders in Documents, pack your child\'s ID, health card, and medications, and practise a simple safe word together. For pets, ask your shelter about pet-safe options—Edmonton Humane Society and Alberta SPCA may also know of safe-keeping options—and gather vet records, vaccination papers, and ownership proof. Open Children &amp; pets for checklists and tips.</string>
+    <string name="chapter_guide_open_children_pets">Open Children &amp; pets</string>
+
+    <string name="chapter_children_title">Children &amp; pets</string>
+    <string name="chapter_children_summary">School pickup lists, custody copies, safe word, child tips, and pet-safe planning.</string>
+    <string name="chapter_children_intro">Practical steps to help keep your children and pets safe as you plan or settle into a new space. Everything you save here stays encrypted on this phone.</string>
+    <string name="chapter_children_checklist_title">Children\'s safety checklist</string>
+    <string name="chapter_children_checklist_subtitle">Work through what applies to your family at your own pace.</string>
+    <string name="chapter_children_check_pickup">Update school or daycare pickup lists with who may and may not pick up your child</string>
+    <string name="chapter_children_check_orders">Keep a copy of custody or parenting orders in your Documents folder</string>
+    <string name="chapter_children_check_id_meds">Pack your child\'s ID, Alberta Health card, and any medications</string>
+    <string name="chapter_children_check_safe_word">Practise a simple safe word with your child so they know when to leave or get help</string>
+    <string name="chapter_children_safe_word_title">Child\'s safe word</string>
+    <string name="chapter_children_safe_word_body">Choose an everyday word your child can remember easily. You can store a private reminder here—encrypted on this phone only.</string>
+    <string name="chapter_children_safe_word_label">Safe word (optional)</string>
+    <string name="chapter_children_safe_word_save">Save safe word</string>
+    <string name="chapter_children_safe_word_clear">Clear</string>
+    <string name="chapter_children_safe_word_saved">Safe word saved privately on this phone.</string>
+    <string name="chapter_children_tips_title">Child-friendly explanation tips</string>
+    <string name="chapter_children_tips_body">Keep explanations short, calm, and suited to your child\'s age. Reassure them that what happened is not their fault and that they are safe with you. Tell them clearly where they will sleep tonight and which trusted adults they can talk to. Keep small familiar routines—like a bedtime story or favourite toy—when you can.</string>
+    <string name="chapter_pets_support_title">Leaving safely with pets</string>
+    <string name="chapter_pets_support_body">Many people delay leaving because they worry about their pets—you are not alone. Ask your shelter about pet-safe options before you go. The Edmonton Humane Society and Alberta SPCA may also know of safe-keeping options for pets while you get settled.</string>
+    <string name="chapter_pets_acws_call">Call ACWS about shelter options (1-866-331-3933)</string>
+    <string name="chapter_pets_checklist_title">Pet readiness checklist</string>
+    <string name="chapter_pets_checklist_subtitle">Keep records together so temporary care or housing is easier to arrange.</string>
+    <string name="chapter_pets_check_records">Gather vet records and any pet medications</string>
+    <string name="chapter_pets_check_vaccines">Keep vaccination papers ready</string>
+    <string name="chapter_pets_check_ownership">Keep ownership proof (city licence, microchip, or vet registration in your name)</string>
+    <string name="chapter_pets_check_supplies">Pack a leash, carrier, food, and comfort item if safe to do so</string>
     <!-- END W2 -->
 </resources>

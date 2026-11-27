@@ -143,6 +143,13 @@ fun NextChapterRoute(
             onBack = { activeModule = null },
             modifier = modifier,
         )
+        ChapterModule.ChildrenPets -> ChildrenPetsScreen(
+            state = state,
+            onToggleChecklist = repository::toggleChecklist,
+            onSaveSafeWord = repository::updateChildSafeWord,
+            onBack = { activeModule = null },
+            modifier = modifier,
+        )
     }
 }
 
@@ -178,6 +185,12 @@ private fun NextChapterHubScreen(
                 titleRes = R.string.chapter_fresh_title,
                 summaryRes = R.string.chapter_fresh_summary,
                 checklistIds = freshDigitalChecklistItems.map { it.id } + warriorsIntakeItems.map { it.id },
+            ),
+            ModuleTile(
+                module = ChapterModule.ChildrenPets,
+                titleRes = R.string.chapter_children_title,
+                summaryRes = R.string.chapter_children_summary,
+                checklistIds = childrenChecklistItems.map { it.id } + petsChecklistItems.map { it.id },
             ),
         )
     }

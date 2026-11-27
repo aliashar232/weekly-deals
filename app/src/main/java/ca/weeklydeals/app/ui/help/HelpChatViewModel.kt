@@ -21,6 +21,7 @@ enum class HelpTopic(@StringRes val promptRes: Int) {
     CHAPTER_HOUSING(R.string.chapter_guide_prompt_housing),
     CHAPTER_LEGAL(R.string.chapter_guide_prompt_legal),
     CHAPTER_FRESH(R.string.chapter_guide_prompt_fresh),
+    CHAPTER_CHILDREN_PETS(R.string.chapter_guide_prompt_children_pets),
 }
 
 data class HelpAnswer(
@@ -94,6 +95,15 @@ private val helpRules: List<HelpRule> = listOf(
         R.string.chapter_guide_reply_fresh,
         ChapterModule.FreshStart,
     ),
+    HelpRule(
+        listOf(
+            "child", "children", "kids", "daycare", "pickup list", "custody", "parenting order",
+            "safe word", "pet", "pets", "dog", "cat", "humane society", "spca",
+            "hijos", "niños", "ninos", "mascotas", "mascota", "custodia",
+        ),
+        R.string.chapter_guide_reply_children_pets,
+        ChapterModule.ChildrenPets,
+    ),
     HelpRule(listOf("alert code", "secret code", "código de alerta"), R.string.help_reply_alert_code),
     HelpRule(listOf("cancel"), R.string.help_reply_cancel),
     HelpRule(listOf("sos", "send an alert", "alert", "alerta"), R.string.help_reply_sos),
@@ -140,6 +150,10 @@ class LocalAppGuide : HelpReplyProvider {
             HelpTopic.CHAPTER_FRESH -> HelpAnswer(
                 textRes = R.string.chapter_guide_reply_fresh,
                 chapterModule = ChapterModule.FreshStart,
+            )
+            HelpTopic.CHAPTER_CHILDREN_PETS -> HelpAnswer(
+                textRes = R.string.chapter_guide_reply_children_pets,
+                chapterModule = ChapterModule.ChildrenPets,
             )
             null -> {
                 val normalized = question.lowercase(Locale.ROOT)

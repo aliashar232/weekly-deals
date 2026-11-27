@@ -79,6 +79,8 @@ fun NextChapterRoute(
 
     val state by repository.state.collectAsState()
     var activeModule by remember { mutableStateOf<ChapterModule?>(initialModule) }
+    val reminderContext = androidx.compose.ui.platform.LocalContext.current
+    val reminderScheduler = remember(reminderContext) { ca.weeklydeals.app.data.reminders.PrivateReminderScheduler(reminderContext.applicationContext) }
     // Back from a module returns to the Next Chapter hub, not to Home.
     androidx.activity.compose.BackHandler(enabled = activeModule != null) { activeModule = null }
     var showEvidenceExport by remember { mutableStateOf(false) }
@@ -128,8 +130,22 @@ fun NextChapterRoute(
             state = state,
             upcomingCourtDates = repository.upcomingCourtDates(),
             onToggleChecklist = repository::toggleChecklist,
-            onAddCourtDate = repository::addCourtDate,
-            onRemoveCourtDate = repository::removeCourtDate,
+            onAddCourtDate = { date, label ->
+                val before = repository.state.value.courtDates.map { it.id }.toSet()
+                val added = repository.addCourtDate(date, label)
+                if (added) {
+                    repository.state.value.courtDates.firstOrNull { it.id !in before }?.let { item ->
+                        ca.weeklydeals.app.data.reminders.CourtDateReminders.remindAt(date, System.currentTimeMillis())?.let { at ->
+                            reminderScheduler.schedule(ca.weeklydeals.app.data.reminders.CourtDateReminders.reminderId(item.id), at, item.label)
+                        }
+                    }
+                }
+                added
+            },
+            onRemoveCourtDate = { id ->
+                reminderScheduler.cancel(ca.weeklydeals.app.data.reminders.CourtDateReminders.reminderId(id))
+                repository.removeCourtDate(id)
+            },
             onPrepareEvidence = if (evidenceExportContent != null) ({ showEvidenceExport = true }) else null,
             onBack = { activeModule = null },
             modifier = modifier,

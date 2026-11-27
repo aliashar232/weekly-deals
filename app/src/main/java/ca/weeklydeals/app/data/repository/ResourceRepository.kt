@@ -38,6 +38,9 @@ public class ResourceRepository(
 
     /** Fill missing bundled defaults without overwriting locally cached server updates. */
     public suspend fun seedDefaults(): Int = seedLock.withLock {
+        // Bundled entries the app no longer ships (for example a line outside Alberta) are removed;
+        // services the person added themselves are never touched.
+        RETIRED_DEFAULT_IDS.forEach { id -> if (resourceDao.get(id)?.source == ResourceSource.DEFAULT) resourceDao.delete(id) }
         resourceDao.seedMissingDefaults(DEFAULTS)
     }
 
@@ -117,6 +120,9 @@ public class ResourceRepository(
          * answered as a phone line. Victim Services varies by police service, so it carries no
          * single phone number.
          */
+        /** Defaults removed from the bundled list; deleted from saved directories on the next start. */
+        public val RETIRED_DEFAULT_IDS: Set<String> = setOf("default-awh")
+
         public val DEFAULTS: List<ResourceEntity> = listOf(
             ResourceEntity(
                 id = "default-fvil",
@@ -135,12 +141,30 @@ public class ResourceRepository(
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),
+            // Alberta lines checked against alberta.ca and ab.211.ca on Nov 26, 2026 (replaces an Ontario-only line).
             ResourceEntity(
-                id = "default-awh",
-                name = "Assaulted Women's Helpline",
+                id = "default-ab-sexual-violence",
+                name = "Alberta One Line for Sexual Violence",
+                category = ResourceCategory.CRISIS,
+                phone = "1-866-403-8000",
+                website = "https://www.alberta.ca/sexual-violence-get-help",
+                open24h = false,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-ab-abuse-helpline",
+                name = "Alberta Provincial Abuse Helpline",
                 category = ResourceCategory.HOTLINE,
-                phone = "1-866-863-0511",
-                website = "https://www.awhl.org/our-services",
+                phone = "1-855-443-5722",
+                website = "https://ab.211.ca/get-help/",
+                open24h = false,
+                source = ResourceSource.DEFAULT,
+            ),
+            ResourceEntity(
+                id = "default-eps-nonemergency",
+                name = "Edmonton Police non-emergency",
+                category = ResourceCategory.HOTLINE,
+                phone = "780-423-4567",
                 open24h = true,
                 source = ResourceSource.DEFAULT,
             ),

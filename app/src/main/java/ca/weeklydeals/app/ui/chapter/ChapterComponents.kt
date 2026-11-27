@@ -28,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -169,6 +171,30 @@ internal fun ChapterInfoCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    // Same privacy path as Resources (#95, #113): websites open in the private in-app browser,
+    // calls go through the one-time call-log notice. Nothing opens Chrome directly.
+    val privateBrowser = ca.weeklydeals.app.ui.resources.LocalPrivateBrowser.current
+    val linkGate = androidx.compose.runtime.remember(context) { ca.weeklydeals.app.ui.resources.ExternalLinkNoticeGate.forContext(context) }
+    var pendingLink by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ca.weeklydeals.app.ui.resources.PendingExternalLink?>(null) }
+    fun openWebsite(url: String) {
+        val safe = url.trim().takeIf { it.startsWith("https://") } ?: return
+        val browser = privateBrowser
+        if (browser != null) browser(safe) else launchExternalLink(context, ResourceLinks.website(safe))
+    }
+    pendingLink?.let { pending ->
+        ca.weeklydeals.app.ui.resources.ExternalLinkNoticeDialog(
+            pending = pending,
+            onCopy = {
+                ResourceLinks.copyToClipboard(context, pending.copyableValue)
+                pendingLink = null
+            },
+            onContinue = {
+                pendingLink = null
+                linkGate.confirmAndOpen(pending) { launchExternalLink(context, it) }
+            },
+            onDismiss = { pendingLink = null },
+        )
+    }
     ChapterCard(modifier = modifier, highlighted = highlighted) {
         Text(
             text = stringResource(titleRes),
@@ -186,9 +212,14 @@ internal fun ChapterInfoCard(
                 actions.forEach { action ->
                     OutlinedButton(
                         onClick = {
-                            val intent = action.phone?.let(ResourceLinks::dial)
-                                ?: action.url?.let(ResourceLinks::website)
-                            launchExternalLink(context, intent)
+                            val phone = action.phone
+                            val dial = phone?.let(ResourceLinks::dial)
+                            when {
+                                dial != null -> pendingLink = linkGate.request(
+                                    ca.weeklydeals.app.ui.resources.ExternalLinkKind.CALL, dial, phone,
+                                ) { launchExternalLink(context, it) }
+                                action.url != null -> openWebsite(action.url)
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()

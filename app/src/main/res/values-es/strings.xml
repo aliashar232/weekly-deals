@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weekly Deals</string>
+    <!-- BEGIN W3 -->
+    <plurals name="evidence_record_intact">
+        <item quantity="one">Registro intacto: %1$d entrada verificada</item>
+        <item quantity="other">Registro intacto: %1$d entradas verificadas</item>
+    </plurals>
+    <string name="evidence_record_changed">Cambiado después de guardar: entrada %1$d</string>
+    <!-- END W3 -->
 </resources>

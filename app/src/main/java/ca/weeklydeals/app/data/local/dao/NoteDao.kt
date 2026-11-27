@@ -31,6 +31,12 @@ interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<NoteEntity>>
 
+    @Query("SELECT * FROM notes ORDER BY createdAt ASC, id ASC")
+    suspend fun getAllChronological(): List<NoteEntity>
+
+    @Query("SELECT originalHash FROM notes ORDER BY createdAt DESC, id DESC LIMIT 1")
+    suspend fun latestOriginalHash(): String?
+
     @Query("SELECT * FROM notes WHERE id = :id")
     fun observeById(id: String): Flow<NoteEntity?>
 
@@ -41,12 +47,22 @@ interface NoteDao {
     suspend fun insert(note: NoteEntity): Long
 
     /**
-     * The only edit path for a note: changes `title`, `body` and `updatedAt`.
-     * The creation timestamp is set once on insert and never overwritten (backlog #27),
-     * so there is deliberately no `@Update`/`@Upsert` for [NoteEntity].
+     * The only edit path for a note: changes `title`, `body`, `updatedAt`, `editedAtIso`, and
+     * `chainHash`. The creation timestamp and `originalHash` are set once on insert and never
+     * overwritten (backlog #27, #93), so there is deliberately no `@Update`/`@Upsert` for [NoteEntity].
      */
-    @Query("UPDATE notes SET title = :title, body = :body, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateContent(id: String, title: String, body: String, updatedAt: Long)
+    @Query(
+        "UPDATE notes SET title = :title, body = :body, updatedAt = :updatedAt, " +
+            "editedAtIso = :editedAtIso, chainHash = :chainHash WHERE id = :id",
+    )
+    suspend fun updateContent(
+        id: String,
+        title: String,
+        body: String,
+        updatedAt: Long,
+        editedAtIso: String,
+        chainHash: String,
+    )
 
     @Query("UPDATE notes SET shared = :shared WHERE id = :id")
     suspend fun setShared(id: String, shared: Boolean)
@@ -79,11 +95,13 @@ interface NoteDao {
         title: String,
         body: String,
         updatedAt: Long,
+        editedAtIso: String,
+        chainHash: String,
         photos: List<NotePhotoEntity>,
     ) {
         require(get(id) != null) { "Note does not exist." }
         require(photoCount(id) + photos.size <= 4) { "A note can have at most four photos." }
-        updateContent(id, title, body, updatedAt)
+        updateContent(id, title, body, updatedAt, editedAtIso, chainHash)
         if (photos.isNotEmpty()) insertPhotos(photos)
     }
 }

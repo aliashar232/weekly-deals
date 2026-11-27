@@ -123,7 +123,7 @@ class DealsDatabaseMigrationTest {
     @Test
     fun `migrations run in version order with no gaps`() {
         val steps = DealsDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11, 11 to 12), steps)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11, 11 to 12, 12 to 13), steps)
     }
 
     @Test fun productionVersion5KeepsExpiryWhenAddingPrivatePreparationTables() = runTest {
@@ -278,6 +278,30 @@ class DealsDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `version 12 backfills hash chain in creation order`() = runTest {
+        createDatabase(12) { db ->
+            db.execSQL(
+                "INSERT INTO notes (id, type, title, body, createdAt, updatedAt, shared) " +
+                    "VALUES ('n2', 'SECURITY_EVENT', 'Second', 'Details', 2000, 2000, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO notes (id, type, title, body, createdAt, updatedAt, shared) " +
+                    "VALUES ('n3', 'NOTE', 'Edited', 'Updated body', 3000, 4000, 0)",
+            )
+        }
+        assertMigratedToCurrent { db ->
+            val all = db.noteDao.getAllChronological()
+            assertEquals(listOf("n1", "n2", "n3"), all.map { it.id })
+            val result = NoteHashChain.verifyChain(all)
+            assertEquals(ChainVerification.Intact(3, all.last().chainHash), result)
+            assertEquals(NoteHashChain.GENESIS_HASH, all[0].previousChainHash)
+            assertEquals(all[0].originalHash, all[1].previousChainHash)
+            assertEquals(all[1].originalHash, all[2].previousChainHash)
+            assertEquals(NoteHashChain.formatIso(4000), all[2].editedAtIso)
+        }
+    }
+
     private suspend fun assertMigratedToCurrent(extra: suspend (DealsDatabase) -> Unit = {}) {
         val db = Room.databaseBuilder(context, DealsDatabase::class.java, DB_NAME)
             .addMigrations(*DealsDatabase.ALL_MIGRATIONS)
@@ -285,7 +309,7 @@ class DealsDatabaseMigrationTest {
             .build()
         try {
             // Opening runs the migrations and Room's schema validation.
-            assertEquals(12, db.openHelper.writableDatabase.version)
+            assertEquals(13, db.openHelper.writableDatabase.version)
             extra(db)
             assertEquals("kept", db.noteDao.get("n1")?.body)
 

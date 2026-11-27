@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ca.weeklydeals.app.data.local.ChainVerification
 import ca.weeklydeals.app.data.local.entity.NoteType
 import ca.weeklydeals.app.ui.theme.DealsBorder
 import ca.weeklydeals.app.ui.theme.DealsChip
@@ -90,6 +91,7 @@ data class JournalPhotoSelection(val id: String, val uri: Uri)
 
 data class NotesIncidentsUiState(
     val entries: List<JournalEntryUiModel> = emptyList(),
+    val chainStatus: ChainVerification? = null,
     val isLoading: Boolean = false,
     val errorMessage: UiText? = null,
     val isSaving: Boolean = false,
@@ -157,6 +159,12 @@ fun NotesIncidentsScreen(
         )
         Spacer(Modifier.height(14.dp))
         PrivateNotesNotice()
+        if (!state.isLoading && state.errorMessage == null && state.entries.isNotEmpty()) {
+            state.chainStatus?.let { status ->
+                Spacer(Modifier.height(10.dp))
+                RecordIntegrityBadge(status)
+            }
+        }
         if (!state.isLoading && state.errorMessage == null) JournalTimeline(state.entries, onQuickExit)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -301,6 +309,36 @@ private fun PrivateNotesNotice() {
             modifier = Modifier.padding(12.dp),
             color = DealsOnWarning,
             fontSize = 12.sp,
+        )
+    }
+}
+
+@Composable
+private fun RecordIntegrityBadge(status: ChainVerification) {
+    val intact = status is ChainVerification.Intact
+    val label = when (status) {
+        is ChainVerification.Intact -> pluralStringResource(
+            R.plurals.evidence_record_intact,
+            status.verifiedCount,
+            status.verifiedCount,
+        )
+        is ChainVerification.Broken -> stringResource(
+            R.string.evidence_record_changed,
+            status.firstBrokenIndex,
+        )
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("recordIntegrityBadge"),
+        shape = RoundedCornerShape(12.dp),
+        color = if (intact) DealsSoftGreen else DealsWarning,
+        border = BorderStroke(1.dp, if (intact) DealsGreen.copy(alpha = 0.25f) else DealsWarningBorder),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            color = if (intact) DealsGreen else DealsOnWarning,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
         )
     }
 }

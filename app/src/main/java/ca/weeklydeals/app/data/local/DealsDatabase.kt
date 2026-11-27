@@ -60,7 +60,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ca.weeklydeals.app.data.local.entity.NearbyPlaceEntity::class,
         ca.weeklydeals.app.data.local.entity.OnboardingEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -213,10 +213,56 @@ abstract class DealsDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 13 adds the tamper-evident hash chain columns to `notes` (#93) and backfills existing rows. */
+        val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `createdAtIso` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `previousChainHash` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `originalHash` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `chainHash` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `editedAtIso` TEXT")
+                var prevHash = NoteHashChain.GENESIS_HASH
+                val updates = mutableListOf<Array<Any?>>()
+                db.query("SELECT id, type, title, body, createdAt, updatedAt FROM notes ORDER BY createdAt ASC, id ASC").use { cursor ->
+                    val idIdx = cursor.getColumnIndexOrThrow("id")
+                    val typeIdx = cursor.getColumnIndexOrThrow("type")
+                    val titleIdx = cursor.getColumnIndexOrThrow("title")
+                    val bodyIdx = cursor.getColumnIndexOrThrow("body")
+                    val createdIdx = cursor.getColumnIndexOrThrow("createdAt")
+                    val updatedIdx = cursor.getColumnIndexOrThrow("updatedAt")
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getString(idIdx)
+                        val type = cursor.getString(typeIdx)
+                        val title = cursor.getString(titleIdx)
+                        val body = cursor.getString(bodyIdx)
+                        val createdAt = cursor.getLong(createdIdx)
+                        val updatedAt = cursor.getLong(updatedIdx)
+                        val createdAtIso = NoteHashChain.formatIso(createdAt)
+                        val canonical = NoteHashChain.canonicalContent(type, title, body)
+                        val originalHash = NoteHashChain.computeHash(createdAtIso, prevHash, canonical)
+                        val editedAtIso = if (updatedAt > createdAt) NoteHashChain.formatIso(updatedAt) else null
+                        val chainHash = if (editedAtIso != null) {
+                            NoteHashChain.computeHash(editedAtIso, originalHash, canonical)
+                        } else {
+                            originalHash
+                        }
+                        updates += arrayOf(createdAtIso, prevHash, originalHash, chainHash, editedAtIso, id)
+                        prevHash = originalHash
+                    }
+                }
+                updates.forEach { args ->
+                    db.execSQL(
+                        "UPDATE notes SET createdAtIso = ?, previousChainHash = ?, originalHash = ?, chainHash = ?, editedAtIso = ? WHERE id = ?",
+                        args,
+                    )
+                }
+            }
+        }
+
         /** Every migration, in order; [open] and the migration tests share this list. */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
         )
 
         /**

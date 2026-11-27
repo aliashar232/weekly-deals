@@ -132,28 +132,18 @@ fun NextChapterRoute(
             onBack = { activeModule = null },
             modifier = modifier,
         )
-        ChapterModule.FreshStart -> PlaceholderChapterModule(
-            titleRes = R.string.chapter_fresh_title,
-            introRes = R.string.chapter_fresh_summary,
+        ChapterModule.FreshStart -> FreshStartScreen(
+            state = state,
+            recentWellbeing = repository.recentWellbeing(),
+            onToggleChecklist = repository::toggleChecklist,
+            onRecordWellbeing = { mood, note -> repository.recordWellbeing(mood, note) },
+            onAddGoal = repository::addPersonalGoal,
+            onToggleGoal = repository::togglePersonalGoal,
+            onRemoveGoal = repository::removePersonalGoal,
             onBack = { activeModule = null },
             modifier = modifier,
         )
     }
-}
-
-@Composable
-private fun PlaceholderChapterModule(
-    @StringRes titleRes: Int,
-    @StringRes introRes: Int,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ChapterModuleScaffold(
-        titleRes = titleRes,
-        introRes = introRes,
-        onBack = onBack,
-        modifier = modifier,
-    ) {}
 }
 
 @Composable
@@ -187,7 +177,7 @@ private fun NextChapterHubScreen(
                 module = ChapterModule.FreshStart,
                 titleRes = R.string.chapter_fresh_title,
                 summaryRes = R.string.chapter_fresh_summary,
-                checklistIds = emptyList(),
+                checklistIds = freshDigitalChecklistItems.map { it.id } + warriorsIntakeItems.map { it.id },
             ),
         )
     }

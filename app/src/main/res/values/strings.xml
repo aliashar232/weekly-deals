@@ -107,5 +107,40 @@
     <string name="chapter_legal_check_support_person">Bring photo ID and ask a trusted support person or advocate to come with you</string>
     <string name="chapter_fresh_title">Fresh start &amp; healing</string>
     <string name="chapter_fresh_summary">Digital fresh start, calm wellbeing check-in, peer support, and personal goals.</string>
+    <string name="chapter_fresh_intro">Rebuilding takes time. Secure your accounts, check in with yourself gently, and connect with survivor-led peer support in Edmonton.</string>
+    <string name="chapter_fresh_warriors_title">Warriors Way Forward (Edmonton)</string>
+    <string name="chapter_fresh_warriors_body">Survivor-led peer support in Edmonton for people navigating life after leaving. You do not have to carry every step alone.</string>
+    <string name="chapter_fresh_intake_title">Prepare for my intake call</string>
+    <string name="chapter_fresh_intake_subtitle">Tick what you want to ask about on your call. Nothing from your private notes is included.</string>
+    <string name="chapter_fresh_intake_housing">Housing and second-stage housing options</string>
+    <string name="chapter_fresh_intake_protection">Protection order questions (EPO or KBPO)</string>
+    <string name="chapter_fresh_intake_court">Upcoming court dates and court support</string>
+    <string name="chapter_fresh_intake_money">Money and Alberta benefits (Escaping Abuse Benefit, housing subsidy)</string>
+    <string name="chapter_fresh_digital_title">Digital fresh start checklist</string>
+    <string name="chapter_fresh_check_email_phone">Create a new email address and get a new phone number</string>
+    <string name="chapter_fresh_check_passwords">Change passwords and update 2-step verification codes</string>
+    <string name="chapter_fresh_check_devices">Check Google or Apple account devices and turn off location sharing</string>
+    <string name="chapter_fresh_check_apps">Review installed apps and remove any unknown apps</string>
+    <string name="chapter_fresh_check_sim">Move to a new SIM card or phone plan in your own name</string>
+    <string name="chapter_fresh_wellbeing_title">Gentle wellbeing check-in</string>
+    <string name="chapter_fresh_wellbeing_subtitle">Pick how today feels (1–5) and add an optional private line. Stored encrypted on this phone.</string>
+    <string name="chapter_fresh_wellbeing_scale_hint">1 = heavy day · 3 = getting through · 5 = steady</string>
+    <string name="chapter_fresh_wellbeing_note_label">Optional private line</string>
+    <string name="chapter_fresh_wellbeing_save">Save check-in</string>
+    <string name="chapter_fresh_wellbeing_saved">Check-in saved.</string>
+    <string name="chapter_fresh_wellbeing_recent_title">Past 14 days</string>
+    <string name="chapter_fresh_wellbeing_empty">Your calm 14-day check-in view will appear here.</string>
+    <string name="chapter_fresh_wellbeing_score">%1$d / 5</string>
+    <string name="chapter_fresh_goals_title">Small personal goals</string>
+    <string name="chapter_fresh_goals_subtitle">Keep up to 3 small goals at a time and tick them off at your own pace.</string>
+    <string name="chapter_fresh_goal_input_label">Add a small goal</string>
+    <string name="chapter_fresh_goal_add">Add goal</string>
+    <string name="chapter_fresh_goal_remove">Remove</string>
+    <string name="chapter_fresh_goals_limit">You have 3 active goals. Remove or finish one to add another.</string>
+    <string name="chapter_fresh_support_title">Counselling &amp; peer support</string>
+    <string name="chapter_fresh_support_body">Free and confidential support in Edmonton and Alberta: SACE (Sexual Assault Centre of Edmonton), the 24/7 Edmonton Distress Line, and ACWS (Alberta Council of Women\'s Shelters).</string>
+    <string name="chapter_fresh_sace_call">Call SACE Edmonton (780-423-4121)</string>
+    <string name="chapter_fresh_distress_call">Call Distress Line (780-482-4357)</string>
+    <string name="chapter_fresh_acws_call">Call ACWS (1-866-331-3933)</string>
     <!-- END W2 -->
 </resources>

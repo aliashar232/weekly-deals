@@ -107,5 +107,40 @@
     <string name="chapter_legal_check_support_person">Lleva identificación con foto y pide a una persona de apoyo o defensora que te acompañe</string>
     <string name="chapter_fresh_title">Nuevo comienzo y sanación</string>
     <string name="chapter_fresh_summary">Reinicio digital, registro de bienestar, apoyo entre pares y metas personales.</string>
+    <string name="chapter_fresh_intro">Reconstruir toma tiempo. Protege tus cuentas, revisa cómo te sientes con calma y conéctate con apoyo entre pares dirigido por sobrevivientes en Edmonton.</string>
+    <string name="chapter_fresh_warriors_title">Warriors Way Forward (Edmonton)</string>
+    <string name="chapter_fresh_warriors_body">Apoyo entre pares dirigido por sobrevivientes en Edmonton para personas que reconstruyen su vida después de salir. No tienes que dar cada paso sola.</string>
+    <string name="chapter_fresh_intake_title">Prepararme para mi llamada inicial</string>
+    <string name="chapter_fresh_intake_subtitle">Marca lo que quieres preguntar en tu llamada. Nada de tus notas privadas se incluye.</string>
+    <string name="chapter_fresh_intake_housing">Vivienda y opciones de vivienda de segunda etapa</string>
+    <string name="chapter_fresh_intake_protection">Preguntas sobre órdenes de protección (EPO o KBPO)</string>
+    <string name="chapter_fresh_intake_court">Próximas fechas de corte y acompañamiento</string>
+    <string name="chapter_fresh_intake_money">Dinero y beneficios de Alberta (Escaping Abuse Benefit, subsidio de vivienda)</string>
+    <string name="chapter_fresh_digital_title">Lista de reinicio digital</string>
+    <string name="chapter_fresh_check_email_phone">Crea un correo electrónico nuevo y consigue un número de teléfono nuevo</string>
+    <string name="chapter_fresh_check_passwords">Cambia tus contraseñas y actualiza los códigos de verificación en 2 pasos</string>
+    <string name="chapter_fresh_check_devices">Revisa los dispositivos en tu cuenta de Google o Apple y desactiva la ubicación compartida</string>
+    <string name="chapter_fresh_check_apps">Revisa las aplicaciones instaladas y elimina las que no reconozcas</string>
+    <string name="chapter_fresh_check_sim">Cambia a una tarjeta SIM o plan telefónico nuevo a tu propio nombre</string>
+    <string name="chapter_fresh_wellbeing_title">Registro tranquilo de bienestar</string>
+    <string name="chapter_fresh_wellbeing_subtitle">Elige cómo se siente hoy (1–5) y añade una línea privada opcional. Se guarda cifrado en este teléfono.</string>
+    <string name="chapter_fresh_wellbeing_scale_hint">1 = día difícil · 3 = saliendo adelante · 5 = estable</string>
+    <string name="chapter_fresh_wellbeing_note_label">Línea privada opcional</string>
+    <string name="chapter_fresh_wellbeing_save">Guardar registro</string>
+    <string name="chapter_fresh_wellbeing_saved">Registro guardado.</string>
+    <string name="chapter_fresh_wellbeing_recent_title">Últimos 14 días</string>
+    <string name="chapter_fresh_wellbeing_empty">Tu vista tranquila de los últimos 14 días aparecerá aquí.</string>
+    <string name="chapter_fresh_wellbeing_score">%1$d / 5</string>
+    <string name="chapter_fresh_goals_title">Pequeñas metas personales</string>
+    <string name="chapter_fresh_goals_subtitle">Mantén hasta 3 metas pequeñas a la vez y márcalas a tu ritmo.</string>
+    <string name="chapter_fresh_goal_input_label">Agregar una pequeña meta</string>
+    <string name="chapter_fresh_goal_add">Agregar meta</string>
+    <string name="chapter_fresh_goal_remove">Quitar</string>
+    <string name="chapter_fresh_goals_limit">Tienes 3 metas activas. Quita o completa una para agregar otra.</string>
+    <string name="chapter_fresh_support_title">Consejería y apoyo entre pares</string>
+    <string name="chapter_fresh_support_body">Apoyo gratuito y confidencial en Edmonton y Alberta: SACE (Sexual Assault Centre of Edmonton), la Línea de Crisis de Edmonton 24/7 y ACWS.</string>
+    <string name="chapter_fresh_sace_call">Llamar a SACE Edmonton (780-423-4121)</string>
+    <string name="chapter_fresh_distress_call">Llamar a la Línea de Crisis (780-482-4357)</string>
+    <string name="chapter_fresh_acws_call">Llamar a ACWS (1-866-331-3933)</string>
     <!-- END W2 -->
 </resources>

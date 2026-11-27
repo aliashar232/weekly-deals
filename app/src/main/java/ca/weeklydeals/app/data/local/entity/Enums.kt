@@ -19,7 +19,7 @@ enum class ConversationKind { TRUSTED, ANONYMOUS_SUPPORT }
 enum class DeliveryStatus { PENDING, SENT, FAILED, UPLOADING }
 
 /** Category of a support resource. */
-enum class ResourceCategory { HOTLINE, SHELTER, LEGAL, COUNSELLING, CRISIS }
+enum class ResourceCategory { HOTLINE, SHELTER, LEGAL, COUNSELLING, CRISIS, CAMPUS }
 
 /** Whether a resource ships with the app (read-only) or was added by the user. */
 enum class ResourceSource { DEFAULT, USER }

@@ -8,5 +8,12 @@
     </plurals>
     <string name="evidence_record_changed">Changed after saving: entry %1$d</string>
     <string name="evidence_timeline_summary_detail">Includes a Timeline verification summary page with each entry\'s saved time, short verification code, and chain check result. Exported under a generic file name (receipt-date.pdf).</string>
+    <string name="resources_category_campus">Campus</string>
+    <string name="resources_link_notice_title">Before you leave this space</string>
+    <string name="resources_link_notice_body">Calls and websites can show up in your call log or browser history. You can delete them afterwards, or copy the number to call from another phone.</string>
+    <string name="resources_link_notice_copy_number">Copy number</string>
+    <string name="resources_link_notice_copy_link">Copy link</string>
+    <string name="resources_link_notice_continue">Continue</string>
+    <string name="resources_link_copied">Copied to clipboard. It will clear when you lock the app.</string>
     <!-- END W3 -->
 </resources>

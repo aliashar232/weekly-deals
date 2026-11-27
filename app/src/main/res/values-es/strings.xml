@@ -8,5 +8,12 @@
     </plurals>
     <string name="evidence_record_changed">Cambiado después de guardar: entrada %1$d</string>
     <string name="evidence_timeline_summary_detail">Incluye una página de resumen de verificación de cronología con la hora guardada de cada entrada, código corto de verificación y resultado de comprobación. Se exporta con un nombre de archivo genérico (receipt-fecha.pdf).</string>
+    <string name="resources_category_campus">Campus</string>
+    <string name="resources_link_notice_title">Antes de salir de este espacio</string>
+    <string name="resources_link_notice_body">Las llamadas y los sitios web pueden aparecer en tu registro de llamadas o historial del navegador. Puedes borrarlos después o copiar el número para llamar desde otro teléfono.</string>
+    <string name="resources_link_notice_copy_number">Copiar número</string>
+    <string name="resources_link_notice_copy_link">Copiar enlace</string>
+    <string name="resources_link_notice_continue">Continuar</string>
+    <string name="resources_link_copied">Copiado al portapapeles. Se borrará cuando bloquees la aplicación.</string>
     <!-- END W3 -->
 </resources>

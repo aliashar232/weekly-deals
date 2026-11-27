@@ -7,5 +7,6 @@
         <item quantity="other">Record intact - %1$d entries verified</item>
     </plurals>
     <string name="evidence_record_changed">Changed after saving: entry %1$d</string>
+    <string name="evidence_timeline_summary_detail">Includes a Timeline verification summary page with each entry\'s saved time, short verification code, and chain check result. Exported under a generic file name (receipt-date.pdf).</string>
     <!-- END W3 -->
 </resources>

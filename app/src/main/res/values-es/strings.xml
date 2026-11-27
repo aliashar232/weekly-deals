@@ -7,5 +7,6 @@
         <item quantity="other">Registro intacto: %1$d entradas verificadas</item>
     </plurals>
     <string name="evidence_record_changed">Cambiado después de guardar: entrada %1$d</string>
+    <string name="evidence_timeline_summary_detail">Incluye una página de resumen de verificación de cronología con la hora guardada de cada entrada, código corto de verificación y resultado de comprobación. Se exporta con un nombre de archivo genérico (receipt-fecha.pdf).</string>
     <!-- END W3 -->
 </resources>

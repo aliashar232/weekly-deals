@@ -67,6 +67,7 @@ class LocalDataEraser(
         closeOutbox,
         ::deleteDatabases,
         { check(!docsDir.exists() || docsDir.deleteRecursively()) },
+        ::deleteChapterState,
         ::deletePreferences,
         ::emptyCache,
         ::deleteVoicePackets,
@@ -89,6 +90,11 @@ class LocalDataEraser(
     private fun deleteVoiceModel() {
         val model = File(keyDir, VoskModelInstaller.ASSET_DIR)
         check(!model.exists() || model.deleteRecursively())
+    }
+
+    private fun deleteChapterState() {
+        val file = File(context.filesDir, ca.weeklydeals.app.data.chapter.ChapterStore.FILE_NAME)
+        check(!file.exists() || file.delete())
     }
 
     private fun deleteDatabases() {

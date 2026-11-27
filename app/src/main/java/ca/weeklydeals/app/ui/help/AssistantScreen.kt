@@ -12,8 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.data.chapter.ChapterModule
 import ca.weeklydeals.app.ui.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -24,13 +27,19 @@ fun interface AssistantGateway {
     suspend fun answer(mode: AssistantMode, questionOrTopic: String): String
 }
 
-private data class AssistantMessage(val text: String, val fromAssistant: Boolean, val source: String)
+private data class AssistantMessage(
+    val text: String,
+    val fromAssistant: Boolean,
+    val source: String,
+    val chapterModule: ChapterModule? = null,
+)
 
 /** All chat state and consent live only in this composition, never in a saved state or database. */
 @Composable
 fun AssistantScreen(
     mode: AssistantMode, gateway: AssistantGateway?, signedIn: Boolean = true,
     modifier: Modifier = Modifier, onClose: (() -> Unit)? = null,
+    onOpenChapterModule: ((ChapterModule) -> Unit)? = null,
 ) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -50,15 +59,20 @@ fun AssistantScreen(
         busy = true
         scope.launch {
             try {
+                var chapterModule: ChapterModule? = null
                 val reply = if (online) {
                     checkNotNull(gateway).answer(mode, topic ?: text.trim())
                 } else if (guide) {
                     val answer = LocalAppGuide().answer(text, localTopic)
+                    chapterModule = answer.chapterModule
                     answer.text ?: resources.getString(checkNotNull(answer.textRes))
                 } else {
                     "Browse the collection, save a find with its heart, or add it to your cart. Amazon.ca confirms the current price and availability before you pay. Turn on online help for general product questions."
                 }
                 messages = (messages + AssistantMessage(reply, true, if (online) "Gemini · AI-generated" else "Local app guide")).takeLast(30)
+                if (chapterModule != null) {
+                    messages = messages.dropLast(1) + messages.last().copy(chapterModule = chapterModule)
+                }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 error = "Online help isn’t available right now. Its free-use limit may have been reached. You can try later or use local help."
@@ -98,6 +112,21 @@ fun AssistantScreen(
                     topics.forEach { (label, topic, localTopic) ->
                         OutlinedButton(onClick = { ask(label, topic, localTopic) }, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("helpPrompt_${localTopic.name}")) { Text(label) }
                     }
+                    val chapterTopics = listOf(
+                        R.string.chapter_guide_prompt_money to HelpTopic.CHAPTER_MONEY,
+                        R.string.chapter_guide_prompt_housing to HelpTopic.CHAPTER_HOUSING,
+                        R.string.chapter_guide_prompt_legal to HelpTopic.CHAPTER_LEGAL,
+                        R.string.chapter_guide_prompt_fresh to HelpTopic.CHAPTER_FRESH,
+                        R.string.chapter_guide_prompt_children_pets to HelpTopic.CHAPTER_CHILDREN_PETS,
+                    )
+                    chapterTopics.forEach { (labelRes, localTopic) ->
+                        val label = stringResource(labelRes)
+                        OutlinedButton(
+                            onClick = { ask(label, topic = null, localTopic = localTopic) },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().testTag("helpPrompt_${localTopic.name}"),
+                        ) { Text(label) }
+                    }
                 } else {
                     listOf("What should I check before buying headphones?", "How do I use saved finds and my cart?").forEach { prompt ->
                         OutlinedButton(onClick = { ask(prompt) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(prompt) }
@@ -110,6 +139,22 @@ fun AssistantScreen(
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (message.source.isNotEmpty()) Text(message.source, style = MaterialTheme.typography.labelSmall, color = DealsMuted)
                             Text(message.text, color = DealsText, style = MaterialTheme.typography.bodyMedium)
+                            val targetModule = message.chapterModule
+                            if (message.fromAssistant && targetModule != null && onOpenChapterModule != null) {
+                                val buttonRes = when (targetModule) {
+                                    ChapterModule.MoneyBenefits -> R.string.chapter_guide_open_money
+                                    ChapterModule.HousingMoving -> R.string.chapter_guide_open_housing
+                                    ChapterModule.LegalCourt -> R.string.chapter_guide_open_legal
+                                    ChapterModule.FreshStart -> R.string.chapter_guide_open_fresh
+                                    ChapterModule.ChildrenPets -> R.string.chapter_guide_open_children_pets
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenChapterModule(targetModule) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("guideOpenChapter_${targetModule.name}"),
+                                ) {
+                                    Text(stringResource(buttonRes))
+                                }
+                            }
                         }
                     }
                 }

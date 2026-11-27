@@ -405,6 +405,8 @@ export const sendDistressAlert = onCall(async (request): Promise<{ alertId: stri
     clientAlertId,
     location,
     medical,
+    // A low-battery update from an active check-in is labelled so it is not read as a full crisis SOS.
+    extraFields: field(request.data, "lowBattery") === true ? { alertKind: "low_battery" } : undefined,
     onExisting: async (tx, existing, alertRef) => {
       closedStatus = undefined; // the transaction may run this more than once
       const status = existing.get("status");

@@ -14,11 +14,14 @@ data class SosPayload(
     val reading: LocationReading?,
     val medicalInfo: Map<String, String>? = null,
     val lastKnown: Boolean = false,
+    /** A low-battery location update from an active check-in, not a full crisis SOS. */
+    val lowBattery: Boolean = false,
 ) {
 
     fun toJson(): String = JSONObject().apply {
         put(SENDER_UID, senderUid)
         medicalInfo?.let { put("medicalInfo", JSONObject(it)) }
+        if (lowBattery) put(LOW_BATTERY, true)
         reading?.let {
             put(LATITUDE, it.latitude)
             put(LONGITUDE, it.longitude)
@@ -35,6 +38,7 @@ data class SosPayload(
         private const val ACCURACY = "accuracyMeters"
         private const val RECORDED_AT = "recordedAt"
         private const val LAST_KNOWN = "lastKnown"
+        private const val LOW_BATTERY = "lowBattery"
 
         /** Throws [org.json.JSONException] for a payload this version cannot read. */
         fun fromJson(json: String): SosPayload {
@@ -60,7 +64,7 @@ data class SosPayload(
                     value
                 }.takeIf { it.isNotEmpty() }
             } else null
-            return SosPayload(obj.getString(SENDER_UID), reading, medical, lastKnown = reading != null && obj.optBoolean(LAST_KNOWN, false))
+            return SosPayload(obj.getString(SENDER_UID), reading, medical, lastKnown = reading != null && obj.optBoolean(LAST_KNOWN, false), lowBattery = obj.optBoolean(LOW_BATTERY, false))
         }
     }
 }

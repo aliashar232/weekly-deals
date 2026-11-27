@@ -58,6 +58,7 @@ class AndroidCheckInScheduler(private val context: Context, private val clock: (
         // but WorkManager's timing is approximate and is not advertised as an exact replacement.
         CheckInWork.schedule(context, plan, clock())
         runCatching { CheckInWork.watchBattery(context, plan.id) }
+        runCatching { LowBatteryWatcher.start(context) }
         val manager = alarms ?: return
         val method = AlarmChoice.pick(canSchedule())
         val deadline = intent(plan.id, false)
@@ -74,6 +75,7 @@ class AndroidCheckInScheduler(private val context: Context, private val clock: (
     override fun cancel(id: String) {
         alarms?.cancel(intent(id, true)); alarms?.cancel(intent(id, false))
         CheckInWork.cancel(context, id)
+        runCatching { LowBatteryWatcher.stop(context) }
     }
     private fun intent(id: String, reminder: Boolean): PendingIntent = PendingIntent.getBroadcast(context, 0,
         Intent(context, CheckInAlarmReceiver::class.java)
@@ -176,4 +178,52 @@ object BatteryLevel {
 object AlarmChoice {
     enum class Method { EXACT_IDLE, INEXACT_IDLE }
     fun pick(exactAllowed: Boolean): Method = if (exactAllowed) Method.EXACT_IDLE else Method.INEXACT_IDLE
+}
+
+/**
+ * Watches the battery while a check-in is active, by a receiver registered from the app process
+ * (no foreground service). It reacts at once when the phone reports a low battery; the periodic
+ * WorkManager check stays as the fallback when the process is gone. The coordinator makes sure
+ * the low-battery location update goes out at most once per check-in.
+ */
+object LowBatteryWatcher {
+    private var receiver: BroadcastReceiver? = null
+
+    /** Reads the level and charging state from a battery broadcast, or null when it carries no usable level. */
+    fun reading(intent: Intent): BatteryReading? {
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return null
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return BatteryReading(level * 100 / scale, plugged)
+    }
+
+    @Synchronized fun start(context: Context) {
+        if (receiver != null) return
+        val app = context.applicationContext
+        val created = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val reading = if (intent.action == Intent.ACTION_BATTERY_LOW) BatteryLevel.read(context) else reading(intent)
+                if (reading == null || !CheckInCoordinator.isLowBattery(reading.percent, reading.charging)) return
+                val pending = goAsync()
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        val coordinator = (context.applicationContext as WeeklyDealsApplication).container.checkIns
+                        if (!coordinator.onBattery(reading.percent, reading.charging)) CheckInWork.recover(context)
+                    } catch (_: Exception) {
+                        // The periodic WorkManager check will try again.
+                    } finally { pending.finish() }
+                }
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_LOW).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }
+        androidx.core.content.ContextCompat.registerReceiver(app, created, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiver = created
+    }
+
+    @Synchronized fun stop(context: Context) {
+        val current = receiver ?: return
+        receiver = null
+        runCatching { context.applicationContext.unregisterReceiver(current) }
+    }
 }

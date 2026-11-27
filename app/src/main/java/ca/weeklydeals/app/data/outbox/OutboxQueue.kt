@@ -1,5 +1,6 @@
 package ca.weeklydeals.app.data.outbox
 
+import ca.weeklydeals.app.data.checkin.CheckInCoordinator
 import ca.weeklydeals.app.data.location.LocationReading
 import ca.weeklydeals.app.data.location.SosOutcome
 import ca.weeklydeals.app.data.location.SosQueue
@@ -50,12 +51,21 @@ class OutboxQueue(
 
     /** A persisted check-in must never be sent under a different account after sign-in changes. */
     suspend fun queueForOwner(clientAlertId: String, reading: LocationReading?, uid: String, lastKnown: Boolean = false): Boolean {
+        if (CheckInCoordinator.isLowBatteryAlertId(clientAlertId)) return queueLowBattery(clientAlertId, reading, uid)
         if (currentUid() != uid) return false
         val medical = medicalForAlert()?.toMap()
         if (currentUid() != uid) return false
         val located = lastKnown && reading != null
         upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, medical, lastKnown = located).toJson())
         queueSatelliteCopy(uid, clientAlertId, reading, located)
+        schedule()
+        return true
+    }
+
+    /** The low-battery update: marked in the payload, the fix shows its age, and no satellite copy (not a crisis SOS). */
+    private suspend fun queueLowBattery(clientAlertId: String, reading: LocationReading?, uid: String): Boolean {
+        if (currentUid() != uid) return false
+        upsert(clientAlertId, OutboxKind.SOS, SosPayload(uid, reading, null, lastKnown = reading != null, lowBattery = true).toJson())
         schedule()
         return true
     }

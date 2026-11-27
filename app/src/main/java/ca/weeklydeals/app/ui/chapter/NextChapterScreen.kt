@@ -79,6 +79,8 @@ fun NextChapterRoute(
 
     val state by repository.state.collectAsState()
     var activeModule by remember { mutableStateOf<ChapterModule?>(initialModule) }
+    // Back from a module returns to the Next Chapter hub, not to Home.
+    androidx.activity.compose.BackHandler(enabled = activeModule != null) { activeModule = null }
     var showEvidenceExport by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialModule) {

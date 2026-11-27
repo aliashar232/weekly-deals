@@ -90,10 +90,19 @@ object SupportChat {
     fun parseResponse(json: String): String? = try {
         val content = JSONObject(json).getJSONArray("choices").getJSONObject(0)
             .getJSONObject("message").optString("content", "")
-        content.replace(Regex("(?s)<think>.*?</think>"), "").trim().ifEmpty { null }
+        plainText(content.replace(Regex("(?s)<think>.*?</think>"), "")).ifEmpty { null }
     } catch (_: Exception) {
         null
     }
+
+    /** The chat shows plain text: drop Markdown emphasis and headings, and turn list markers into bullets. */
+    fun plainText(markdown: String): String = markdown
+        .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
+        .replace(Regex("__(.+?)__"), "$1")
+        .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+        .replace(Regex("(?m)^(\\s*)[*-]\\s+"), "$1• ")
+        .replace(Regex("\\n{3,}"), "\n\n")
+        .trim()
 
     private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val SIX_DIGITS = Regex("(?<!\\d)\\d{6}(?!\\d)")

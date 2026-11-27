@@ -4,4 +4,7 @@
     <string name="hardening_sent_notice">Texts you send stay in your Sent messages. Delete this one afterwards, or tell them in person.</string>
     <string name="hardening_sent_notice_continue">Continue</string>
     <string name="hardening_sent_notice_cancel">Cancel</string>
+    <string name="hardening_audio_play">Play</string>
+    <string name="hardening_audio_pause">Pause</string>
+    <string name="hardening_audio_failed">This recording could not be played.</string>
 </resources>

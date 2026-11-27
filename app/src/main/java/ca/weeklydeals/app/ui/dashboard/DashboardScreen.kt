@@ -111,6 +111,10 @@ private enum class DashboardDestination(
     Settings(R.string.hidden_root_settings_c7f73b, DashboardTab.Settings),
     ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
+    WalkingAlone(R.string.walk_title),
+    CallMeOut(R.string.callout_title),
+    Duress(R.string.duress_settings_title, DashboardTab.Settings),
+    CoDesign(R.string.codesign_title, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
     AlertReceipts(R.string.alert_receipts_title),
     FakeCall(R.string.fake_call_title),
@@ -145,6 +149,8 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.hidden_root_notes_incidents_8d00c0, DashboardIcon.Notes, DashboardDestination.Notes),
     DashboardFeature(R.string.hidden_root_resources_87df60, DashboardIcon.Resources, DashboardDestination.Resources),
     DashboardFeature(R.string.fake_call_title, DashboardIcon.Support, DashboardDestination.FakeCall),
+    DashboardFeature(R.string.walk_title, DashboardIcon.Location, DashboardDestination.WalkingAlone),
+    DashboardFeature(R.string.callout_title, DashboardIcon.Messages, DashboardDestination.CallMeOut),
     DashboardFeature(R.string.hidden_root_support_f32d5a, DashboardIcon.Support, DashboardDestination.Support),
     DashboardFeature(R.string.hidden_root_updates_c76d18, DashboardIcon.Updates, DashboardDestination.Updates),
 )
@@ -243,7 +249,11 @@ fun DashboardScreen(
     changePinContent: (@Composable (Modifier) -> Unit)? = null,
     /** Emergency alert code (12.1); null hides its Settings entry. */
     alertCodeContent: (@Composable (Modifier) -> Unit)? = null,
-    settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, Modifier) -> Unit)? = null,
+    /** Duress PIN (story 92); null hides its Settings entry. */
+    duressContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Co-design review session (story 109); null hides its screen. */
+    coDesignContent: (@Composable (canTry: (ca.weeklydeals.app.data.codesign.CoDesignTryTarget) -> Boolean, onTryFeature: (ca.weeklydeals.app.data.codesign.CoDesignTryTarget) -> Unit, Modifier) -> Unit)? = null,
+    settingsContent: (@Composable (onChangePin: () -> Unit, onAlertCode: () -> Unit, onDuress: () -> Unit, onCoDesign: () -> Unit, Modifier) -> Unit)? = null,
     helpContent: (@Composable (Modifier) -> Unit)? = null,
     helpWithChapterContent: (@Composable (onOpenChapter: (ca.weeklydeals.app.data.chapter.ChapterModule) -> Unit, Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
@@ -253,6 +263,10 @@ fun DashboardScreen(
     homeCard: (@Composable () -> Unit)? = null,
     /** Private in-app browser session (#113); null creates one from LocalContext. */
     privateBrowserSession: ca.weeklydeals.app.ui.resources.PrivateBrowserSession? = null,
+    /** Hold-until-safe walking button (story 110); null shows the placeholder. */
+    walkingAloneContent: (@Composable (Modifier) -> Unit)? = null,
+    /** "Need an excuse to leave?" (story 111); gets a callback that opens Fake call. */
+    callMeOutContent: (@Composable (onFakeCall: () -> Unit, Modifier) -> Unit)? = null,
 ) {
     var privateBrowserUrl by remember { mutableStateOf<String?>(null) }
     val activeBrowserUrl = privateBrowserUrl
@@ -310,14 +324,30 @@ fun DashboardScreen(
     }
     // Nearby services is also opened from the Safety Plan, and Back returns there.
     var nearbyServicesBack by remember { mutableStateOf(DashboardDestination.Home) }
+    // When a feature screen was opened via "Try it" from the co-design session, Back returns there.
+    var returnToCoDesign by remember { mutableStateOf(false) }
+    val tryTargetDestination: (ca.weeklydeals.app.data.codesign.CoDesignTryTarget) -> DashboardDestination? = { target ->
+        when (target) {
+            ca.weeklydeals.app.data.codesign.CoDesignTryTarget.DURESS -> if (duressContent != null) DashboardDestination.Duress else null
+            ca.weeklydeals.app.data.codesign.CoDesignTryTarget.SOS -> if (shareLocationContent != null) DashboardDestination.ShareLocation else null
+            ca.weeklydeals.app.data.codesign.CoDesignTryTarget.NOTES -> DashboardDestination.Notes
+            ca.weeklydeals.app.data.codesign.CoDesignTryTarget.RESOURCES -> DashboardDestination.Resources
+            ca.weeklydeals.app.data.codesign.CoDesignTryTarget.NEXT_CHAPTER -> null
+        }
+    }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
     BackHandler(enabled = destination != DashboardDestination.Home) {
-        destination = when (destination) {
-            DashboardDestination.PeopleRoot, DashboardDestination.RecordsRoot, DashboardDestination.Settings -> DashboardDestination.Home
-            DashboardDestination.ChangePin, DashboardDestination.AlertCode -> DashboardDestination.Settings
-            DashboardDestination.NearbyServices -> nearbyServicesBack
-            else -> dashboardRoot(destination.tab)
+        if (returnToCoDesign) {
+            returnToCoDesign = false
+            destination = DashboardDestination.CoDesign
+        } else {
+            destination = when (destination) {
+                DashboardDestination.PeopleRoot, DashboardDestination.RecordsRoot, DashboardDestination.Settings -> DashboardDestination.Home
+                DashboardDestination.ChangePin, DashboardDestination.AlertCode, DashboardDestination.Duress, DashboardDestination.CoDesign -> DashboardDestination.Settings
+                DashboardDestination.NearbyServices -> nearbyServicesBack
+                else -> dashboardRoot(destination.tab)
+            }
         }
     }
 
@@ -373,9 +403,13 @@ fun DashboardScreen(
                             if (changePinContent != null) stringResource(R.string.hidden_root_your_space_your_way_a0198f) else stringResource(R.string.hidden_root_prototype_preview_43b282)
                         DashboardDestination.ChangePin -> stringResource(R.string.hidden_root_keep_your_code_private_dea611)
                         DashboardDestination.AlertCode -> stringResource(R.string.hidden_root_send_an_alert_without_opening_this_space_bba1e3)
+                        DashboardDestination.Duress -> stringResource(R.string.duress_subtitle)
+                        DashboardDestination.CoDesign -> stringResource(R.string.codesign_subtitle)
                         DashboardDestination.Archive -> stringResource(R.string.hidden_root_archive_subtitle)
                         DashboardDestination.Documents -> stringResource(R.string.hidden_root_documents_subtitle)
                         DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
+                        DashboardDestination.WalkingAlone -> stringResource(R.string.walk_subtitle)
+                        DashboardDestination.CallMeOut -> stringResource(R.string.callout_subtitle)
                         // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -387,7 +421,10 @@ fun DashboardScreen(
             DashboardNavigation(
                 selectedTab = destination.tab,
                 unreadUpdates = updatesState.unreadCount,
-                onDestinationSelected = { destination = it },
+                onDestinationSelected = {
+                    returnToCoDesign = false
+                    destination = it
+                },
             )
         },
     ) { padding ->
@@ -518,10 +555,17 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.Notes) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = dashboardRoot(destination.tab) },
+                    onClick = {
+                        if (returnToCoDesign) {
+                            returnToCoDesign = false
+                            destination = DashboardDestination.CoDesign
+                        } else {
+                            destination = dashboardRoot(destination.tab)
+                        }
+                    },
                     modifier = Modifier.testTag("notesBackHome"),
                 ) {
-                    Text(stringResource(R.string.hidden_root_your_space_63050c))
+                    Text(stringResource(if (returnToCoDesign) R.string.codesign_back_to_session else R.string.hidden_root_your_space_63050c))
                 }
                 NotesIncidentsScreen(
                     state = notesIncidentsState,
@@ -536,8 +580,19 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.Resources) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = dashboardRoot(destination.tab) },
-                    modifier = Modifier.testTag("resourcesBackHome")) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                TextButton(
+                    onClick = {
+                        if (returnToCoDesign) {
+                            returnToCoDesign = false
+                            destination = DashboardDestination.CoDesign
+                        } else {
+                            destination = dashboardRoot(destination.tab)
+                        }
+                    },
+                    modifier = Modifier.testTag("resourcesBackHome"),
+                ) {
+                    Text(stringResource(if (returnToCoDesign) R.string.codesign_back_to_session else R.string.hidden_root_your_space_63050c))
+                }
                 ResourcesScreen(
                     state = resourcesState,
                     onRefresh = onRefreshResources,
@@ -570,10 +625,17 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.ShareLocation && shareLocationContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
-                    onClick = { destination = dashboardRoot(destination.tab) },
+                    onClick = {
+                        if (returnToCoDesign) {
+                            returnToCoDesign = false
+                            destination = DashboardDestination.CoDesign
+                        } else {
+                            destination = dashboardRoot(destination.tab)
+                        }
+                    },
                     modifier = Modifier.testTag("shareLocationBackHome"),
                 ) {
-                    Text(stringResource(R.string.hidden_root_your_space_63050c))
+                    Text(stringResource(if (returnToCoDesign) R.string.codesign_back_to_session else R.string.hidden_root_your_space_63050c))
                 }
                 shareLocationContent(Modifier.weight(1f))
             }
@@ -654,8 +716,13 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {
             fakeCallContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && settingsContent != null) {
-            settingsContent({ destination = DashboardDestination.ChangePin },
-                { destination = DashboardDestination.AlertCode }, Modifier.fillMaxSize().padding(padding))
+            settingsContent(
+                { destination = DashboardDestination.ChangePin },
+                { destination = DashboardDestination.AlertCode },
+                { destination = DashboardDestination.Duress },
+                { destination = DashboardDestination.CoDesign },
+                Modifier.fillMaxSize().padding(padding),
+            )
         } else if (destination == DashboardDestination.Settings && changePinContent != null) {
             SurvivorSettingsScreen(
                 onChangePin = { destination = DashboardDestination.ChangePin },
@@ -671,6 +738,49 @@ fun DashboardScreen(
                     Text(stringResource(R.string.hidden_root_settings_861b68))
                 }
                 alertCodeContent(Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.Duress && duressContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(
+                    onClick = {
+                        if (returnToCoDesign) {
+                            returnToCoDesign = false
+                            destination = DashboardDestination.CoDesign
+                        } else {
+                            destination = DashboardDestination.Settings
+                        }
+                    },
+                    modifier = Modifier.testTag("duressBack"),
+                ) {
+                    Text(stringResource(if (returnToCoDesign) R.string.codesign_back_to_session else R.string.hidden_root_settings_861b68))
+                }
+                duressContent(Modifier.weight(1f))
+            }
+        } else if (destination == DashboardDestination.CoDesign && coDesignContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = DashboardDestination.Settings }, modifier = Modifier.testTag("coDesignBack")) {
+                    Text(stringResource(R.string.hidden_root_settings_861b68))
+                }
+                coDesignContent(
+                    { target -> tryTargetDestination(target) != null },
+                    { target ->
+                        tryTargetDestination(target)?.let { dest ->
+                            returnToCoDesign = true
+                            destination = dest
+                        }
+                    },
+                    Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.WalkingAlone && walkingAloneContent != null) {
+            walkingAloneContent(Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.CallMeOut && callMeOutContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                callMeOutContent(
+                    { destination = DashboardDestination.FakeCall },
+                    Modifier.weight(1f),
+                )
             }
         } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {

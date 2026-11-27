@@ -56,8 +56,11 @@ import ca.weeklydeals.app.ui.theme.DealsText
  */
 @Composable
 fun CheckoutScreen(url: String, session: CheckoutSession?, onClose: () -> Unit) {
+    val fallbackTitle = remember(url) {
+        if (url.contains("instacart", ignoreCase = true)) "Instacart" else "Amazon.ca"
+    }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var title by remember { mutableStateOf("Amazon.ca") }
+    var title by remember(fallbackTitle) { mutableStateOf(fallbackTitle) }
     var progress by remember { mutableIntStateOf(0) }
     val close by rememberUpdatedState(onClose)
     val scope = rememberCoroutineScope()
@@ -118,7 +121,7 @@ fun CheckoutScreen(url: String, session: CheckoutSession?, onClose: () -> Unit) 
                 session?.markOpened()
                 privateBrowser(
                     context = context,
-                    onTitle = { title = it.ifBlank { "Amazon.ca" } },
+                    onTitle = { title = it.ifBlank { fallbackTitle } },
                     onProgress = { progress = it },
                 ).also {
                     webView = it

@@ -134,11 +134,14 @@ fun SprintSettingsScreen(
     modifier: Modifier = Modifier,
     onExportEvidence: () -> Unit = {},
     onDisguise: () -> Unit = {},
+    onDuress: () -> Unit = {},
+    onCoDesign: () -> Unit = {},
 ) {
     SettingsColumn(modifier) {
         Text(stringResource(R.string.settings_security_title), style = MaterialTheme.typography.titleMedium, color = DealsGreen)
         SprintSettingsEntry(R.string.settings_change_pin, R.string.settings_change_pin_detail, "settingsChangePin", onChangePin)
         SprintSettingsEntry(R.string.settings_alert_code, R.string.settings_alert_code_detail, "settingsAlertCode", onAlertCode)
+        SprintSettingsEntry(R.string.duress_settings_title, R.string.duress_settings_detail, "settingsDuress", onDuress)
         SprintSettingsEntry(R.string.settings_sos_message, R.string.settings_sos_message_detail, "settingsSosMessage", onSosMessage)
         SprintSettingsEntry(R.string.settings_history, R.string.settings_history_detail, "settingsLoginHistory", onLoginHistory)
         SprintSettingsEntry(R.string.settings_language, R.string.settings_language_detail, "settingsLanguage", onLanguage)
@@ -147,6 +150,7 @@ fun SprintSettingsScreen(
         SprintSettingsEntry(R.string.settings_microphone, R.string.settings_microphone_detail, "settingsMicrophone", onMicrophone)
         SprintSettingsEntry(R.string.evidence_title, R.string.evidence_settings_detail, "settingsEvidenceExport", onExportEvidence)
         SprintSettingsEntry(R.string.settings_disguise, R.string.settings_disguise_detail, "settingsDisguise", onDisguise)
+        SprintSettingsEntry(R.string.codesign_settings_title, R.string.codesign_settings_detail, "settingsCoDesign", onCoDesign)
         SprintSettingsEntry(R.string.settings_erase, R.string.settings_erase_detail, "settingsEraseData", onEraseData)
     }
 }

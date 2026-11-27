@@ -330,7 +330,7 @@ private fun PinForm(
 
 /** Six digits at most, masked, on a numeric keyboard that does not learn what is typed. */
 @Composable
-private fun PinField(
+internal fun PinField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,

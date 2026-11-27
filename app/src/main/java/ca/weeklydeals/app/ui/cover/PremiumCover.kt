@@ -55,6 +55,7 @@ fun CoverScreen(
     onAddToCart: (String) -> Unit = {}, onDecreaseInCart: (String) -> Unit = {},
     onRemoveFromCart: (String) -> Unit = {}, onCheckout: (List<CartLine>) -> Unit = {},
     onViewProduct: (String) -> Unit = {}, assistant: (@Composable (() -> Unit) -> Unit)? = null,
+    onShopLocal: ((List<ca.weeklydeals.app.data.cart.InstacartItem>) -> Unit)? = null,
 ) = ShoppingTheme {
     var category by remember { mutableStateOf("All") }
     var sortByName by remember { mutableStateOf(false) }
@@ -121,7 +122,10 @@ fun CoverScreen(
                         cartState.SaveableStateProvider("basketChallenge") { BasketChallenge() }
                         CoverCartContent(lines, onAddToCart, onDecreaseInCart, onRemoveFromCart,
                             onBrowse = { category = "All"; onTabChange(CoverTab.Home) },
-                            onCheckout = { onCheckout(lines.map { CartLine(it.first.asin, it.second) }) }, onViewProduct = onViewProduct)
+                            onCheckout = { onCheckout(lines.map { CartLine(it.first.asin, it.second) }) }, onViewProduct = onViewProduct,
+                            onShopLocal = onShopLocal?.let { shop ->
+                                { shop(lines.map { ca.weeklydeals.app.data.cart.InstacartItem(it.first.name, it.second) }) }
+                            })
                     }
                     else -> Column(Modifier.fillMaxSize()) {
                         Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(18.dp), color = ShopPanel,

@@ -12,6 +12,14 @@ import ca.weeklydeals.app.data.auth.FirebaseAuthRepository
 import ca.weeklydeals.app.data.auth.UnavailableAuthRepository
 import ca.weeklydeals.app.data.crypto.AlertCode
 import ca.weeklydeals.app.data.crypto.AlertCodeSettings
+import ca.weeklydeals.app.data.crypto.DuressConfig
+import ca.weeklydeals.app.data.crypto.DuressConfigStore
+import ca.weeklydeals.app.data.crypto.DuressPin
+import ca.weeklydeals.app.data.crypto.DuressSetResult
+import ca.weeklydeals.app.data.crypto.DuressSettings
+import ca.weeklydeals.app.data.duress.ClipboardWiper
+import ca.weeklydeals.app.data.duress.DecoySeeder
+import ca.weeklydeals.app.data.duress.DecoyText
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
@@ -114,6 +122,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /**
@@ -196,7 +205,7 @@ class AppContainer(private val context: Context) {
     }
 
     val firebasePairingDataSource: FirebasePairingDataSource?
-        get() = firebaseClients?.let { clients ->
+        get() = realClients?.let { clients ->
             conversationCipher?.let { cipher ->
                 // Functions fills the trusted dashboard's partner last-seen (#10) via listTrustedContactPairings.
                 FirebasePairingDataSource(clients.firestore, clients.auth, cipher, clients.functions)
@@ -204,7 +213,7 @@ class AppContainer(private val context: Context) {
         }
 
     val firebaseMessageDataSource: FirebaseMessageDataSource?
-        get() = firebaseClients?.let { clients ->
+        get() = realClients?.let { clients ->
             conversationCipher?.let { cipher -> FirebaseMessageDataSource(clients.firestore, clients.auth, cipher) }
         }
 
@@ -230,7 +239,7 @@ class AppContainer(private val context: Context) {
 
     /** The in-app notifications (#7); read only by the unlocked dashboard. */
     val inboxSource: InboxSource?
-        get() = firebaseClients?.let { clients -> FirebaseInboxDataSource(clients.firestore, clients.auth) }
+        get() = realClients?.let { clients -> FirebaseInboxDataSource(clients.firestore, clients.auth) }
 
     /** Null when pushes are unavailable (emulators, or no sender ID configured). */
     private val pushRegistration: PushRegistration? by lazy {
@@ -263,15 +272,15 @@ class AppContainer(private val context: Context) {
         appScope.launch { registration.onNewToken(token) }
     }
     val voiceMessagingService: ca.weeklydeals.app.data.voice.VoiceMessagingService?
-        get() = firebaseClients?.let { clients -> clients.storage?.let { storage ->
+        get() = realClients?.let { clients -> clients.storage?.let { storage ->
             ca.weeklydeals.app.data.voice.VoiceMessagingService(storage, clients.auth, File(context.noBackupFilesDir, "voice_pending"))
         } }
 
     val profileSharing: FirebaseProfileSharing?
-        get() = firebaseClients?.let { FirebaseProfileSharing(it.firestore, it.auth) }
+        get() = realClients?.let { FirebaseProfileSharing(it.firestore, it.auth) }
 
     val documentSharing: FirebaseDocumentSharing?
-        get() = firebaseClients?.let { clients ->
+        get() = realClients?.let { clients ->
             val storage = clients.storage ?: return@let null
             conversationCipher?.let { cipher ->
                 FirebaseDocumentSharing(clients.functions, clients.firestore, storage, clients.auth, cipher, firebasePairingDataSource)
@@ -363,7 +372,7 @@ class AppContainer(private val context: Context) {
      * its in-memory sandbox. Created only by the unlocked dashboard, so it is read only after unlock.
      */
     val walletGateway: WalletGateway?
-        get() = firebaseClients?.let { clients ->
+        get() = realClients?.let { clients ->
             callableInvoker?.let { FirestoreWalletGateway(clients.firestore, clients.auth, it) }
         }
 
@@ -435,38 +444,195 @@ class AppContainer(private val context: Context) {
         PrivateSettingsStore(File(context.noBackupFilesDir, PrivateSettingsStore.FILE_NAME), KeystoreWrapKeyProvider(context))
     }
 
+    /** Encrypted store for co-design review session answers (story #109). Isolated in decoy mode. */
+    private val encryptedCoDesignStore by lazy {
+        ca.weeklydeals.app.data.codesign.EncryptedCoDesignStore(
+            File(context.noBackupFilesDir, ca.weeklydeals.app.data.codesign.EncryptedCoDesignStore.FILE_NAME),
+            KeystoreWrapKeyProvider(context),
+        )
+    }
+
+    private var decoyCoDesignStore = ca.weeklydeals.app.data.codesign.InMemoryCoDesignStore()
+
+    val coDesignStore: ca.weeklydeals.app.data.codesign.CoDesignSessionStore =
+        object : ca.weeklydeals.app.data.codesign.CoDesignSessionStore {
+            override suspend fun load() = if (decoy) decoyCoDesignStore.load() else encryptedCoDesignStore.load()
+            override suspend fun save(answers: ca.weeklydeals.app.data.codesign.CoDesignAnswers) =
+                if (decoy) decoyCoDesignStore.save(answers) else encryptedCoDesignStore.save(answers)
+            override suspend fun clear() = if (decoy) decoyCoDesignStore.clear() else encryptedCoDesignStore.clear()
+        }
+
     /** On-device speech to text for the real app (#49). */
     val speechDictation: SpeechDictation by lazy { AndroidSpeechDictation(context) }
 
     suspend fun verifyPrivacyPin(pin: String): Boolean = passcodeGate.verifyPin(pin)
 
     /** The hidden `#` + six digits entry of the cover search box, with its brute-force lockout. */
-    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager, attempts = pendingAttempts, alertCode = alertCode) }
+    val passcodeGate: PasscodeGate by lazy { PasscodeGate(keyManager, attempts = pendingAttempts, alertCode = alertCode, duressPin = duressPin, duressConfig = duressConfigStore) }
 
+    /** The duress PIN (story 92), checked by [passcodeGate] on the cover while locked. */
+    private val duressPin: DuressPin by lazy {
+        DuressPin(keyManager.gateFile.resolveSibling(DuressPin.FILE_NAME), keyManager.wrapKeys)
+    }
+
+    /** Silent-alert switch and decoy names, readable while locked for the same reason. */
+    private val duressConfigStore: DuressConfigStore by lazy {
+        DuressConfigStore(keyManager.gateFile.resolveSibling(DuressConfigStore.FILE_NAME), keyManager.wrapKeys)
+    }
+
+    /** The duress PIN as Settings sees it (story 92). In decoy mode, stays in memory and never reveals or edits the real duress config. */
+    val duressSettings: DuressSettings = object : DuressSettings {
+        override suspend fun isSet(): Boolean =
+            if (decoy) decoyDuressSet else withContext(Dispatchers.IO) { duressPin.isSet() }
+
+        override suspend fun set(pin: String): DuressSetResult {
+            if (decoy) {
+                decoyDuressSet = true
+                return DuressSetResult.Saved
+            }
+            return withContext(Dispatchers.Default) {
+                try {
+                    // Never the Privacy PIN or the alert code: the gate would route one of them first.
+                    val unlocked = keyManager.unlock(pin)
+                    if (unlocked != null) {
+                        Arrays.fill(unlocked, 0)
+                        return@withContext DuressSetResult.SameAsPrivacyPin
+                    }
+                    if (alertCode.matches(pin)) return@withContext DuressSetResult.SameAsAlertCode
+                    duressPin.set(pin)
+                    DuressSetResult.Saved
+                } catch (e: Exception) {
+                    DuressSetResult.Failed
+                }
+            }
+        }
+
+        override suspend fun clear() {
+            if (decoy) {
+                decoyDuressSet = false
+                return
+            }
+            withContext(Dispatchers.IO) { duressPin.clear() }
+        }
+
+        override suspend fun config(): DuressConfig =
+            if (decoy) decoyDuressConfig else withContext(Dispatchers.IO) { duressConfigStore.read() }
+
+        override suspend fun saveConfig(config: DuressConfig): Boolean {
+            if (decoy) {
+                decoyDuressConfig = config.cleaned()
+                return true
+            }
+            return withContext(Dispatchers.IO) {
+                try {
+                    duressConfigStore.write(config)
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+        }
+    }
+
+    /** True while the decoy space is open (story 92); cloud-backed features are switched off then. */
+    @Volatile
+    private var decoy = false
+    @Volatile
+    private var decoyDuressSet = false
+    @Volatile
+    private var decoyDuressConfig = DuressConfig()
+    @Volatile
+    private var decoyAlertSet = false
+
+    /** The cloud clients, except in the decoy space, which must never show or change real data. */
+    private val realClients get() = if (decoy) null else firebaseClients
+
+    /**
+     * Opens the decoy space (story 92) in place of [unlock]. The real encrypted database is not
+     * opened and its key is never derived. A separate in-memory [DealsDatabase] is seeded with
+     * harmless content and wired through the same repositories, so every screen behaves as usual;
+     * writes stay in that store and vanish on [lock]. Blocking: call off the main thread.
+     */
+    fun unlockDecoy(decoyText: DecoyText = decoyText()) {
+        lock()
+        val db = DealsDatabase.openInMemory(context)
+        decoy = true
+        database = db
+        runBlocking { DecoySeeder(db, decoyText).seed(duressConfigStore.read()) }
+        preparation = ca.weeklydeals.app.data.repository.PreparationRepository(db.preparationDao)
+        contacts = ContactRepository(db.contactDao)
+        notes = NoteRepository(db.noteDao)
+        profiles = ProfileRepository(db.profileDao)
+        onboarding = RoomOnboardingRepository(db.onboardingDao, profiles!!, contacts!!)
+        messages = MessageRepository(db.conversationDao, db.messageDao)
+        // Documents are encrypted files; in the decoy they go to a cache folder that lock() deletes.
+        documents = DocumentRepository(
+            documentDao = db.documentDao,
+            keysetDao = db.documentKeysetDao,
+            docsDir = File(context.cacheDir, DECOY_DOCS_DIR),
+        )
+        location = LocationModule.create(context, db)
+        nearby = ca.weeklydeals.app.data.nearby.NearbyModule.create(context, db)
+        // No login history is read or written, and queued wrong-code times stay for the real unlock.
+        unlockHistory = UnlockHistoryRepository(db.unlockAttemptDao)
+        val seeded = ResourceRepository(db.resourceDao, directory = null)
+        resources = seeded
+        runBlocking { seeded.seedDefaults() }
+    }
+
+    private fun decoyText() = DecoyText(
+        defaultContactNames = listOf(R.string.duress_default_contact_1, R.string.duress_default_contact_2).map(context::getString),
+        defaultNoteTitles = listOf(R.string.duress_default_note_1, R.string.duress_default_note_2, R.string.duress_default_note_3)
+            .map(context::getString),
+        relationships = listOf(R.string.duress_decoy_relationship_1, R.string.duress_decoy_relationship_2, R.string.duress_decoy_relationship_3)
+            .map(context::getString),
+        noteBodies = listOf(R.string.duress_decoy_note_body_1, R.string.duress_decoy_note_body_2, R.string.duress_decoy_note_body_3)
+            .map(context::getString),
+        planSafePlace = context.getString(R.string.duress_decoy_plan_place),
+        planTransport = context.getString(R.string.duress_decoy_plan_transport),
+        planNotes = context.getString(R.string.duress_decoy_plan_notes),
+    )
     /** The secret emergency alert code (backlog 12.1), checked by [passcodeGate] on the cover. */
     private val alertCode: AlertCode by lazy {
         AlertCode(keyManager.gateFile.resolveSibling(AlertCode.FILE_NAME), keyManager.wrapKeys)
     }
 
-    /** The emergency alert code as the real app's Settings sees it (12.1). */
+    /** The emergency alert code as the real app's Settings sees it (12.1). Isolated in decoy mode. */
     val alertCodeSettings: AlertCodeSettings = object : AlertCodeSettings {
-        override suspend fun isSet(): Boolean = withContext(Dispatchers.IO) { alertCode.isSet() }
+        override suspend fun isSet(): Boolean =
+            if (decoy) decoyAlertSet else withContext(Dispatchers.IO) { alertCode.isSet() }
 
         // Never the Privacy PIN: the gate checks the alert code first, so the PIN would stop
         // unlocking. The check is one PBKDF2 derivation, so it runs off the main thread.
-        override suspend fun set(code: String): Boolean = withContext(Dispatchers.Default) {
-            val unlocked = keyManager.unlock(code)
-            if (unlocked != null) {
-                Arrays.fill(unlocked, 0)
-                return@withContext false
+        override suspend fun set(code: String): Boolean {
+            if (decoy) {
+                decoyAlertSet = true
+                return true
             }
-            alertCode.set(code)
-            true
+            return withContext(Dispatchers.Default) {
+                val unlocked = keyManager.unlock(code)
+                if (unlocked != null) {
+                    Arrays.fill(unlocked, 0)
+                    return@withContext false
+                }
+                // The duress PIN is checked right after this code; the two must stay different.
+                if (duressPin.matches(code)) return@withContext false
+                alertCode.set(code)
+                true
+            }
         }
 
-        override suspend fun clear() = withContext(Dispatchers.IO) { alertCode.clear() }
+        override suspend fun clear() {
+            if (decoy) {
+                decoyAlertSet = false
+                return
+            }
+            withContext(Dispatchers.IO) { alertCode.clear() }
+        }
 
-        override suspend fun isAlertCode(pin: String): Boolean = withContext(Dispatchers.IO) { alertCode.matches(pin) }
+        // Also true for the duress PIN: Change and Reset PIN refuse any code the cover gate treats specially.
+        override suspend fun isAlertCode(pin: String): Boolean =
+            if (decoy) false else withContext(Dispatchers.IO) { alertCode.matches(pin) || duressPin.matches(pin) }
     }
 
     /**
@@ -648,8 +814,10 @@ class AppContainer(private val context: Context) {
     /**
      * Change Passcode (#42): the same database key, now under [newPin]. False for a wrong
      * [currentPin], which counts as a failed attempt; see [PasscodeGate.changePin].
+     * In decoy mode this never touches the real Privacy PIN.
      */
-    suspend fun changePin(currentPin: String, newPin: String): Boolean = passcodeGate.changePin(currentPin, newPin)
+    suspend fun changePin(currentPin: String, newPin: String): Boolean =
+        if (decoy) false else passcodeGate.changePin(currentPin, newPin)
 
     /**
      * Forgotten PIN (#42). [uid] must come from a password check of the signed-in account. When
@@ -678,6 +846,7 @@ class AppContainer(private val context: Context) {
      * not be deleted, e.g. offline. Never throws, and gives up after the callable timeout.
      */
     suspend fun eraseCloudData(): Boolean {
+        if (decoy) return true
         runCatching { checkIns.clear() }
         return cloudDataEraser?.erase() ?: true
     }
@@ -686,8 +855,13 @@ class AppContainer(private val context: Context) {
      * Data Erase on the phone (13.2): everything [LocalDataEraser] lists, then sign-out. The app
      * is then like a fresh install, apart from the public deal cache. Cloud data (13.3) must be
      * deleted first, while still signed in. Returns true when every step succeeded.
+     * In decoy mode, only locks and discards the decoy store — never touches real data.
      */
     suspend fun eraseLocalData(): Boolean = withContext(Dispatchers.IO) {
+        if (decoy) {
+            lock()
+            return@withContext true
+        }
         // Stop listening first, so no sound or phrase can start a new countdown during the wipe.
         ListeningFeature.entries.forEach { feature ->
             runCatching { SoundAlertService.stop(context, feature) }
@@ -817,6 +991,8 @@ class AppContainer(private val context: Context) {
      * while already locked.
      */
     fun lock() {
+        // Whatever the survivor copied while the app was open must not outlive it (rule 13).
+        if (database != null) ClipboardWiper(context).wipe()
         escalationSync?.cancel()
         escalationSync = null
         seeding?.cancel()
@@ -840,6 +1016,15 @@ class AppContainer(private val context: Context) {
         database = null
         databaseKey?.let { Arrays.fill(it, 0) }
         databaseKey = null
+        if (decoy) {
+            // The in-memory decoy store went away with close(); remove any decoy files too.
+            File(context.cacheDir, DECOY_DOCS_DIR).deleteRecursively()
+            decoyDuressSet = false
+            decoyDuressConfig = DuressConfig()
+            decoyAlertSet = false
+            decoyCoDesignStore = ca.weeklydeals.app.data.codesign.InMemoryCoDesignStore()
+            decoy = false
+        }
     }
 
     /**
@@ -873,6 +1058,9 @@ class AppContainer(private val context: Context) {
     private companion object {
         /** Encrypted documents live under `filesDir/docs/`. */
         const val DOCS_DIR = "docs"
+
+        /** Decoy-space document files; under the cache directory and deleted on lock. */
+        const val DECOY_DOCS_DIR = "decoy_docs"
         const val DEAL_CACHE_PREFS = "public_deal_cache"
     }
 }

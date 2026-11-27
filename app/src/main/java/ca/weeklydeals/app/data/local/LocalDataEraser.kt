@@ -3,6 +3,8 @@ package ca.weeklydeals.app.data.local
 import android.annotation.SuppressLint
 import android.content.Context
 import ca.weeklydeals.app.data.crypto.AlertCode
+import ca.weeklydeals.app.data.crypto.DuressConfigStore
+import ca.weeklydeals.app.data.crypto.DuressPin
 import ca.weeklydeals.app.data.crypto.KeyManager
 import ca.weeklydeals.app.data.crypto.PasscodeGate
 import ca.weeklydeals.app.data.crypto.PendingAttempts
@@ -130,10 +132,13 @@ class LocalDataEraser(
             KeyManager.WRAP_ALIAS,
             PendingAttempts.ALIAS,
             AlertCode.ALIAS,
+            DuressPin.ALIAS,
+            DuressConfigStore.ALIAS,
             OutboxKeyStore.WRAP_ALIAS,
             TrustedVaultKeyStore.WRAP_ALIAS,
             PrivateSettingsStore.KEY_ALIAS,
             ca.weeklydeals.app.data.checkin.EncryptedCheckInStore.KEY_ALIAS,
+            ca.weeklydeals.app.data.codesign.EncryptedCoDesignStore.KEY_ALIAS,
         )
 
         val KEY_FILES = listOf(
@@ -142,10 +147,13 @@ class LocalDataEraser(
             PendingAttempts.FILE_NAME,
             PinOwner.FILE_NAME,
             AlertCode.FILE_NAME,
+            DuressPin.FILE_NAME,
+            DuressConfigStore.FILE_NAME,
             OutboxKeyStore.FILE_NAME,
             TrustedVaultKeyStore.FILE_NAME,
             PrivateSettingsStore.FILE_NAME,
             ca.weeklydeals.app.data.checkin.EncryptedCheckInStore.FILE_NAME,
+            ca.weeklydeals.app.data.codesign.EncryptedCoDesignStore.FILE_NAME,
         )
 
         val DATABASES = listOf(DealsDatabase.FILE_NAME, DealsDatabase.TRUSTED_FILE_NAME, OutboxDatabase.FILE_NAME)

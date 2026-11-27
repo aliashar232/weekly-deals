@@ -470,4 +470,22 @@
     <string name="checkin_going_to">Heading to: %1$s</string>
     <string name="checkin_battery_note">If your battery drops to 5% or less, your trusted contacts get your last known location once.</string>
     <!-- END APPS5 -->
+    <!-- BEGIN APPS6 -->
+    <string name="codeword_title">Code words</string>
+    <string name="codeword_subtitle">Agree a secret word with someone you trust.</string>
+    <string name="codeword_intro">A code word is a word or phrase that tells someone you trust you need help, without anyone else understanding. Choose a different one for each person.</string>
+    <string name="codeword_no_contacts">Add a trusted contact first, then you can agree a code word with them.</string>
+    <string name="codeword_status_set">Code word saved</string>
+    <string name="codeword_status_none">No code word yet</string>
+    <string name="codeword_for">Code word for %1$s</string>
+    <string name="codeword_tip">Pick something ordinary that would not stand out in a message, and not a word you use every day.</string>
+    <string name="codeword_label">Code word or phrase</string>
+    <string name="codeword_save">Save code word</string>
+    <string name="codeword_save_failed">Couldn’t save this code word. Try again.</string>
+    <string name="codeword_share">Send them this explanation</string>
+    <string name="codeword_share_title">Share explanation</string>
+    <string name="codeword_clear">Remove code word</string>
+    <string name="codeword_choose_other">Choose someone else</string>
+    <string name="codeword_share_text">Hi %1$s. I would like us to have a code word. If I ever send you the word “%2$s”, it means I need help and can’t talk freely. Please check on me or call me in a way that seems normal, and call 911 if you think I’m in danger. Please don’t reply with the word, and delete this message after you read it.</string>
+    <!-- END APPS6 -->
 </resources>

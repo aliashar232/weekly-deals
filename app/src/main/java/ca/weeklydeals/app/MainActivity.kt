@@ -1526,6 +1526,12 @@ fun WeeklyDealsApp(
                             onCoDesign = coDesign,
                             coverVariant = coverChoice,
                             onCoverVariantChange = { choice ->
+                    codeWordContent = { modifier ->
+                        ca.weeklydeals.app.ui.codeword.CodeWordRoute(
+                            getContactRepository = getContactRepository,
+                            modifier = modifier,
+                        )
+                    },
                                 coverVariantStore?.set(choice)
                                 coverChoice = choice
                             },

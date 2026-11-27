@@ -122,6 +122,7 @@ private enum class DashboardDestination(
     SafetyPlan(R.string.preparation_plan_title),
     TechSafetyCheck(R.string.tech_safety_title),
     CheckIn(R.string.checkin_title),
+    CodeWord(R.string.codeword_title),
     NextChapter(R.string.chapter_title),
 }
 
@@ -151,6 +152,7 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.fake_call_title, DashboardIcon.Support, DashboardDestination.FakeCall),
     DashboardFeature(R.string.walk_title, DashboardIcon.Location, DashboardDestination.WalkingAlone),
     DashboardFeature(R.string.callout_title, DashboardIcon.Messages, DashboardDestination.CallMeOut),
+    DashboardFeature(R.string.codeword_title, DashboardIcon.Contacts, DashboardDestination.CodeWord),
     DashboardFeature(R.string.hidden_root_support_f32d5a, DashboardIcon.Support, DashboardDestination.Support),
     DashboardFeature(R.string.hidden_root_updates_c76d18, DashboardIcon.Updates, DashboardDestination.Updates),
 )
@@ -268,6 +270,7 @@ fun DashboardScreen(
     /** "Need an excuse to leave?" (story 111); gets a callback that opens Fake call. */
     callMeOutContent: (@Composable (onFakeCall: () -> Unit, Modifier) -> Unit)? = null,
 ) {
+    codeWordContent: (@Composable (Modifier) -> Unit)? = null,
     var privateBrowserUrl by remember { mutableStateOf<String?>(null) }
     val activeBrowserUrl = privateBrowserUrl
     if (activeBrowserUrl != null) {
@@ -411,6 +414,7 @@ fun DashboardScreen(
                         DashboardDestination.WalkingAlone -> stringResource(R.string.walk_subtitle)
                         DashboardDestination.CallMeOut -> stringResource(R.string.callout_subtitle)
                         // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
+                        DashboardDestination.CodeWord -> stringResource(R.string.codeword_subtitle)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
@@ -795,6 +799,11 @@ fun DashboardScreen(
             }
         } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
+        } else if (destination == DashboardDestination.CodeWord && codeWordContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                codeWordContent(Modifier.weight(1f))
+            }
                 TextButton(
                     onClick = { destination = DashboardDestination.Settings },
                     modifier = Modifier.testTag("changePinBack"),

@@ -470,4 +470,22 @@
     <string name="checkin_going_to">Voy a: %1$s</string>
     <string name="checkin_battery_note">Si tu batería baja al 5% o menos, tus contactos de confianza reciben tu última ubicación conocida una sola vez.</string>
     <!-- END APPS5 -->
+    <!-- BEGIN APPS6 -->
+    <string name="codeword_title">Palabras clave</string>
+    <string name="codeword_subtitle">Acuerda una palabra secreta con alguien de confianza.</string>
+    <string name="codeword_intro">Una palabra clave es una palabra o frase que le dice a alguien de confianza que necesitas ayuda, sin que nadie más lo entienda. Elige una distinta para cada persona.</string>
+    <string name="codeword_no_contacts">Primero agrega un contacto de confianza y luego podrás acordar una palabra clave con esa persona.</string>
+    <string name="codeword_status_set">Palabra clave guardada</string>
+    <string name="codeword_status_none">Aún sin palabra clave</string>
+    <string name="codeword_for">Palabra clave para %1$s</string>
+    <string name="codeword_tip">Elige algo común que no llame la atención en un mensaje, y no una palabra que uses todos los días.</string>
+    <string name="codeword_label">Palabra o frase clave</string>
+    <string name="codeword_save">Guardar palabra clave</string>
+    <string name="codeword_save_failed">No se pudo guardar esta palabra clave. Inténtalo de nuevo.</string>
+    <string name="codeword_share">Enviarle esta explicación</string>
+    <string name="codeword_share_title">Compartir explicación</string>
+    <string name="codeword_clear">Quitar palabra clave</string>
+    <string name="codeword_choose_other">Elegir a otra persona</string>
+    <string name="codeword_share_text">Hola %1$s. Quiero que tengamos una palabra clave. Si alguna vez te envío la palabra “%2$s”, significa que necesito ayuda y no puedo hablar con libertad. Por favor, pregunta por mí o llámame de una forma que parezca normal, y llama al 911 si crees que estoy en peligro. No respondas con la palabra y borra este mensaje después de leerlo.</string>
+    <!-- END APPS6 -->
 </resources>

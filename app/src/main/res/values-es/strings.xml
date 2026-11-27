@@ -128,5 +128,38 @@
     <string name="codesign_step10_choice2">Sí, con cambios</string>
     <string name="codesign_step10_choice3">Todavía no</string>
     <string name="codesign_step10_note_prompt">¿Qué necesitaría?</string>
+        <!-- Story 110: Hold-until-safe -->
+    <string name="walk_title">Caminando a solas</string>
+    <string name="walk_subtitle">Mantén el botón presionado mientras caminas. Si lo sueltas, se envía una alerta a menos que la canceles.</string>
+    <string name="walk_hold_hint">Mantén el dedo en el botón mientras caminas. No pasa nada mientras lo mantengas presionado.</string>
+    <string name="walk_hold_button">Mantén presionado mientras caminas</string>
+    <string name="walk_holding_note">Presionando. Suelta solo cuando estés a salvo.</string>
+    <string name="walk_idle_note">Presiona y mantén para empezar.</string>
+    <string name="walk_lifted_title">Soltaste el botón</string>
+    <string name="walk_countdown">La alerta se enviará en %1$d segundos</string>
+    <string name="walk_cancel">Cancelar</string>
+    <string name="walk_pin_title">Cancelar la alerta</string>
+    <string name="walk_pin_note">Escribe tu PIN de privacidad.</string>
+    <string name="walk_pin_label">PIN de privacidad</string>
+    <string name="walk_pin_confirm">Confirmar</string>
+    <string name="walk_pin_back">Volver</string>
+    <string name="walk_pin_wrong">Ese PIN no es correcto. La cuenta regresiva sigue en marcha.</string>
+    <string name="walk_sending">Enviando tu alerta…</string>
+    <string name="walk_sent">Tu alerta se envió a las personas de confianza.</string>
+    <string name="walk_failed">No se pudo enviar la alerta. Prueba la pantalla de compartir ubicación.</string>
+    <string name="walk_again">Empezar de nuevo</string>
+    <!-- Story 111: Call me out -->
+    <string name="callout_title">¿Necesitas una excusa para irte?</string>
+    <string name="callout_subtitle">Pide a alguien de confianza que te llame o te escriba.</string>
+    <string name="callout_pick">Elige a quién escribir</string>
+    <string name="callout_no_contacts">Primero agrega un contacto de confianza y podrás pedírselo aquí.</string>
+    <string name="callout_to">Para: %1$s</string>
+    <string name="callout_message_label">Tu mensaje</string>
+    <string name="callout_default_message">Oye, ¿me puedes llamar en 5 min? Necesito salir un momento.</string>
+    <string name="callout_send">Abrir mensaje de texto</string>
+    <string name="callout_send_note">Se abre tu app de mensajes con este texto. Tú pulsas enviar.</string>
+    <string name="callout_no_sms">No se encontró ninguna app de mensajes en este teléfono.</string>
+    <string name="callout_change_contact">Elegir a otra persona</string>
+    <string name="callout_fake_call">Iniciar una llamada falsa</string>
     <!-- END W1 -->
 </resources>

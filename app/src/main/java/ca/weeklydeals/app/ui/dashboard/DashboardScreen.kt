@@ -111,6 +111,8 @@ private enum class DashboardDestination(
     Settings(R.string.hidden_root_settings_c7f73b, DashboardTab.Settings),
     ChangePin(R.string.hidden_root_change_privacy_pin_41935a, DashboardTab.Settings),
     AlertCode(R.string.hidden_root_emergency_alert_code_288fbd, DashboardTab.Settings),
+    WalkingAlone(R.string.walk_title),
+    CallMeOut(R.string.callout_title),
     Duress(R.string.duress_settings_title, DashboardTab.Settings),
     CoDesign(R.string.codesign_title, DashboardTab.Settings),
     Wallet(R.string.hidden_root_emergency_wallet_912584),
@@ -143,6 +145,8 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.hidden_root_notes_incidents_8d00c0, DashboardIcon.Notes, DashboardDestination.Notes),
     DashboardFeature(R.string.hidden_root_resources_87df60, DashboardIcon.Resources, DashboardDestination.Resources),
     DashboardFeature(R.string.fake_call_title, DashboardIcon.Support, DashboardDestination.FakeCall),
+    DashboardFeature(R.string.walk_title, DashboardIcon.Location, DashboardDestination.WalkingAlone),
+    DashboardFeature(R.string.callout_title, DashboardIcon.Messages, DashboardDestination.CallMeOut),
     DashboardFeature(R.string.hidden_root_support_f32d5a, DashboardIcon.Support, DashboardDestination.Support),
     DashboardFeature(R.string.hidden_root_updates_c76d18, DashboardIcon.Updates, DashboardDestination.Updates),
 )
@@ -246,6 +250,10 @@ fun DashboardScreen(
     fakeCallContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
     homeCard: (@Composable () -> Unit)? = null,
+    /** Hold-until-safe walking button (story 110); null shows the placeholder. */
+    walkingAloneContent: (@Composable (Modifier) -> Unit)? = null,
+    /** "Need an excuse to leave?" (story 111); gets a callback that opens Fake call. */
+    callMeOutContent: (@Composable (onFakeCall: () -> Unit, Modifier) -> Unit)? = null,
 ) {
     val shortcuts = shortcutSettings?.state?.collectAsState()?.value?.dashboardShortcuts.orEmpty()
     var editShortcuts by remember { mutableStateOf(false) }
@@ -366,6 +374,8 @@ fun DashboardScreen(
                         DashboardDestination.Archive -> stringResource(R.string.hidden_root_archive_subtitle)
                         DashboardDestination.Documents -> stringResource(R.string.hidden_root_documents_subtitle)
                         DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
+                        DashboardDestination.WalkingAlone -> stringResource(R.string.walk_subtitle)
+                        DashboardDestination.CallMeOut -> stringResource(R.string.callout_subtitle)
                         // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -700,6 +710,16 @@ fun DashboardScreen(
                             destination = dest
                         }
                     },
+                    Modifier.weight(1f),
+                )
+            }
+        } else if (destination == DashboardDestination.WalkingAlone && walkingAloneContent != null) {
+            walkingAloneContent(Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.CallMeOut && callMeOutContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
+                callMeOutContent(
+                    { destination = DashboardDestination.FakeCall },
                     Modifier.weight(1f),
                 )
             }

@@ -128,5 +128,38 @@
     <string name="codesign_step10_choice2">Yes with changes</string>
     <string name="codesign_step10_choice3">Not yet</string>
     <string name="codesign_step10_note_prompt">What would it need?</string>
+        <!-- Story 110: Hold-until-safe -->
+    <string name="walk_title">Walking alone</string>
+    <string name="walk_subtitle">Hold the button while you walk. If you let go, an alert is sent unless you cancel.</string>
+    <string name="walk_hold_hint">Keep your finger on the button while you walk. Nothing happens while you hold it.</string>
+    <string name="walk_hold_button">Hold while you walk</string>
+    <string name="walk_holding_note">Holding. Let go only when you are safe.</string>
+    <string name="walk_idle_note">Press and hold to begin.</string>
+    <string name="walk_lifted_title">You let go</string>
+    <string name="walk_countdown">Alert goes out in %1$d seconds</string>
+    <string name="walk_cancel">Cancel</string>
+    <string name="walk_pin_title">Cancel the alert</string>
+    <string name="walk_pin_note">Enter your Privacy PIN.</string>
+    <string name="walk_pin_label">Privacy PIN</string>
+    <string name="walk_pin_confirm">Confirm</string>
+    <string name="walk_pin_back">Back</string>
+    <string name="walk_pin_wrong">That PIN is not right. The countdown is still running.</string>
+    <string name="walk_sending">Sending your alert…</string>
+    <string name="walk_sent">Your alert was sent to the people you trust.</string>
+    <string name="walk_failed">The alert could not be sent. Try the Share location screen.</string>
+    <string name="walk_again">Start again</string>
+    <!-- Story 111: Call me out -->
+    <string name="callout_title">Need an excuse to leave?</string>
+    <string name="callout_subtitle">Ask someone you trust to call or text you.</string>
+    <string name="callout_pick">Choose who to message</string>
+    <string name="callout_no_contacts">Add a trusted contact first, then you can ask them here.</string>
+    <string name="callout_to">To: %1$s</string>
+    <string name="callout_message_label">Your message</string>
+    <string name="callout_default_message">Hey, can you call me in 5 min? Need to step out.</string>
+    <string name="callout_send">Open text message</string>
+    <string name="callout_send_note">Your messages app opens with this text. You tap send yourself.</string>
+    <string name="callout_no_sms">No messaging app was found on this phone.</string>
+    <string name="callout_change_contact">Choose someone else</string>
+    <string name="callout_fake_call">Start a fake call instead</string>
     <!-- END W1 -->
 </resources>

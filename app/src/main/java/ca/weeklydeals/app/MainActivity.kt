@@ -226,6 +226,8 @@ class MainActivity : ComponentActivity() {
                         },
                         getMessageRepository = { container.messageRepository },
                         getContactRepository = { container.contactRepository },
+                        getSosQueue = { container.sosQueue },
+                        getLocationRepository = { container.locationRepository },
                         getDealRepository = { container.dealRepository },
                         getCoverVariantStore = { container.coverVariantStore },
                         getWeatherRepository = { container.weatherRepository },
@@ -411,6 +413,9 @@ fun WeeklyDealsApp(
     getWalletGateway: () -> WalletGateway? = { null },
     /** Schedules the fake incoming call (63.1); needs no unlocked database. */
     getFakeCallScheduler: () -> FakeCallScheduler? = { null },
+    /** The manual SOS path, reused by Walking alone (story 110). */
+    getSosQueue: () -> ca.weeklydeals.app.data.location.SosQueue? = { null },
+    getLocationRepository: () -> ca.weeklydeals.app.data.location.LocationRepository? = { null },
     onUnlockTrustedVault: () -> Unit = {},
     offerNotifications: () -> Boolean = { false },
     onNotificationOfferAnswered: (allow: Boolean) -> Unit = {},
@@ -1394,6 +1399,21 @@ fun WeeklyDealsApp(
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
                     helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
+                    walkingAloneContent = { modifier ->
+                        ca.weeklydeals.app.ui.safewalk.WalkingAloneRoute(
+                            getLocationRepository = getLocationRepository,
+                            getSosQueue = getSosQueue,
+                            verifyPin = verifyPrivacyPin,
+                            modifier = modifier,
+                        )
+                    },
+                    callMeOutContent = { openFakeCall, modifier ->
+                        ca.weeklydeals.app.ui.callout.CallMeOutRoute(
+                            getContactRepository = getContactRepository,
+                            onStartFakeCall = if (fakeCall != null) openFakeCall else null,
+                            modifier = modifier,
+                        )
+                    },
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, duress, coDesign, modifier ->
                         CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {

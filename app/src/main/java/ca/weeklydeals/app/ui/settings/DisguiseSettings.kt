@@ -1,5 +1,11 @@
 package ca.weeklydeals.app.ui.settings
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +36,32 @@ fun DisguiseSettingsScreen(
         Text(stringResource(R.string.settings_disguise), style = MaterialTheme.typography.titleMedium)
         DisguiseOption(R.string.settings_disguise_deals, CoverVariant.DEALS, "disguiseDeals", selected, onSelect)
         DisguiseOption(R.string.settings_disguise_weather, CoverVariant.WEATHER, "disguiseWeather", selected, onSelect)
+        // Story #103: dropping the disguise is a big step, so it always asks first.
+        var confirmCompanion by remember { mutableStateOf(false) }
+        DisguiseOption(R.string.settings_disguise_companion, CoverVariant.COMPANION, "disguiseCompanion", selected) {
+            if (selected != CoverVariant.COMPANION) confirmCompanion = true
+        }
+        Text(
+            stringResource(R.string.settings_disguise_companion_detail),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 48.dp, end = 8.dp),
+        )
+        if (confirmCompanion) {
+            AlertDialog(
+                onDismissRequest = { confirmCompanion = false },
+                title = { Text(stringResource(R.string.companion_confirm_title)) },
+                text = { Text(stringResource(R.string.companion_confirm_body)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = { confirmCompanion = false; onSelect(CoverVariant.COMPANION) },
+                        modifier = Modifier.testTag("companionConfirm"),
+                    ) { Text(stringResource(R.string.companion_confirm_yes)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmCompanion = false }) { Text(stringResource(R.string.companion_confirm_no)) }
+                },
+            )
+        }
         Text(
             stringResource(R.string.settings_disguise_note),
             style = MaterialTheme.typography.bodySmall,

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Story #103: "I'm safe now" companion mode -->
+    <string name="settings_disguise_companion">No disguise: I\'m safe now</string>
+    <string name="settings_disguise_companion_detail">The app stops pretending to be a grocery app. Your PIN still protects everything, and Quick Exit still shows the grocery app.</string>
+    <string name="companion_confirm_title">Turn off the disguise?</string>
+    <string name="companion_confirm_body">Only do this if no one who could hurt you checks this phone. Many people go back and forth, and that is okay: you can bring the disguise back at any time from the locked screen, in one tap.</string>
+    <string name="companion_confirm_yes">Turn off disguise</string>
+    <string name="companion_confirm_no">Keep the disguise</string>
+    <string name="companion_locked_title">Your space</string>
+    <string name="companion_locked_body">Enter your Privacy PIN to open.</string>
+    <string name="companion_pin_label">Privacy PIN</string>
+    <string name="companion_pin_error">That PIN didn\'t work. Try again.</string>
+    <string name="companion_open">Open</string>
+    <string name="companion_restore_disguise">Bring back the disguise</string>
+    <string name="companion_call_911">In danger now? Call 911</string>
+    <!-- Story #104: demo personas (debug builds) -->
+    <string name="demo_entry">Demo stories (test builds only)</string>
+    <string name="demo_title">Demo stories</string>
+    <string name="demo_body">Fills this space with a made-up story for demos. It replaces your notes, contacts and safety plan. Names and numbers are fictional.</string>
+    <string name="demo_crisis">Crisis tonight</string>
+    <string name="demo_crisis_detail">A few recent notes, two contacts, a half-finished plan.</string>
+    <string name="demo_preparing">Preparing to leave</string>
+    <string name="demo_preparing_detail">Six weeks of notes, an advocate contact, a full plan and go-bag checklist.</string>
+    <string name="demo_after">Three months after leaving</string>
+    <string name="demo_after_detail">A new start: notes about moving and court, and companion mode turned on.</string>
+    <string name="demo_reset">Clear everything</string>
+    <string name="demo_failed">Something went wrong</string>
+    <string name="demo_done">Done: %1$s</string>
+</resources>

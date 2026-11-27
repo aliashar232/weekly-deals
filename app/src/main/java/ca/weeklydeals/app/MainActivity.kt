@@ -228,6 +228,14 @@ class MainActivity : ComponentActivity() {
                         getCheckoutSession = { container.checkoutSession },
                         getAssistantGateway = { container.assistantGateway },
                         getNoteRepository = { container.noteRepository },
+                        getDemoSeeder = {
+                            if (BuildConfig.DEBUG) ca.weeklydeals.app.core.DemoSeeder(
+                                notes = { container.noteRepository },
+                                contacts = { container.contactRepository },
+                                preparation = { container.preparationRepository },
+                                setCover = { container.coverVariantStore.set(it) },
+                            ) else null
+                        },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
                         verifyPrivacyPin = container::verifyPrivacyPin,
@@ -369,6 +377,7 @@ fun WeeklyDealsApp(
     getCheckoutSession: () -> CheckoutSession? = { null },
     getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
+    getDemoSeeder: () -> ca.weeklydeals.app.core.DemoSeeder? = { null },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
     verifyPrivacyPin: suspend (String) -> Boolean = { false },
@@ -437,6 +446,7 @@ fun WeeklyDealsApp(
     val weatherRepository = remember { getWeatherRepository() }
     var coverVariant by remember { mutableStateOf(coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS) }
     var coverChoice by remember { mutableStateOf(coverVariant) }
+    var companionPin by remember { mutableStateOf("") }
     var eraseCleanupFailed by remember { mutableStateOf(false) }
     var cloudEraseFailed by remember { mutableStateOf(false) }
     var retryingErase by remember { mutableStateOf(false) }
@@ -521,8 +531,10 @@ fun WeeklyDealsApp(
         pendingPinSearch = null
     }
 
-    fun exitToCover() {
+    /** [quick] = the Quick Exit button: someone may be looking, so even companion mode shows the grocery cover. */
+    fun exitToCover(quick: Boolean = false) {
         invalidateCoverSearch()
+        companionPin = ""
         // Admin sessions never linger on a phone that looks like a deals app: Back, backgrounding,
         // Quick Exit and sign-out from the admin dashboard or the support inbox all end the
         // admin's sign-in, not only the database lock (backlog 35.5).
@@ -547,8 +559,9 @@ fun WeeklyDealsApp(
         viewingMessages = false
         trustedChatOpen = false
         screen = Screen.Cover
-        coverVariant = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS
-        coverChoice = coverVariant
+        val storedCover = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+        coverVariant = if (quick && storedCover == ca.weeklydeals.app.data.weather.CoverVariant.COMPANION) ca.weeklydeals.app.data.weather.CoverVariant.DEALS else storedCover
+        coverChoice = storedCover
         authViewModel.clearMessage()
         onLock()
     }
@@ -1068,7 +1081,30 @@ fun WeeklyDealsApp(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
-                Screen.Cover -> if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER) {
+                Screen.Cover -> if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.COMPANION) {
+                    ca.weeklydeals.app.ui.cover.CompanionCoverScreen(
+                        pin = companionPin,
+                        showError = submittedQuery.isNotEmpty(),
+                        onPinChange = { companionPin = it; if (submittedQuery.isNotEmpty()) submittedQuery = "" },
+                        onSubmit = {
+                            query = ca.weeklydeals.app.ui.cover.CompanionPin.toGateInput(companionPin)
+                            companionPin = ""
+                            onSearch()
+                        },
+                        onRestoreDisguise = {
+                            coverVariantStore?.set(ca.weeklydeals.app.data.weather.CoverVariant.DEALS)
+                            coverVariant = ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+                            coverChoice = ca.weeklydeals.app.data.weather.CoverVariant.DEALS
+                            companionPin = ""
+                            submittedQuery = ""
+                        },
+                        onCallEmergency = {
+                            runCatching {
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:911")))
+                            }
+                        },
+                    )
+                } else if (coverVariant == ca.weeklydeals.app.data.weather.CoverVariant.WEATHER) {
                     // Same search state and the same onSearch as the Deals cover, so a typed code goes
                     // through the same gate and a rejected one reads as "City not found".
                     ca.weeklydeals.app.ui.cover.weather.WeatherCoverScreen(
@@ -1283,7 +1319,7 @@ fun WeeklyDealsApp(
                     } else null
                     // Guided setup (#56) shows first until it is finished or saved for later.
                     val onboardingRepository = remember { getOnboardingRepository() }
-                    ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = ::exitToCover) { setupCard ->
+                    ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = { exitToCover(quick = true) }) { setupCard ->
                     DashboardScreen(
                     homeCard = setupCard,
                     startInDocuments = pendingDocumentUri != null,
@@ -1352,7 +1388,7 @@ fun WeeklyDealsApp(
                     onRefreshResources = { resources?.refresh() },
                     onSaveResourceCard = { id, reminder -> requireNotNull(resourceRepository).saveOfflineCard(id, reminder) },
                     onRetryResources = { resources?.retry() },
-                    onQuickExit = ::exitToCover,
+                    onQuickExit = { exitToCover(quick = true) },
                     onRefreshMessagePairings = ::refreshMessagePairings,
                     chatState = chatState,
                     voiceChatContext = voiceChatContext(),
@@ -1386,6 +1422,8 @@ fun WeeklyDealsApp(
                                 coverVariantStore?.set(choice)
                                 coverChoice = choice
                             },
+                            demo = remember { getDemoSeeder() },
+                            onDemoApplied = { coverChoice = coverVariantStore?.get() ?: ca.weeklydeals.app.data.weather.CoverVariant.DEALS },
                             modifier = modifier,
                             soundListening = listeningStatus,
                             onSoundListeningChange = onSoundListeningChange,

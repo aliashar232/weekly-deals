@@ -1,7 +1,8 @@
 package ca.weeklydeals.app.data.weather
 
-/** Which public-looking cover the app shows while locked. Stored in plain preferences so it is readable while locked. */
-enum class CoverVariant { DEALS, WEATHER }
+/** Which public-looking cover the app shows while locked. Stored in plain preferences so it is readable while locked.
+ * COMPANION (story #103) = no disguise after the survivor says "I'm safe now"; the PIN still guards the space. */
+enum class CoverVariant { DEALS, WEATHER, COMPANION }
 
 data class WeatherPlace(
     val name: String,

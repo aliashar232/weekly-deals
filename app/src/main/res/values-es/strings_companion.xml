@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Historia #103: modo acompañante "Ya estoy a salvo" -->
+    <string name="settings_disguise_companion">Sin disfraz: ya estoy a salvo</string>
+    <string name="settings_disguise_companion_detail">La aplicación deja de parecer una aplicación de supermercado. Tu PIN sigue protegiendo todo, y la salida rápida sigue mostrando la aplicación de supermercado.</string>
+    <string name="companion_confirm_title">¿Quitar el disfraz?</string>
+    <string name="companion_confirm_body">Hazlo solo si nadie que pueda hacerte daño revisa este teléfono. Muchas personas van y vuelven, y está bien: puedes recuperar el disfraz cuando quieras desde la pantalla de bloqueo, con un toque.</string>
+    <string name="companion_confirm_yes">Quitar el disfraz</string>
+    <string name="companion_confirm_no">Mantener el disfraz</string>
+    <string name="companion_locked_title">Tu espacio</string>
+    <string name="companion_locked_body">Escribe tu PIN de privacidad para abrir.</string>
+    <string name="companion_pin_label">PIN de privacidad</string>
+    <string name="companion_pin_error">Ese PIN no funcionó. Inténtalo de nuevo.</string>
+    <string name="companion_open">Abrir</string>
+    <string name="companion_restore_disguise">Recuperar el disfraz</string>
+    <string name="companion_call_911">¿En peligro ahora? Llama al 911</string>
+    <!-- Story #104: demo personas (debug builds) -->
+    <string name="demo_entry">Historias de demostración (solo versiones de prueba)</string>
+    <string name="demo_title">Historias de demostración</string>
+    <string name="demo_body">Llena este espacio con una historia inventada para demostraciones. Reemplaza tus notas, contactos y plan de seguridad. Los nombres y números son ficticios.</string>
+    <string name="demo_crisis">Crisis esta noche</string>
+    <string name="demo_crisis_detail">Algunas notas recientes, dos contactos y un plan a medias.</string>
+    <string name="demo_preparing">Preparándose para irse</string>
+    <string name="demo_preparing_detail">Seis semanas de notas, una persona de apoyo, un plan completo y la lista de la bolsa de emergencia.</string>
+    <string name="demo_after">Tres meses después de irse</string>
+    <string name="demo_after_detail">Un nuevo comienzo: notas sobre la mudanza y el tribunal, y el modo acompañante activado.</string>
+    <string name="demo_reset">Borrar todo</string>
+    <string name="demo_failed">Algo salió mal</string>
+    <string name="demo_done">Listo: %1$s</string>
+</resources>

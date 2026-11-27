@@ -116,9 +116,9 @@ fun NextChapterRoute(
             onBack = { activeModule = null },
             modifier = modifier,
         )
-        ChapterModule.HousingMoving -> PlaceholderChapterModule(
-            titleRes = R.string.chapter_housing_title,
-            introRes = R.string.chapter_housing_summary,
+        ChapterModule.HousingMoving -> HousingMovingScreen(
+            state = state,
+            onToggleChecklist = repository::toggleChecklist,
             onBack = { activeModule = null },
             modifier = modifier,
         )
@@ -171,7 +171,7 @@ private fun NextChapterHubScreen(
                 module = ChapterModule.HousingMoving,
                 titleRes = R.string.chapter_housing_title,
                 summaryRes = R.string.chapter_housing_summary,
-                checklistIds = emptyList(),
+                checklistIds = housingChecklistItems.map { it.id },
             ),
             ModuleTile(
                 module = ChapterModule.LegalCourt,

@@ -439,6 +439,24 @@ class AppContainer(private val context: Context) {
         PrivateSettingsStore(File(context.noBackupFilesDir, PrivateSettingsStore.FILE_NAME), KeystoreWrapKeyProvider(context))
     }
 
+    /** Encrypted store for co-design review session answers (story #109). Isolated in decoy mode. */
+    private val encryptedCoDesignStore by lazy {
+        ca.weeklydeals.app.data.codesign.EncryptedCoDesignStore(
+            File(context.noBackupFilesDir, ca.weeklydeals.app.data.codesign.EncryptedCoDesignStore.FILE_NAME),
+            KeystoreWrapKeyProvider(context),
+        )
+    }
+
+    private var decoyCoDesignStore = ca.weeklydeals.app.data.codesign.InMemoryCoDesignStore()
+
+    val coDesignStore: ca.weeklydeals.app.data.codesign.CoDesignSessionStore =
+        object : ca.weeklydeals.app.data.codesign.CoDesignSessionStore {
+            override suspend fun load() = if (decoy) decoyCoDesignStore.load() else encryptedCoDesignStore.load()
+            override suspend fun save(answers: ca.weeklydeals.app.data.codesign.CoDesignAnswers) =
+                if (decoy) decoyCoDesignStore.save(answers) else encryptedCoDesignStore.save(answers)
+            override suspend fun clear() = if (decoy) decoyCoDesignStore.clear() else encryptedCoDesignStore.clear()
+        }
+
     /** On-device speech to text for the real app (#49). */
     val speechDictation: SpeechDictation by lazy { AndroidSpeechDictation(context) }
 
@@ -988,6 +1006,7 @@ class AppContainer(private val context: Context) {
             decoyDuressSet = false
             decoyDuressConfig = DuressConfig()
             decoyAlertSet = false
+            decoyCoDesignStore = ca.weeklydeals.app.data.codesign.InMemoryCoDesignStore()
             decoy = false
         }
     }

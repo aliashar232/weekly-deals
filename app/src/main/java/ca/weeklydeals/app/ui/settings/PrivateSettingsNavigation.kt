@@ -27,6 +27,7 @@ fun PrivateSettingsNavigation(
     onChangePin: () -> Unit,
     onAlertCode: () -> Unit,
     onDuress: () -> Unit = {},
+    onCoDesign: () -> Unit = {},
     modifier: Modifier = Modifier,
     soundListening: ListeningStatus = ListeningStatus.Off,
     onSoundListeningChange: (Boolean) -> Unit = {},
@@ -48,7 +49,8 @@ fun PrivateSettingsNavigation(
                 { page = SettingsPage.Trigger }, { page = SettingsPage.Microphone }, { page = SettingsPage.Erase }, Modifier.weight(1f),
                 onExportEvidence = { page = SettingsPage.Export },
                 onDisguise = { page = SettingsPage.Disguise },
-                onDuress = onDuress)
+                onDuress = onDuress,
+                onCoDesign = onCoDesign)
             SettingsPage.Disguise -> DisguiseSettingsScreen(coverVariant, onCoverVariantChange, Modifier.weight(1f))
             SettingsPage.SosMessage -> SosMessageRoute(settings, Modifier.weight(1f))
             SettingsPage.History -> if (history != null) LoginHistoryRoute(history, Modifier.weight(1f))

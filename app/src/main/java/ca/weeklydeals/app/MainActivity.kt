@@ -203,6 +203,7 @@ class MainActivity : ComponentActivity() {
                         resetPin = container::resetForgottenPin,
                         alertCodeSettings = container.alertCodeSettings,
                         duressSettings = container.duressSettings,
+                        coDesignStore = container.coDesignStore,
                         onUnlockDecoy = { container.unlockDecoy() },
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
@@ -357,6 +358,7 @@ fun WeeklyDealsApp(
     /** The emergency alert code in the real app's Settings (12.1); null hides it. */
     alertCodeSettings: AlertCodeSettings? = null,
     duressSettings: DuressSettings? = null,
+    coDesignStore: ca.weeklydeals.app.data.codesign.CoDesignSessionStore? = null,
     /** Opens the decoy space (story 92); runs off the main thread, like [onUnlock]. */
     onUnlockDecoy: () -> Unit = {},
     /** The cover search saw the alert code (12.2): queue an SOS, show nothing. */
@@ -1393,7 +1395,7 @@ fun WeeklyDealsApp(
                     helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
-                    settingsContent = if (privateSettings != null) ({ change, alert, duress, modifier ->
+                    settingsContent = if (privateSettings != null) ({ change, alert, duress, coDesign, modifier ->
                         CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {
                         PrivateSettingsNavigation(
                             settings = privateSettings,
@@ -1413,6 +1415,7 @@ fun WeeklyDealsApp(
                             onChangePin = change,
                             onAlertCode = alert,
                             onDuress = duress,
+                            onCoDesign = coDesign,
                             coverVariant = coverChoice,
                             onCoverVariantChange = { choice ->
                                 coverVariantStore?.set(choice)
@@ -1599,6 +1602,18 @@ fun WeeklyDealsApp(
                     },
                     duressContent = duressSettings?.let { settings ->
                         { modifier -> DuressRoute(settings = settings, modifier = modifier) }
+                    },
+                    coDesignContent = coDesignStore?.let { store ->
+                        { canTry, onTryFeature, modifier ->
+                            CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {
+                                ca.weeklydeals.app.ui.codesign.CoDesignRoute(
+                                    store = store,
+                                    canTry = canTry,
+                                    onTryFeature = onTryFeature,
+                                    modifier = modifier,
+                                )
+                            }
+                        }
                     },
                     alertCodeContent = alertCodeSettings?.let { settings ->
                         { modifier -> AlertCodeRoute(settings = settings, modifier = modifier) }

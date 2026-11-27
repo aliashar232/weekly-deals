@@ -7,4 +7,5 @@
     <string name="hardening_audio_play">Reproducir</string>
     <string name="hardening_audio_pause">Pausar</string>
     <string name="hardening_audio_failed">No se pudo reproducir esta grabación.</string>
+    <string name="hardening_walk_extend">+30 segundos</string>
 </resources>

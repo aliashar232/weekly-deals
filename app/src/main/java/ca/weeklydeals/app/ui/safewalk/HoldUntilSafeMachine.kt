@@ -9,7 +9,7 @@ sealed interface HoldState {
     data object Holding : HoldState
 
     /** The finger lifted; the alert goes out at [endsAtMillis] unless cancelled with the PIN. */
-    data class Countdown(val endsAtMillis: Long) : HoldState
+    data class Countdown(val endsAtMillis: Long, val extensionsUsed: Int = 0) : HoldState
 
     /** The alert was started. This happens once. */
     data object Fired : HoldState
@@ -35,6 +35,18 @@ class HoldUntilSafeMachine(private val countdownMillis: Long = COUNTDOWN_MS) {
     @Synchronized
     fun fingerUp(nowMillis: Long) {
         if (state == HoldState.Holding) state = HoldState.Countdown(nowMillis + countdownMillis)
+    }
+
+    /**
+     * "+30 seconds": pushes the end of the countdown back by [EXTENSION_MS], once per press, at most
+     * [MAX_EXTENSIONS] times. Only works while the countdown is still running; returns whether it was applied.
+     */
+    @Synchronized
+    fun extend(nowMillis: Long): Boolean {
+        val current = state as? HoldState.Countdown ?: return false
+        if (nowMillis >= current.endsAtMillis || current.extensionsUsed >= MAX_EXTENSIONS) return false
+        state = current.copy(endsAtMillis = current.endsAtMillis + EXTENSION_MS, extensionsUsed = current.extensionsUsed + 1)
+        return true
     }
 
     /** Returns true exactly once: the first time it is called at or after the end of the countdown. */
@@ -85,5 +97,7 @@ class HoldUntilSafeMachine(private val countdownMillis: Long = COUNTDOWN_MS) {
 
     companion object {
         const val COUNTDOWN_MS = 10_000L
+        const val EXTENSION_MS = 30_000L
+        const val MAX_EXTENSIONS = 3
     }
 }

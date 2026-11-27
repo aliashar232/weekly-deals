@@ -1062,8 +1062,8 @@ fun WeeklyDealsApp(
         openLanding(landingFor(role))
     }
 
-    DisposableEffect(screen) {
-        onPrivacyChanged(screen != Screen.Cover)
+    DisposableEffect(screen, coverVariant) {
+        onPrivacyChanged(ca.weeklydeals.app.ui.cover.WindowSecurity.shouldSecure(screen == Screen.Cover, coverVariant))
         onDispose { }
     }
     val hiddenScreen = screen in setOf(Screen.Dashboard, Screen.TrustedDashboard, Screen.SupportInbox, Screen.Admin)

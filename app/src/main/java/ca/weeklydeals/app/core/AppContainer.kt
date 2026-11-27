@@ -540,6 +540,8 @@ class AppContainer(private val context: Context) {
     /** True while the decoy space is open (story 92); cloud-backed features are switched off then. */
     @Volatile
     private var decoy = false
+    /** True while the pretend (duress) space is open; the dashboard then hides every safety tile. */
+    val inDecoySpace: Boolean get() = decoy
     @Volatile
     private var decoyDuressSet = false
     @Volatile

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hardening_reminder_companion">Reminder: you have something scheduled tomorrow</string>
+    <string name="hardening_sent_notice">Texts you send stay in your Sent messages. Delete this one afterwards, or tell them in person.</string>
+    <string name="hardening_sent_notice_continue">Continue</string>
+    <string name="hardening_sent_notice_cancel">Cancel</string>
 </resources>

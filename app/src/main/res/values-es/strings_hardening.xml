@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hardening_reminder_companion">Recordatorio: tienes algo programado mañana</string>
+    <string name="hardening_sent_notice">Los mensajes que envíes quedan en tus mensajes enviados. Bórralo después, o díselo en persona.</string>
+    <string name="hardening_sent_notice_continue">Continuar</string>
+    <string name="hardening_sent_notice_cancel">Cancelar</string>
 </resources>

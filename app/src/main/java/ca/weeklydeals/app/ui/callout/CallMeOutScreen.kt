@@ -67,6 +67,14 @@ fun CallMeOutScreen(
     var chosenId by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf(defaultText) }
     var noSmsApp by remember { mutableStateOf(false) }
+    val notice = remember { SentMessageNoticeFlow() }
+    var showNotice by remember { mutableStateOf(false) }
+    if (showNotice) {
+        SentMessageNoticeDialog(
+            onContinue = { showNotice = false; notice.confirm() },
+            onCancel = { showNotice = false; notice.cancel() },
+        )
+    }
     val chosen = CallMeOut.selectContact(contacts, chosenId)
 
     LazyColumn(
@@ -116,12 +124,15 @@ fun CallMeOutScreen(
                         val uri = CallMeOut.smsUri(chosen.phoneE164) ?: return@Button
                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse(uri))
                             .putExtra("sms_body", CallMeOut.buildMessage(text, defaultText))
-                        noSmsApp = try {
-                            context.startActivity(intent)
-                            false
-                        } catch (e: ActivityNotFoundException) {
-                            true
+                        notice.request {
+                            noSmsApp = try {
+                                context.startActivity(intent)
+                                false
+                            } catch (e: ActivityNotFoundException) {
+                                true
+                            }
                         }
+                        showNotice = true
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("calloutSend"),
                 ) { Text(stringResource(R.string.callout_send)) }

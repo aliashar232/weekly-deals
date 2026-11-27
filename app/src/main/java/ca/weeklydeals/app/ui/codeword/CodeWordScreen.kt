@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.ui.callout.SentMessageNoticeDialog
+import ca.weeklydeals.app.ui.callout.SentMessageNoticeFlow
 import ca.weeklydeals.app.data.local.entity.ContactEntity
 import ca.weeklydeals.app.data.repository.ContactRepository
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -97,6 +99,14 @@ fun CodeWordScreen(
     val chooserTitle = stringResource(R.string.codeword_share_title)
     var chosenId by remember { mutableStateOf<String?>(null) }
     val chosen = contacts.firstOrNull { it.id == chosenId }
+    val notice = remember { SentMessageNoticeFlow() }
+    var showNotice by remember { mutableStateOf(false) }
+    if (showNotice) {
+        SentMessageNoticeDialog(
+            onContinue = { showNotice = false; notice.confirm() },
+            onCancel = { showNotice = false; notice.cancel() },
+        )
+    }
     var input by remember(chosenId) { mutableStateOf(chosen?.codePhrase.orEmpty()) }
 
     LazyColumn(
@@ -152,11 +162,14 @@ fun CodeWordScreen(
                             val send = Intent(Intent.ACTION_SEND)
                                 .setType("text/plain")
                                 .putExtra(Intent.EXTRA_TEXT, CodeWord.shareText(template, chosen.name, saved))
-                            try {
-                                context.startActivity(Intent.createChooser(send, chooserTitle))
-                            } catch (_: ActivityNotFoundException) {
-                                // No app can share text; the person can still tell them in person.
+                            notice.request {
+                                try {
+                                    context.startActivity(Intent.createChooser(send, chooserTitle))
+                                } catch (_: ActivityNotFoundException) {
+                                    // No app can share text; the person can still tell them in person.
+                                }
                             }
+                            showNotice = true
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("codeWordShare"),
                     ) { Text(stringResource(R.string.codeword_share)) }

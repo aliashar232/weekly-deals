@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #122 Lugares seguros en el mapa Cerca -->
+    <string name="night_extras_nearby_filter_safe_places">Lugares seguros</string>
+    <string name="night_extras_nearby_safe_place">Lugar seguro para esperar</string>
+    <string name="night_extras_nearby_unnamed_safe_place">Lugar seguro (sin nombre registrado)</string>
+
+    <!-- #123 Agitar para grabar -->
+    <string name="night_extras_shake_title">Agitar para iniciar una nota de voz privada</string>
+    <string name="night_extras_shake_detail">Mientras esta app está abierta, una sacudida firme inicia una nota de voz cifrada. Se detiene al tocar Detener, a los 2 minutos o cuando la app se bloquea.</string>
+    <string name="night_extras_shake_legal">Grabar a alguien en Canadá es legal cuando formas parte de la conversación. Pregunta a una defensora cómo usar las grabaciones.</string>
+    <string name="night_extras_shake_mic_needed">Se necesita acceso al micrófono. Al activar esto se te pedirá.</string>
+    <string name="night_extras_shake_mic_denied">No se permitió el acceso al micrófono, así que la grabación al agitar sigue desactivada. Puedes permitirlo en los ajustes del teléfono.</string>
+    <string name="night_extras_shake_recording">Grabando %1$s</string>
+    <string name="night_extras_shake_stop">Detener</string>
+    <string name="night_extras_shake_saved">Nota de voz guardada en Documentos</string>
+    <string name="night_extras_shake_failed">No se pudo guardar la nota de voz</string>
+</resources>

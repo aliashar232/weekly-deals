@@ -62,6 +62,7 @@ import ca.weeklydeals.app.ui.theme.DealsHospital
 import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsPanel
 import ca.weeklydeals.app.ui.theme.DealsPolice
+import ca.weeklydeals.app.ui.theme.DealsSafePlace
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 import ca.weeklydeals.app.ui.theme.WeeklyDealsTheme
@@ -79,6 +80,7 @@ private const val MAP_HEIGHT_DP = 220
 data class NearbyServicesActions(
     val onToggleHospitals: () -> Unit = {},
     val onTogglePolice: () -> Unit = {},
+    val onToggleSafePlaces: () -> Unit = {},
     val onSearchAgain: () -> Unit = {},
     val onAllowLocation: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
@@ -191,6 +193,7 @@ private fun FilterRow(state: NearbyServicesUiState, actions: NearbyServicesActio
     ) {
         CategoryChip(R.string.nearby_filter_hospitals, DealsHospital, state.showHospitals, actions.onToggleHospitals, "nearbyFilterHospitals")
         CategoryChip(R.string.nearby_filter_police, DealsPolice, state.showPolice, actions.onTogglePolice, "nearbyFilterPolice")
+        CategoryChip(R.string.night_extras_nearby_filter_safe_places, DealsSafePlace, state.showSafePlaces, actions.onToggleSafePlaces, "nearbyFilterSafePlaces")
         Spacer(Modifier.weight(1f))
         TextButton(
             onClick = actions.onSearchAgain,
@@ -295,8 +298,13 @@ private fun PlaceCard(
     onSelect: () -> Unit,
     onOpen: (List<Intent>) -> Unit,
 ) {
-    val hospital = place.category == NearbyCategory.HOSPITAL
-    val title = place.name ?: stringResource(if (hospital) R.string.nearby_unnamed_hospital else R.string.nearby_unnamed_police)
+    val title = place.name ?: stringResource(
+        when (place.category) {
+            NearbyCategory.HOSPITAL -> R.string.nearby_unnamed_hospital
+            NearbyCategory.POLICE -> R.string.nearby_unnamed_police
+            NearbyCategory.SAFE_PLACE -> R.string.night_extras_nearby_unnamed_safe_place
+        },
+    )
     val call = NearbyLinks.call(place)
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -317,10 +325,22 @@ private fun PlaceCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CategoryDot(if (hospital) DealsHospital else DealsPolice)
+                    CategoryDot(
+                        when (place.category) {
+                            NearbyCategory.HOSPITAL -> DealsHospital
+                            NearbyCategory.POLICE -> DealsPolice
+                            NearbyCategory.SAFE_PLACE -> DealsSafePlace
+                        },
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        stringResource(if (hospital) R.string.nearby_hospital else R.string.nearby_police),
+                        stringResource(
+                            when (place.category) {
+                                NearbyCategory.HOSPITAL -> R.string.nearby_hospital
+                                NearbyCategory.POLICE -> R.string.nearby_police
+                                NearbyCategory.SAFE_PLACE -> R.string.night_extras_nearby_safe_place
+                            },
+                        ),
                         style = MaterialTheme.typography.labelLarge,
                         color = DealsMuted,
                     )

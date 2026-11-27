@@ -39,6 +39,7 @@ data class NearbyServicesUiState(
     val savedAt: Long? = null,
     val showHospitals: Boolean = true,
     val showPolice: Boolean = true,
+    val showSafePlaces: Boolean = true,
     /** The place picked on the map or in the list. */
     val selectedId: String? = null,
     val message: UiText? = null,
@@ -54,6 +55,7 @@ data class NearbyServicesUiState(
     fun isShown(category: NearbyCategory): Boolean = when (category) {
         NearbyCategory.HOSPITAL -> showHospitals
         NearbyCategory.POLICE -> showPolice
+        NearbyCategory.SAFE_PLACE -> showSafePlaces
     }
 }
 
@@ -217,11 +219,14 @@ class NearbyServicesViewModel(
 
     fun onTogglePolice() = toggle(NearbyCategory.POLICE)
 
+    fun onToggleSafePlaces() = toggle(NearbyCategory.SAFE_PLACE)
+
     private fun toggle(category: NearbyCategory) {
         _state.update { current ->
             val next = when (category) {
                 NearbyCategory.HOSPITAL -> current.copy(showHospitals = !current.showHospitals)
                 NearbyCategory.POLICE -> current.copy(showPolice = !current.showPolice)
+                NearbyCategory.SAFE_PLACE -> current.copy(showSafePlaces = !current.showSafePlaces)
             }
             // A place hidden by the filter can't stay selected.
             val selected = next.places.firstOrNull { it.id == next.selectedId }

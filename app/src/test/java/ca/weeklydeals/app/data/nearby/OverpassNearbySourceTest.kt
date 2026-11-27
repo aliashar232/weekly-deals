@@ -23,13 +23,17 @@ class OverpassNearbySourceTest {
         .getResourceAsStream("nearby/overpass-edmonton.json")!!.bufferedReader().use { it.readText() }
 
     @Test
-    fun `query asks for hospitals and police around a rounded point, with centres for buildings`() {
+    fun `query asks for hospitals, police and safe places around a rounded point, with centres for buildings`() {
         val query = OverpassQuery.build(SearchCenter(53.546123, -113.493845), 8000)
         assertEquals(
             "[out:json][timeout:25];(" +
                 "nwr[\"amenity\"=\"hospital\"](around:8000,53.546,-113.494);" +
                 "nwr[\"amenity\"=\"police\"](around:8000,53.546,-113.494);" +
-                ");out center 60;",
+                "nwr[\"amenity\"=\"fire_station\"](around:8000,53.546,-113.494);" +
+                "nwr[\"amenity\"=\"pharmacy\"](around:8000,53.546,-113.494);" +
+                "nwr[\"shop\"][\"opening_hours\"=\"24/7\"](around:8000,53.546,-113.494);" +
+                "nwr[\"amenity\"][\"amenity\"!~\"${OverpassQuery.UNSUITABLE_AMENITIES}\"][\"opening_hours\"=\"24/7\"](around:8000,53.546,-113.494);" +
+                ");out center 120;",
             query,
         )
         // The exact fix never leaves the phone.
@@ -135,5 +139,30 @@ class OverpassNearbySourceTest {
         assertEquals("application/x-www-form-urlencoded; charset=UTF-8", headers["Content-Type"])
         assertEquals(5, places.size)
         assertEquals("OpenStreetMap", source.attribution)
+    }
+
+    @Test
+    fun `parser maps fire stations, pharmacies and 24-7 places to safe places`() {
+        val body = """{"elements":[
+            {"type":"node","id":1,"lat":53.5,"lon":-113.5,"tags":{"amenity":"fire_station","name":"Station 1"}},
+            {"type":"node","id":2,"lat":53.5,"lon":-113.5,"tags":{"amenity":"pharmacy"}},
+            {"type":"node","id":3,"lat":53.5,"lon":-113.5,"tags":{"shop":"convenience","opening_hours":"24/7","name":"Corner Store"}},
+            {"type":"node","id":4,"lat":53.5,"lon":-113.5,"tags":{"amenity":"cafe","opening_hours":"24/7"}},
+            {"type":"node","id":5,"lat":53.5,"lon":-113.5,"tags":{"amenity":"atm","opening_hours":"24/7"}},
+            {"type":"node","id":6,"lat":53.5,"lon":-113.5,"tags":{"shop":"convenience","opening_hours":"Mo-Fr 09:00-17:00"}},
+            {"type":"node","id":7,"lat":53.5,"lon":-113.5,"tags":{"amenity":"hospital","opening_hours":"24/7"}},
+            {"type":"node","id":8,"lat":53.5,"lon":-113.5,"tags":{"amenity":"parking","opening_hours":"24/7"}}
+        ]}"""
+        val places = OverpassParser.parse(body).associate { it.id to it.category }
+        assertEquals(
+            mapOf(
+                "osm:node/1" to NearbyCategory.SAFE_PLACE,
+                "osm:node/2" to NearbyCategory.SAFE_PLACE,
+                "osm:node/3" to NearbyCategory.SAFE_PLACE,
+                "osm:node/4" to NearbyCategory.SAFE_PLACE,
+                "osm:node/7" to NearbyCategory.HOSPITAL,
+            ),
+            places,
+        )
     }
 }

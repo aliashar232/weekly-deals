@@ -83,6 +83,7 @@ fun NearbyServicesRoute(
         actions = NearbyServicesActions(
             onToggleHospitals = viewModel::onToggleHospitals,
             onTogglePolice = viewModel::onTogglePolice,
+            onToggleSafePlaces = viewModel::onToggleSafePlaces,
             onSearchAgain = viewModel::refresh,
             onAllowLocation = viewModel::onAllowLocationClicked,
             onOpenSettings = { context.openAppSettings() },

@@ -345,4 +345,24 @@ class NearbyServicesViewModelTest {
             return pending?.await() ?: outcome
         }
     }
+
+    @Test
+    fun `safe places have their own filter`() = runTest(dispatcher) {
+        val safe = NearbyPlace("osm:node/3", NearbyCategory.SAFE_PLACE, "Late Pharmacy", null, null, 53.549, -113.494)
+        services.outcome = NearbyOutcome.Fresh(NearbySearch(listOf(hospital, police, safe), 2_000L, "OpenStreetMap"))
+        val vm = viewModel()
+        vm.onPermissionChecked(granted = true, precise = true)
+        runCurrent()
+        assertEquals(listOf(hospital, police, safe), vm.state.value.visiblePlaces)
+
+        vm.onPlaceSelected(safe.id)
+        vm.onToggleSafePlaces()
+        assertEquals(listOf(hospital, police), vm.state.value.visiblePlaces)
+        // A hidden place can not stay selected.
+        assertNull(vm.state.value.selectedId)
+        assertFalse(vm.state.value.showSafePlaces)
+
+        vm.onToggleSafePlaces()
+        assertEquals(3, vm.state.value.visiblePlaces.size)
+    }
 }

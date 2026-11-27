@@ -10,7 +10,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Hospitals (`amenity=hospital`) and police (`amenity=police`) from OpenStreetMap through the
+ * Hospitals, police and safe places (fire stations, pharmacies, 24/7 shops) from OpenStreetMap through the
  * public Overpass API (backlog 48.3). Needs no key, so it is the default source and the fallback
  * when Google Places fails. Data © OpenStreetMap contributors (ODbL); the screen credits it.
  *
@@ -40,7 +40,11 @@ class OverpassNearbySource(
 /** Builds the Overpass QL request. Pure, so it is unit tested as text. */
 object OverpassQuery {
     /** Overpass answers with at most this many elements; the repository keeps the nearest. */
-    const val MAX_ELEMENTS = 60
+    const val MAX_ELEMENTS = 120
+
+    /** 24/7 amenities that are not somewhere a person can wait (machines, parking, benches). */
+    const val UNSUITABLE_AMENITIES =
+        "^(atm|vending_machine|parking|parking_space|bicycle_parking|charging_station|toilets|bench|waste_basket)$"
 
     val HEADERS: Map<String, String> = mapOf(
         "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
@@ -52,6 +56,10 @@ object OverpassQuery {
         return "[out:json][timeout:25];(" +
             "nwr[\"amenity\"=\"hospital\"]$around;" +
             "nwr[\"amenity\"=\"police\"]$around;" +
+            "nwr[\"amenity\"=\"fire_station\"]$around;" +
+            "nwr[\"amenity\"=\"pharmacy\"]$around;" +
+            "nwr[\"shop\"][\"opening_hours\"=\"24/7\"]$around;" +
+            "nwr[\"amenity\"][\"amenity\"!~\"$UNSUITABLE_AMENITIES\"][\"opening_hours\"=\"24/7\"]$around;" +
             ");out center $MAX_ELEMENTS;"
     }
 
@@ -77,11 +85,7 @@ object OverpassParser {
 
     private fun place(element: JSONObject): NearbyPlace? {
         val tags = element.optJSONObject("tags") ?: return null
-        val category = when (tags.optString("amenity")) {
-            "hospital" -> NearbyCategory.HOSPITAL
-            "police" -> NearbyCategory.POLICE
-            else -> return null
-        }
+        val category = categoryOf(tags) ?: return null
         // Nodes carry lat/lon; ways and relations carry a "center" because of `out center`.
         val point = if (element.has("lat")) element else element.optJSONObject("center") ?: return null
         val latitude = point.optDouble("lat")
@@ -98,6 +102,20 @@ object OverpassParser {
             latitude = latitude,
             longitude = longitude,
         )
+    }
+
+    /** Hospital and police win; fire stations, pharmacies and 24/7 shops or amenities are safe places. */
+    internal fun categoryOf(tags: JSONObject): NearbyCategory? {
+        val amenity = tags.optString("amenity")
+        return when {
+            amenity == "hospital" -> NearbyCategory.HOSPITAL
+            amenity == "police" -> NearbyCategory.POLICE
+            amenity == "fire_station" || amenity == "pharmacy" -> NearbyCategory.SAFE_PLACE
+            tags.optString("opening_hours").trim() != "24/7" -> null
+            tags.optString("shop").isNotEmpty() -> NearbyCategory.SAFE_PLACE
+            amenity.isNotEmpty() && !Regex(OverpassQuery.UNSUITABLE_AMENITIES).matches(amenity) -> NearbyCategory.SAFE_PLACE
+            else -> null
+        }
     }
 
     /** "10240 Kingsway NW, Edmonton", or `addr:full`, or null. */

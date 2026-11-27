@@ -440,6 +440,9 @@ class AppContainer(private val context: Context) {
     /** Wraps the database key under the Privacy PIN and the device Keystore (design doc 3.3.4). */
     val keyManager: KeyManager by lazy { KeyManager(context) }
 
+    /** Shake-to-record (#123). Saves into the encrypted vault; never in decoy mode. */
+    val shakeVoiceNote = ca.weeklydeals.app.ui.voice.ShakeVoiceNoteSession(context) { if (decoy) null else documents }
+
     val privateSettingsStore by lazy {
         PrivateSettingsStore(File(context.noBackupFilesDir, PrivateSettingsStore.FILE_NAME), KeystoreWrapKeyProvider(context))
     }
@@ -991,6 +994,8 @@ class AppContainer(private val context: Context) {
      * while already locked.
      */
     fun lock() {
+        // Save any shake recording while the vault is still open (#123).
+        shakeVoiceNote.flushForLock()
         // Whatever the survivor copied while the app was open must not outlive it (rule 13).
         if (database != null) ClipboardWiper(context).wipe()
         escalationSync?.cancel()

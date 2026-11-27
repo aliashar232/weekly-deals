@@ -50,6 +50,8 @@ data class PrivateSettingsState(
     /** Who live location sharing goes to (#57); nobody by default. */
     val locationAudience: LocationAudience = LocationAudience(),
     val dashboardShortcuts: List<String> = emptyList(),
+    /** #123: a firm shake in the unlocked hidden app starts a private voice note. Off by default. */
+    val shakeVoiceNote: Boolean = false,
 )
 
 /**
@@ -74,6 +76,8 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
     suspend fun setLanguage(language: HiddenAppLanguage) = update { copy(language = language) }
 
     suspend fun setTheme(theme: HiddenAppTheme) = update { copy(theme = theme) }
+
+    suspend fun setShakeVoiceNote(enabled: Boolean) = update { copy(shakeVoiceNote = enabled) }
 
     suspend fun setTriggerPhrase(phrase: String) {
         val normal = normaliseTriggerPhrase(phrase)
@@ -149,7 +153,8 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                     val sosMessage = if (version >= SOS_VERSION) data.readUTF() else ""
                     val audience = if (version >= 4) readAudience(data) else LocationAudience()
                     val shortcuts = if (version >= 5) List(data.readUnsignedByte().also { check(it == 0 || it == 3) }) { data.readUTF() } else emptyList()
-                    PrivateSettingsState(language, phrase, theme, sosMessage, audience, shortcuts).also {
+                    val shake = if (version >= SHAKE_VERSION) data.readBoolean() else false
+                    PrivateSettingsState(language, phrase, theme, sosMessage, audience, shortcuts, shake).also {
                         check(data.available() == 0)
                         check(it.triggerPhrase.isEmpty() || isValidTriggerPhrase(it.triggerPhrase))
                         check(it.sosMessage.isEmpty() || CompactSos.isValidMessage(it.sosMessage))
@@ -175,6 +180,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                 uids.forEach(it::writeUTF)
                 it.writeByte(state.dashboardShortcuts.size)
                 state.dashboardShortcuts.forEach(it::writeUTF)
+                it.writeBoolean(state.shakeVoiceNote)
             }
         }.toByteArray()
         try {
@@ -207,7 +213,10 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         private const val SOS_VERSION = 3
 
         /** Version 4 added the live location audience (#57). */
-        private const val VERSION = 5
+        private const val VERSION = 6
+
+        /** Version 6 added the shake-to-record switch (#123). */
+        private const val SHAKE_VERSION = 6
 
         /** The most trusted contacts one audience may name; the server allows the same. */
         const val MAX_AUDIENCE = 50

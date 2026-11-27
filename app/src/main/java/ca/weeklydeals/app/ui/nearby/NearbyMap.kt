@@ -117,7 +117,11 @@ fun NearbyMap(model: NearbyMapModel, onSelect: (String) -> Unit, modifier: Modif
                         title = place.name ?: categoryLabel(place.category),
                         snippet = place.address,
                         icon = BitmapDescriptorFactory.defaultMarker(
-                            if (place.category == NearbyCategory.HOSPITAL) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_AZURE,
+                            when (place.category) {
+                                NearbyCategory.HOSPITAL -> BitmapDescriptorFactory.HUE_RED
+                                NearbyCategory.POLICE -> BitmapDescriptorFactory.HUE_AZURE
+                                NearbyCategory.SAFE_PLACE -> BitmapDescriptorFactory.HUE_GREEN
+                            },
                         ),
                         onClick = {
                             onSelect(place.id)
@@ -133,7 +137,11 @@ fun NearbyMap(model: NearbyMapModel, onSelect: (String) -> Unit, modifier: Modif
 
 @Composable
 private fun categoryLabel(category: NearbyCategory): String = stringResource(
-    if (category == NearbyCategory.HOSPITAL) R.string.nearby_unnamed_hospital else R.string.nearby_unnamed_police,
+    when (category) {
+        NearbyCategory.HOSPITAL -> R.string.nearby_unnamed_hospital
+        NearbyCategory.POLICE -> R.string.nearby_unnamed_police
+        NearbyCategory.SAFE_PLACE -> R.string.night_extras_nearby_unnamed_safe_place
+    },
 )
 
 private fun SearchCenter.toLatLng() = LatLng(latitude, longitude)

@@ -439,6 +439,23 @@
     <string name="instacart_shop_local">Comprar en una tienda local</string>
     <string name="instacart_error">No se pudo abrir la página de la tienda. Revisa tu conexión e inténtalo de nuevo.</string>
     <!-- END W1 -->
+    <!-- BEGIN APPS -->
+    <string name="talk_entry">Hablemos</string>
+    <string name="talk_entry_hint">Conversa con un asistente en línea sobre lo que pasa, un plan o dónde buscar ayuda.</string>
+    <string name="talk_title">Hablemos</string>
+    <string name="talk_consent_body">Tus mensajes van a un servicio de IA en línea. No incluyas nombres ni direcciones.</string>
+    <string name="talk_consent_detail">Solo se envían tus últimos mensajes. No se guarda nada en este teléfono ni en la nube, y la Salida rápida borra el chat. La IA puede equivocarse y no reemplaza a una defensora capacitada. Si estás en peligro, llama al 911.</string>
+    <string name="talk_consent_accept">Entiendo, empezar</string>
+    <string name="talk_use_offline">Usar la guía sin conexión</string>
+    <string name="talk_intro">Estoy aquí para escucharte. Puedes contarme lo que pasa, preguntar si es abuso o preparar un plan para esta noche o para los próximos meses.</string>
+    <string name="talk_privacy_reminder">Por favor no compartas nombres, direcciones, correos ni números de teléfono.</string>
+    <string name="talk_danger_note">¿En peligro ahora? Llama al 911. Línea de Información sobre Violencia Familiar: 310-1818, 24 horas.</string>
+    <string name="talk_ai_label">Asistente de IA</string>
+    <string name="talk_offline">El asistente en línea no está disponible ahora. La guía sin conexión sigue funcionando.</string>
+    <string name="talk_pii_warning">Parece que incluye datos personales (un correo, teléfono, código numérico o dirección). Quítalos antes de enviar.</string>
+    <string name="talk_input_hint">Escribe lo que piensas…</string>
+    <string name="talk_send">Enviar</string>
+    <!-- END APPS -->
     <!-- BEGIN APPS2 -->
     <string name="resneed_safe_place">Lugar seguro esta noche</string>
     <string name="resneed_talk_now">Hablar ahora</string>

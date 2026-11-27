@@ -1526,6 +1526,12 @@ fun WeeklyDealsApp(
                             modifier = modifier,
                         )
                     },
+                    codeWordContent = { modifier ->
+                        ca.weeklydeals.app.ui.codeword.CodeWordRoute(
+                            getContactRepository = getContactRepository,
+                            modifier = modifier,
+                        )
+                    },
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, duress, coDesign, modifier ->
                         CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides journalOwner) {
@@ -1550,12 +1556,6 @@ fun WeeklyDealsApp(
                             onCoDesign = coDesign,
                             coverVariant = coverChoice,
                             onCoverVariantChange = { choice ->
-                    codeWordContent = { modifier ->
-                        ca.weeklydeals.app.ui.codeword.CodeWordRoute(
-                            getContactRepository = getContactRepository,
-                            modifier = modifier,
-                        )
-                    },
                                 coverVariantStore?.set(choice)
                                 coverChoice = choice
                             },

@@ -439,6 +439,23 @@
     <string name="instacart_shop_local">Shop at a local store</string>
     <string name="instacart_error">Couldn’t open the store page. Check your connection and try again.</string>
     <!-- END W1 -->
+    <!-- BEGIN APPS -->
+    <string name="talk_entry">Talk it through</string>
+    <string name="talk_entry_hint">Chat with an online assistant about what is happening, a plan, or where to get help.</string>
+    <string name="talk_title">Talk it through</string>
+    <string name="talk_consent_body">Your messages go to an online AI service. Don’t include names or addresses.</string>
+    <string name="talk_consent_detail">Only your last few messages are sent. Nothing is saved on this phone or in the cloud, and Quick Exit clears the chat. AI can be wrong, and it is not a replacement for a trained advocate. If you are in danger, call 911.</string>
+    <string name="talk_consent_accept">I understand, start</string>
+    <string name="talk_use_offline">Use the offline guide instead</string>
+    <string name="talk_intro">I’m here to listen. You can tell me what is happening, ask if it is abuse, or work on a plan for tonight or the months ahead.</string>
+    <string name="talk_privacy_reminder">Please don’t share names, addresses, emails or phone numbers.</string>
+    <string name="talk_danger_note">In danger now? Call 911. Family Violence Info Line: 310-1818, 24/7.</string>
+    <string name="talk_ai_label">AI assistant</string>
+    <string name="talk_offline">The online assistant isn’t reachable right now. The offline guide still works.</string>
+    <string name="talk_pii_warning">That looks like it has personal details (an email, phone number, number code or address). Please take them out before sending.</string>
+    <string name="talk_input_hint">Type what’s on your mind…</string>
+    <string name="talk_send">Send</string>
+    <!-- END APPS -->
     <!-- BEGIN APPS2 -->
     <string name="resneed_safe_place">Safe place tonight</string>
     <string name="resneed_talk_now">Talk now</string>

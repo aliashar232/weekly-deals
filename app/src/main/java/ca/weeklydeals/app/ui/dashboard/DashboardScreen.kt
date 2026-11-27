@@ -270,8 +270,8 @@ fun DashboardScreen(
     walkingAloneContent: (@Composable (Modifier) -> Unit)? = null,
     /** "Need an excuse to leave?" (story 111); gets a callback that opens Fake call. */
     callMeOutContent: (@Composable (onFakeCall: () -> Unit, Modifier) -> Unit)? = null,
-) {
     codeWordContent: (@Composable (Modifier) -> Unit)? = null,
+) {
     var privateBrowserUrl by remember { mutableStateOf<String?>(null) }
     val activeBrowserUrl = privateBrowserUrl
     if (activeBrowserUrl != null) {
@@ -414,8 +414,8 @@ fun DashboardScreen(
                         DashboardDestination.AlertReceipts -> stringResource(R.string.alert_receipts_subtitle)
                         DashboardDestination.WalkingAlone -> stringResource(R.string.walk_subtitle)
                         DashboardDestination.CallMeOut -> stringResource(R.string.callout_subtitle)
-                        // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                         DashboardDestination.CodeWord -> stringResource(R.string.codeword_subtitle)
+                        // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DealsText,
@@ -508,25 +508,25 @@ fun DashboardScreen(
                     onTakePhoto = onTakeDocumentPhoto)
             }
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.preparation_back)) }
-                // "See more services" opens the map (#48), or Resources when the map isn't available.
-                val planLinks = safetyPlanLinks.copy(openServices = {
-                    if (nearbyServicesContent != null) {
-                        nearbyServicesBack = destination
             var showSignalCard by remember { mutableStateOf(false) }
             if (showSignalCard) {
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     ca.weeklydeals.app.ui.resources.SignalForHelpScreen(onClose = { showSignalCard = false })
                 }
             } else
-                        destination = DashboardDestination.NearbyServices
-                    } else {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.preparation_back)) }
                 if (destination == DashboardDestination.SafetyPlan) {
                     TextButton(onClick = { showSignalCard = true }, modifier = Modifier.testTag("safetyPlanSignal")) {
                         Text(stringResource(R.string.signal_open))
                     }
                 }
+                // "See more services" opens the map (#48), or Resources when the map isn't available.
+                val planLinks = safetyPlanLinks.copy(openServices = {
+                    if (nearbyServicesContent != null) {
+                        nearbyServicesBack = destination
+                        destination = DashboardDestination.NearbyServices
+                    } else {
                         destination = DashboardDestination.Resources
                     }
                 })
@@ -799,13 +799,13 @@ fun DashboardScreen(
                     Modifier.weight(1f),
                 )
             }
-        } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
-            Column(Modifier.fillMaxSize().padding(padding)) {
         } else if (destination == DashboardDestination.CodeWord && codeWordContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.hidden_root_your_space_63050c)) }
                 codeWordContent(Modifier.weight(1f))
             }
+        } else if (destination == DashboardDestination.ChangePin && changePinContent != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(
                     onClick = { destination = DashboardDestination.Settings },
                     modifier = Modifier.testTag("changePinBack"),

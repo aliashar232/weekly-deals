@@ -508,8 +508,19 @@ fun DashboardScreen(
                 val planLinks = safetyPlanLinks.copy(openServices = {
                     if (nearbyServicesContent != null) {
                         nearbyServicesBack = destination
+            var showSignalCard by remember { mutableStateOf(false) }
+            if (showSignalCard) {
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    ca.weeklydeals.app.ui.resources.SignalForHelpScreen(onClose = { showSignalCard = false })
+                }
+            } else
                         destination = DashboardDestination.NearbyServices
                     } else {
+                if (destination == DashboardDestination.SafetyPlan) {
+                    TextButton(onClick = { showSignalCard = true }, modifier = Modifier.testTag("safetyPlanSignal")) {
+                        Text(stringResource(R.string.signal_open))
+                    }
+                }
                         destination = DashboardDestination.Resources
                     }
                 })

@@ -63,6 +63,10 @@ fun ResourcesScreen(
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
+    if (showSignal) {
+        SignalForHelpScreen(onClose = { showSignal = false }, modifier = modifier)
+        return
+    }
     inlineBrowserUrl?.let { url ->
         PrivateBrowserScreen(
             url = url,
@@ -144,6 +148,9 @@ fun ResourcesScreen(
                 Text(if (state.isRefreshing) stringResource(R.string.hidden_refreshing) else stringResource(R.string.hidden_refresh_directory_bbec))
             }
             state.refreshMessage?.let { Text(it.asString(), color = DealsMuted, modifier = Modifier.testTag("resourcesRefreshMessage")) }
+            OutlinedButton(onClick = { showSignal = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("openSignalForHelp")) {
+                Text(stringResource(R.string.signal_open))
+            }
             if (notice.isNotEmpty()) Text(notice)
             linkError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
         }

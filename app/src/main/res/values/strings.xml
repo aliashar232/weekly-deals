@@ -445,4 +445,18 @@
     <string name="resneed_legal">Legal</string>
     <string name="resneed_money">Money</string>
     <!-- END APPS2 -->
+    <!-- BEGIN APPS3 -->
+    <string name="signal_title">Signal for Help</string>
+    <string name="signal_open">Signal for Help hand signal</string>
+    <string name="signal_back">Back</string>
+    <string name="signal_intro">A silent hand signal someone can show on a video call, through a window or in person to say they need help. It was created by the Canadian Women’s Foundation.</string>
+    <string name="signal_step_number">Step %1$d</string>
+    <string name="signal_step_1">Show your palm to the camera or person.</string>
+    <string name="signal_step_2">Tuck your thumb into your palm.</string>
+    <string name="signal_step_3">Fold your fingers down over your thumb.</string>
+    <string name="signal_if_title">If someone does this to you</string>
+    <string name="signal_if_calm">Stay calm and don’t draw attention to it.</string>
+    <string name="signal_if_yesno">Ask yes or no questions, so they can answer safely.</string>
+    <string name="signal_if_911">If they are in danger, call 911.</string>
+    <!-- END APPS3 -->
 </resources>

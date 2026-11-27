@@ -445,4 +445,18 @@
     <string name="resneed_legal">Legal</string>
     <string name="resneed_money">Dinero</string>
     <!-- END APPS2 -->
+    <!-- BEGIN APPS3 -->
+    <string name="signal_title">Señal de ayuda</string>
+    <string name="signal_open">Señal de ayuda con la mano</string>
+    <string name="signal_back">Atrás</string>
+    <string name="signal_intro">Una señal silenciosa con la mano que alguien puede mostrar en una videollamada, por una ventana o en persona para decir que necesita ayuda. La creó la Canadian Women’s Foundation.</string>
+    <string name="signal_step_number">Paso %1$d</string>
+    <string name="signal_step_1">Muestra la palma a la cámara o a la persona.</string>
+    <string name="signal_step_2">Dobla el pulgar hacia la palma.</string>
+    <string name="signal_step_3">Cierra los dedos sobre el pulgar.</string>
+    <string name="signal_if_title">Si alguien te hace esta señal</string>
+    <string name="signal_if_calm">Mantén la calma y no llames la atención.</string>
+    <string name="signal_if_yesno">Haz preguntas de sí o no, para que pueda responder con seguridad.</string>
+    <string name="signal_if_911">Si está en peligro, llama al 911.</string>
+    <!-- END APPS3 -->
 </resources>

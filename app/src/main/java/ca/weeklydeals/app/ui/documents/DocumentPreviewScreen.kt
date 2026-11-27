@@ -77,7 +77,7 @@ fun DocumentPreviewScreen(preview: DocumentPreview, onClose: () -> Unit, onSaveR
     val type = preview.type.substringBefore(';').trim().lowercase()
     val rendered by produceState<RenderedDocument?>(null, preview, page) {
         value = null
-        if (type.startsWith("text/")) { loading = false; return@produceState }
+        if (type.startsWith("text/") || type.startsWith("audio/")) { loading = false; return@produceState }
         // Closing the preview zeroes its source bytes. Decode an isolated copy so cancellation
         // cannot race the decoder; this copy is wiped even if the screen closes mid-render.
         val bytes = preview.bytes.copyOf()
@@ -96,6 +96,7 @@ fun DocumentPreviewScreen(preview: DocumentPreview, onClose: () -> Unit, onSaveR
         Text(preview.name, style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = onClose) { Text(stringResource(R.string.hidden_close_document_7866)) }
         if (type.startsWith("text/")) Text(String(preview.bytes, Charsets.UTF_8).take(20_000))
+        else if (type.startsWith("audio/")) InMemoryAudioPlayer(preview.bytes)
         else if (rendered?.bitmap != null) {
             if (onSaveRedacted != null && type.startsWith("image/")) key(preview) {
                 PhotoRedaction(rendered!!.bitmap!!, onSaveRedacted)

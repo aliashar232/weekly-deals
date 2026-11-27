@@ -136,7 +136,7 @@ fun NextChapterRoute(
                 if (added) {
                     repository.state.value.courtDates.firstOrNull { it.id !in before }?.let { item ->
                         ca.weeklydeals.app.data.reminders.CourtDateReminders.remindAt(date, System.currentTimeMillis())?.let { at ->
-                            reminderScheduler.schedule(ca.weeklydeals.app.data.reminders.CourtDateReminders.reminderId(item.id), at, item.label)
+                            reminderScheduler.schedule(ca.weeklydeals.app.data.reminders.CourtDateReminders.reminderId(item.id), at)
                         }
                     }
                 }

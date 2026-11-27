@@ -18,4 +18,8 @@ object CourtDateReminders {
     /** When to remind, or null for a date that has passed. */
     fun remindAt(date: LocalDate, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long? =
         ReminderWording.dayBeforeAtNine(eventMillis(date, zone), nowMillis, zone)
+
+    /** Alarm ids of every court-date reminder in [state]; cancelled before the state is wiped. */
+    fun idsToCancel(state: ca.weeklydeals.app.data.chapter.ChapterState): List<Long> =
+        state.courtDates.map { reminderId(it.id) }.distinct()
 }

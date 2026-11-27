@@ -41,17 +41,17 @@ class CheckInBatteryTest {
 
     @Test fun low_battery_sends_the_last_location_alert_once() = runTest {
         val c = coordinator(); c.start(30, "")
-        assertTrue(c.onBattery(5, charging = false))
-        assertTrue(c.onBattery(4, charging = false))
+        assertTrue(c.onBattery(15, charging = false))
+        assertTrue(c.onBattery(14, charging = false))
         assertEquals(1, sends.size)
         assertEquals("timer-1-battery", sends[0].first)
         assertEquals(fix, sends[0].second)
         assertTrue(c.state.value!!.lowBatteryAlerted)
     }
 
-    @Test fun battery_above_five_percent_or_charging_sends_nothing() = runTest {
+    @Test fun battery_above_fifteen_percent_or_charging_sends_nothing() = runTest {
         val c = coordinator(); c.start(30, "")
-        c.onBattery(6, charging = false)
+        c.onBattery(16, charging = false)
         c.onBattery(3, charging = true)
         assertTrue(sends.isEmpty())
         assertFalse(c.state.value!!.lowBatteryAlerted)
@@ -65,10 +65,10 @@ class CheckInBatteryTest {
     @Test fun failed_queue_is_retried_later() = runTest {
         val c = coordinator(); c.start(30, "")
         queued = false
-        assertFalse(c.onBattery(5, charging = false))
+        assertFalse(c.onBattery(12, charging = false))
         assertFalse(c.state.value!!.lowBatteryAlerted)
         queued = true
-        assertTrue(c.onBattery(5, charging = false))
+        assertTrue(c.onBattery(12, charging = false))
         assertTrue(c.state.value!!.lowBatteryAlerted)
         assertEquals(2, sends.size)
     }
@@ -77,5 +77,23 @@ class CheckInBatteryTest {
         val c = coordinator(); c.start(30, ""); c.checkIn()
         c.onBattery(1, charging = false)
         assertTrue(sends.isEmpty())
+    }
+
+    @Test fun threshold_is_fifteen_percent() {
+        assertEquals(15, CheckInCoordinator.LOW_BATTERY_PERCENT)
+        assertTrue(CheckInCoordinator.isLowBattery(15, false))
+        assertFalse(CheckInCoordinator.isLowBattery(16, false))
+        assertFalse(CheckInCoordinator.isLowBattery(10, true))
+    }
+
+    @Test fun battery_update_id_is_recognised_so_it_is_not_sent_as_a_crisis_sos() {
+        assertTrue(CheckInCoordinator.isLowBatteryAlertId("timer-1-battery"))
+        assertFalse(CheckInCoordinator.isLowBatteryAlertId("timer-1"))
+    }
+
+    @Test fun repeated_low_readings_across_the_receiver_and_worker_send_once() = runTest {
+        val c = coordinator(); c.start(30, "")
+        repeat(5) { c.onBattery(14 - it, charging = false) }
+        assertEquals(1, sends.size)
     }
 }

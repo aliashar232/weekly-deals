@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hardening_reminder_companion">Reminder: you have something scheduled tomorrow</string>
+    <string name="hardening_sent_notice">Texts you send stay in your Sent messages. Delete this one afterwards, or tell them in person.</string>
+    <string name="hardening_sent_notice_continue">Continue</string>
+    <string name="hardening_sent_notice_cancel">Cancel</string>
+    <string name="hardening_audio_play">Play</string>
+    <string name="hardening_audio_pause">Pause</string>
+    <string name="hardening_audio_failed">This recording could not be played.</string>
+    <string name="hardening_walk_extend">+30 seconds</string>
+</resources>

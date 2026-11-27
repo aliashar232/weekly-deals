@@ -92,4 +92,43 @@ class HoldUntilSafeMachineTest {
         machine.reset()
         assertEquals(HoldState.Idle, machine.state)
     }
+
+    @Test fun extend_adds_thirty_seconds_per_press() {
+        machine.fingerDown(); machine.fingerUp(0)
+        assertTrue(machine.extend(1_000))
+        assertEquals(HoldState.Countdown(40_000, 1), machine.state)
+        assertFalse(machine.tick(39_999))
+        assertTrue(machine.tick(40_000))
+    }
+
+    @Test fun extend_stops_after_three_presses() {
+        machine.fingerDown(); machine.fingerUp(0)
+        assertTrue(machine.extend(1)); assertTrue(machine.extend(2)); assertTrue(machine.extend(3))
+        assertFalse(machine.extend(4))
+        assertEquals(HoldState.Countdown(100_000, 3), machine.state)
+    }
+
+    @Test fun extend_does_nothing_outside_a_running_countdown() {
+        assertFalse(machine.extend(0))
+        machine.fingerDown()
+        assertFalse(machine.extend(0))
+        machine.fingerUp(0)
+        assertFalse(machine.extend(10_000))
+        assertTrue(machine.tick(10_000))
+        assertFalse(machine.extend(10_001))
+    }
+
+    @Test fun extend_still_fires_once_and_right_pin_still_cancels() {
+        machine.fingerDown(); machine.fingerUp(0)
+        machine.extend(1)
+        assertTrue(machine.pinChecked(true))
+        assertEquals(HoldState.Idle, machine.state)
+    }
+
+    @Test fun leaving_during_an_extended_countdown_still_sends_now() {
+        machine.fingerDown(); machine.fingerUp(0)
+        machine.extend(1)
+        assertTrue(machine.leave())
+        assertEquals(HoldState.Fired, machine.state)
+    }
 }

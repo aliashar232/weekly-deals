@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hardening_reminder_companion">Recordatorio: tienes algo programado mañana</string>
+    <string name="hardening_sent_notice">Los mensajes que envíes quedan en tus mensajes enviados. Bórralo después, o díselo en persona.</string>
+    <string name="hardening_sent_notice_continue">Continuar</string>
+    <string name="hardening_sent_notice_cancel">Cancelar</string>
+    <string name="hardening_audio_play">Reproducir</string>
+    <string name="hardening_audio_pause">Pausar</string>
+    <string name="hardening_audio_failed">No se pudo reproducir esta grabación.</string>
+    <string name="hardening_walk_extend">+30 segundos</string>
+</resources>

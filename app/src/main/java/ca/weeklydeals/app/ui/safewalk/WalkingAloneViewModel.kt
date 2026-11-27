@@ -47,14 +47,30 @@ class WalkingAloneViewModel(
     fun onFingerUp() {
         machine.fingerUp(clock())
         publish()
-        val countdown = machine.state as? HoldState.Countdown ?: return
+        startTicker()
+    }
+
+    /** "+30 seconds" during the countdown (up to three times). Does nothing otherwise. */
+    fun onExtend() {
+        if (!machine.extend(clock())) return
+        publish()
+        startTicker()
+    }
+
+    private fun startTicker() {
+        if (machine.state !is HoldState.Countdown) return
         ticker?.cancel()
         ticker = viewModelScope.launch {
-            val wait = countdown.endsAtMillis - clock()
-            if (wait > 0) delay(wait)
-            if (machine.tick(clock())) {
-                publish()
-                dispatchSend()
+            // The end can move while waiting (+30 seconds), so look again after each wait.
+            while (true) {
+                val countdown = machine.state as? HoldState.Countdown ?: return@launch
+                val wait = countdown.endsAtMillis - clock()
+                if (wait > 0) { delay(wait); continue }
+                if (machine.tick(clock())) {
+                    publish()
+                    dispatchSend()
+                }
+                return@launch
             }
         }
     }

@@ -126,16 +126,16 @@ class CheckInCoordinator(
 
     /**
      * Low-battery alert: while a check-in is active and the phone is not charging, a level at or
-     * below [LOW_BATTERY_PERCENT] sends the last-location alert once. Returns false when the alert
+     * below [LOW_BATTERY_PERCENT] sends one low-battery location update. Returns false when the alert
      * could not be queued yet, so the caller can try again.
      */
     suspend fun onBattery(percent: Int, charging: Boolean): Boolean = locked {
         val plan = ownedPlan() ?: return@locked true
-        if (plan.phase != CheckInPhase.ACTIVE || plan.lowBatteryAlerted || charging || percent !in 0..LOW_BATTERY_PERCENT) {
+        if (plan.phase != CheckInPhase.ACTIVE || plan.lowBatteryAlerted || !isLowBattery(percent, charging)) {
             return@locked true
         }
         // A separate id from the missed-check-in alert, so the two never suppress each other.
-        if (!queueSos(plan.id + "-battery", plan.location, plan.owner)) return@locked false
+        if (!queueSos(plan.id + BATTERY_ID_SUFFIX, plan.location, plan.owner)) return@locked false
         save(plan.copy(lowBatteryAlerted = true))
         true
     }
@@ -169,6 +169,11 @@ class CheckInCoordinator(
     companion object {
         const val MAX_NOTE = 240
         const val MAX_DESTINATION = 60
-        const val LOW_BATTERY_PERCENT = 5
+        /** At or below this level (and not charging) an active check-in sends one low-battery location update. */
+        const val LOW_BATTERY_PERCENT = 15
+        const val BATTERY_ID_SUFFIX = "-battery"
+        fun isLowBattery(percent: Int, charging: Boolean): Boolean = !charging && percent in 0..LOW_BATTERY_PERCENT
+        /** True for the client id of a low-battery update, which is not a full crisis SOS. */
+        fun isLowBatteryAlertId(clientId: String): Boolean = clientId.endsWith(BATTERY_ID_SUFFIX)
     }
 }

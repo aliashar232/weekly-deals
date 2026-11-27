@@ -66,6 +66,7 @@ class CloudOutboxSender(
             if (payload.lastKnown) data["recordedAt"] = it.recordedAt
         }
         payload.medicalInfo?.let { data["medicalInfo"] = it }
+        if (payload.lowBattery) data["lowBattery"] = true
         return attempt {
             val result = callable.call(CloudFunctions.SEND_DISTRESS_ALERT, data) as? Map<*, *>
             // The alert was already cancelled or resolved: it exists and is closed, so there is

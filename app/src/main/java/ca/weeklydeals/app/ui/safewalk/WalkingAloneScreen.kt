@@ -98,6 +98,7 @@ fun WalkingAloneRoute(
         onPinSubmitted = viewModel::onPinSubmitted,
         onPinDismissed = viewModel::onPinDismissed,
         onStartAgain = viewModel::onStartAgain,
+        onExtend = viewModel::onExtend,
         onLeave = viewModel::onLeave,
         modifier = modifier,
     )
@@ -120,6 +121,7 @@ fun WalkingAloneScreen(
     onStartAgain: () -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    onExtend: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // The screen stays on while this is open, so the finger can stay down for the whole walk.
@@ -143,7 +145,7 @@ fun WalkingAloneScreen(
     ) {
         when {
             state.hold is HoldState.Fired || state.sent != null -> SentPanel(state.sent, onStartAgain)
-            state.hold is HoldState.Countdown -> CountdownPanel(state.hold.endsAtMillis, onCancel)
+            state.hold is HoldState.Countdown -> CountdownPanel(state.hold.endsAtMillis, state.hold.extensionsUsed, onExtend, onCancel)
             else -> HoldPanel(state.hold is HoldState.Holding, onFingerDown, onFingerUp)
         }
     }
@@ -195,7 +197,7 @@ private fun HoldPanel(holding: Boolean, onDown: () -> Unit, onUp: () -> Unit) {
 }
 
 @Composable
-private fun CountdownPanel(endsAtMillis: Long, onCancel: () -> Unit) {
+private fun CountdownPanel(endsAtMillis: Long, extensionsUsed: Int, onExtend: () -> Unit, onCancel: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(endsAtMillis) {
         while (now < endsAtMillis) {
@@ -218,7 +220,14 @@ private fun CountdownPanel(endsAtMillis: Long, onCancel: () -> Unit) {
         color = DealsText,
         textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(32.dp))
+    Spacer(Modifier.height(24.dp))
+    OutlinedButton(
+        onClick = onExtend,
+        enabled = extensionsUsed < HoldUntilSafeMachine.MAX_EXTENSIONS,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("walkExtend"),
+        shape = RoundedCornerShape(24.dp),
+    ) { Text(stringResource(R.string.hardening_walk_extend), style = MaterialTheme.typography.titleLarge) }
+    Spacer(Modifier.height(16.dp))
     Button(
         onClick = onCancel,
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("walkCancel"),

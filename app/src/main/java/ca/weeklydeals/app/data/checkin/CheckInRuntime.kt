@@ -58,13 +58,17 @@ class AndroidCheckInScheduler(private val context: Context, private val clock: (
         // but WorkManager's timing is approximate and is not advertised as an exact replacement.
         CheckInWork.schedule(context, plan, clock())
         runCatching { CheckInWork.watchBattery(context, plan.id) }
-        if (!canSchedule()) return
         val manager = alarms ?: return
+        val method = AlarmChoice.pick(canSchedule())
         val deadline = intent(plan.id, false)
-        // User-visible alarms keep closely spaced reminders/deadlines out of idle-alarm quotas.
-        manager.setAlarmClock(AlarmManager.AlarmClockInfo(plan.dueAt, coverIntent(context)), deadline)
-        if (!plan.reminded && plan.remindAt > clock()) {
-            manager.setAlarmClock(AlarmManager.AlarmClockInfo(plan.remindAt, coverIntent(context)), intent(plan.id, true))
+        // Plain alarms: setAlarmClock would show an alarm icon and next-alarm text on the lock screen.
+        set(manager, method, plan.dueAt, deadline)
+        if (!plan.reminded && plan.remindAt > clock()) set(manager, method, plan.remindAt, intent(plan.id, true))
+    }
+    private fun set(manager: AlarmManager, method: AlarmChoice.Method, at: Long, pending: PendingIntent) {
+        when (method) {
+            AlarmChoice.Method.EXACT_IDLE -> manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            AlarmChoice.Method.INEXACT_IDLE -> manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         }
     }
     override fun cancel(id: String) {
@@ -166,4 +170,10 @@ object BatteryLevel {
         val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         return BatteryReading(level * 100 / scale, plugged)
     }
+}
+
+/** Which AlarmManager call a check-in uses. Never the alarm-clock API: it is visible on the lock screen. */
+object AlarmChoice {
+    enum class Method { EXACT_IDLE, INEXACT_IDLE }
+    fun pick(exactAllowed: Boolean): Method = if (exactAllowed) Method.EXACT_IDLE else Method.INEXACT_IDLE
 }

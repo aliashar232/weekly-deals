@@ -242,7 +242,27 @@ fun DashboardScreen(
     fakeCallContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
     homeCard: (@Composable () -> Unit)? = null,
+    /** Private in-app browser session (#113); null creates one from LocalContext. */
+    privateBrowserSession: ca.weeklydeals.app.ui.resources.PrivateBrowserSession? = null,
 ) {
+    var privateBrowserUrl by remember { mutableStateOf<String?>(null) }
+    val activeBrowserUrl = privateBrowserUrl
+    if (activeBrowserUrl != null) {
+        ca.weeklydeals.app.ui.resources.PrivateBrowserScreen(
+            url = activeBrowserUrl,
+            onClose = { privateBrowserUrl = null },
+            session = privateBrowserSession,
+            onQuickExit = onQuickExit,
+        )
+        return
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        ca.weeklydeals.app.ui.resources.LocalPrivateBrowser provides { url ->
+            ca.weeklydeals.app.ui.resources.PrivateBrowserPolicy.normalizeUrl(url)?.let {
+                privateBrowserUrl = it
+            }
+        },
+    ) {
     val shortcuts = shortcutSettings?.state?.collectAsState()?.value?.dashboardShortcuts.orEmpty()
     var editShortcuts by remember { mutableStateOf(false) }
     if (editShortcuts && shortcutSettings != null) {
@@ -640,6 +660,7 @@ fun DashboardScreen(
                 onBackToHome = { destination = dashboardRoot(destination.tab) },
             )
         }
+    }
     }
 }
 

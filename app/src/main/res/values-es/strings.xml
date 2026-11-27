@@ -60,5 +60,35 @@
     <string name="tech_safety_step_lock_title">Bloqueo de pantalla solo conocido por ti</string>
     <string name="tech_safety_step_lock_why">Quien conozca tu código o tenga su huella registrada puede desbloquear tu teléfono directamente.</string>
     <string name="tech_safety_step_lock_how">Cómo revisar: Abre Seguridad &gt; Bloqueo de pantalla y comprueba que solo estén tus huellas o rostro.</string>
+    <string name="handoff_show_button">Mostrar mi tarjeta de entrega</string>
+    <string name="handoff_title">Tarjeta para defensora</string>
+    <string name="handoff_subtitle">Muestra esta tarjeta o el código QR a una defensora para no tener que repetir tu historia.</string>
+    <string name="handoff_close">Cerrar</string>
+    <string name="handoff_empty_card">Toca Editar datos abajo para agregar solo lo que te sientas segura de compartir.</string>
+    <string name="handoff_qr_header">TARJETA PARA DEFENSORA</string>
+    <string name="handoff_qr_description">Código QR de tu tarjeta para defensora</string>
+    <string name="handoff_qr_caption">Una defensora puede escanear este código QR para leer el texto de tu tarjeta.</string>
+    <string name="handoff_edit_details">Editar datos</string>
+    <string name="handoff_done_editing">Listo</string>
+    <string name="handoff_clear_all">Borrar todo</string>
+    <string name="handoff_field_name">Nombre o apodo</string>
+    <string name="handoff_field_contact">Forma más segura de contactarme</string>
+    <string name="handoff_field_safe_times">Horarios seguros</string>
+    <string name="handoff_field_needs">Lo que necesito</string>
+    <string name="handoff_field_languages">Idiomas</string>
+    <string name="handoff_field_accessibility">Necesidades de accesibilidad</string>
+    <string name="handoff_field_note">Una línea para la defensora</string>
+    <string name="handoff_need_shelter">Refugio</string>
+    <string name="handoff_need_protection_order">Orden de protección</string>
+    <string name="handoff_need_money">Dinero</string>
+    <string name="handoff_need_housing">Vivienda</string>
+    <string name="handoff_need_counselling">Consejería</string>
+    <string name="handoff_need_children">Hijos</string>
+    <string name="handoff_need_pets">Mascotas</string>
+    <string name="handoff_privacy_note">Nada de lo que escribes sale de este teléfono.</string>
+    <string name="private_browser_title">Navegador privado</string>
+    <string name="private_browser_close">Cerrar</string>
+    <string name="private_browser_notice">El historial, las cookies y los datos del sitio se borran al cerrar.</string>
+    <string name="private_browser_https_only">Solo se pueden abrir sitios web seguros https aquí.</string>
     <!-- END W3 -->
 </resources>

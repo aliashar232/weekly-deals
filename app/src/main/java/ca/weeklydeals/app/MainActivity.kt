@@ -167,6 +167,8 @@ class MainActivity : ComponentActivity() {
         container.startPushRegistration()
         // A checkout the app was killed during must not leave an Amazon session behind (#55).
         runCatching { container.checkoutSession.clearIfLeftOpen() }
+        // A private resource browser the app was killed during must not leave session data behind (#113).
+        runCatching { container.privateBrowserSession.clearIfLeftOpen() }
         setContent {
             val authViewModel: AuthViewModel = viewModel {
                 AuthViewModel(container.authManager, container.adminMfaRepository)

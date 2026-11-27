@@ -19,17 +19,21 @@ class ResourceLinksTest {
         assertEquals("+17805550100", intent.data!!.schemeSpecificPart)
     }
 
-    @Test fun websiteUsesBrowsableHttpIntent() {
+    @Test fun websiteUsesBrowsableHttpsIntentAndPrivateUrl() {
         val intent = ResourceLinks.website("https://example.org/support")!!
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals("https://example.org/support", intent.data.toString())
         assertTrue(intent.categories.contains(Intent.CATEGORY_BROWSABLE))
+        assertEquals("https://example.org/support", ResourceLinks.privateWebsiteUrl("  https://example.org/support  "))
     }
 
     @Test fun unsafeOrMissingLinksAreRejected() {
         listOf(null, "", "tel:123", "555;123", "*123#", "+").forEach { assertNull(ResourceLinks.dial(it)) }
-        listOf(null, "", "javascript:alert(1)", "file:///secret", "https://", "https://user:pass@example.org",
-            "https://example.org/a b").forEach { assertNull(ResourceLinks.website(it)) }
+        listOf(null, "", "http://example.org", "javascript:alert(1)", "file:///secret", "https://", "https://user:pass@example.org",
+            "https://example.org/a b").forEach {
+            assertNull(ResourceLinks.website(it))
+            assertNull(ResourceLinks.privateWebsiteUrl(it))
+        }
     }
 
     @Test fun externalLinkNoticeShowsOnceThenLaunchesDirectly() {

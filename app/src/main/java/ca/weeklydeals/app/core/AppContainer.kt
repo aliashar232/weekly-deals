@@ -169,6 +169,11 @@ class AppContainer(private val context: Context) {
         }
     }
 
+    /** Wipes what the hidden app's private resource browser stored (#113). */
+    val privateBrowserSession: ca.weeklydeals.app.ui.resources.PrivateBrowserSession by lazy {
+        ca.weeklydeals.app.ui.resources.PrivateBrowserSession.forContext(context)
+    }
+
     private val authRepository: AuthRepository by lazy {
         firebaseClients
             ?.let { clients ->

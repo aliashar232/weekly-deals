@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weekly Deals</string>
+    <!-- BEGIN W2 -->
+    <string name="chapter_title">Next chapter</string>
+    <string name="chapter_hub_heading">Moving forward, at your pace</string>
+    <string name="chapter_hub_intro">Practical Alberta information, checklists, and tools for life after leaving. Everything stays private and offline on this phone.</string>
+    <string name="chapter_back_hub">← Next chapter</string>
+    <string name="chapter_back_legal">← Legal &amp; court</string>
+    <string name="chapter_unavailable">Unlock your private space to open Next chapter.</string>
+    <string name="chapter_disclaimer">Rules and amounts change. Confirm with the program.</string>
+    <string name="chapter_checklist_progress">%1$d of %2$d done</string>
+
+    <string name="chapter_money_title">Money &amp; benefits</string>
+    <string name="chapter_money_summary">Alberta financial help, essential documents, and a private budget goal.</string>
+    <string name="chapter_money_intro">Leaving costs money. These Alberta programs can help cover moving, rent, and basic living costs. Take it one step at a time.</string>
+    <string name="chapter_money_eab_title">Escaping Abuse Benefit (Alberta)</string>
+    <string name="chapter_money_eab_body">Emergency funding for people leaving family violence. Covers one-time moving costs within Alberta or Canada, a one-time setup allowance for a new home, and a damage deposit. Apply through Income Support online or call Alberta Supports (weekdays 7:30am–8pm) or after hours. Applications can be processed in about 2 days.</string>
+    <string name="chapter_money_eab_call_day">Call Alberta Supports (1-877-644-9992)</string>
+    <string name="chapter_money_eab_call_after">Call after-hours line (1-866-644-5135)</string>
+    <string name="chapter_money_eab_open">Open Alberta Escaping Abuse Benefit</string>
+    <string name="chapter_money_hb_title">Housing Benefit for Survivors of Gender-Based Violence</string>
+    <string name="chapter_money_hb_body">Monthly subsidy toward rent, utilities, or mortgage. There is no income threshold and no asset limit. Ask a shelter or outreach service organization for a referral.</string>
+    <string name="chapter_money_hb_open">Open Alberta Housing Benefit page</string>
+    <string name="chapter_money_other_title">Income Support &amp; Victims of Crime Financial Benefits</string>
+    <string name="chapter_money_other_body">Alberta Income Support can help with ongoing basic living costs. If you reported an incident to police, Victims of Crime Financial Benefits may help with counselling, relocation, or recovery costs.</string>
+    <string name="chapter_money_checklist_title">Documents &amp; banking checklist</string>
+    <string name="chapter_money_check_id">ID for you and your children</string>
+    <string name="chapter_money_check_sin">Social Insurance Number (SIN)</string>
+    <string name="chapter_money_check_health">Alberta Health card</string>
+    <string name="chapter_money_check_bank_cards">Bank cards</string>
+    <string name="chapter_money_check_lease">Lease or rental agreement</string>
+    <string name="chapter_money_check_immigration">Immigration papers</string>
+    <string name="chapter_money_check_prescriptions">Prescriptions and health records</string>
+    <string name="chapter_money_check_income">Proof of income or pay stubs</string>
+    <string name="chapter_money_check_own_bank">Open your own bank account at a different branch</string>
+    <string name="chapter_money_check_credit_alert">Ask about a credit alert with Equifax Canada and TransUnion Canada</string>
+    <string name="chapter_money_savings_title">Budget goal</string>
+    <string name="chapter_money_savings_subtitle">Keep a private note of what you have set aside. Stored encrypted on this phone only.</string>
+    <string name="chapter_money_savings_saved_label">Set aside ($)</string>
+    <string name="chapter_money_savings_goal_label">Goal ($)</string>
+    <string name="chapter_money_savings_save">Save goal</string>
+    <string name="chapter_money_savings_saved_notice">Goal updated.</string>
+    <string name="chapter_money_savings_progress">%1$s of %2$s set aside</string>
+
+    <string name="chapter_housing_title">Housing &amp; moving</string>
+    <string name="chapter_housing_summary">Safer Spaces lease notice, safe-move checklist, and Edmonton second-stage housing.</string>
+    <string name="chapter_legal_title">Legal &amp; court</string>
+    <string name="chapter_legal_summary">Protection orders, Clare\'s Law, court dates, and timeline verification export.</string>
+    <string name="chapter_fresh_title">Fresh start &amp; healing</string>
+    <string name="chapter_fresh_summary">Digital fresh start, calm wellbeing check-in, peer support, and personal goals.</string>
+    <!-- END W2 -->
 </resources>

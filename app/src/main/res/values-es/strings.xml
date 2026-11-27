@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weekly Deals</string>
+    <!-- BEGIN W2 -->
+    <string name="chapter_title">Siguiente capítulo</string>
+    <string name="chapter_hub_heading">Avanza a tu propio ritmo</string>
+    <string name="chapter_hub_intro">Información práctica de Alberta, listas de verificación y herramientas para la vida después de salir. Todo permanece privado y sin conexión en este teléfono.</string>
+    <string name="chapter_back_hub">← Siguiente capítulo</string>
+    <string name="chapter_back_legal">← Legal y corte</string>
+    <string name="chapter_unavailable">Desbloquea tu espacio privado para abrir Siguiente capítulo.</string>
+    <string name="chapter_disclaimer">Las reglas y los montos cambian. Confirma con el programa.</string>
+    <string name="chapter_checklist_progress">%1$d de %2$d listo</string>
+
+    <string name="chapter_money_title">Dinero y beneficios</string>
+    <string name="chapter_money_summary">Ayuda financiera en Alberta, documentos esenciales y una meta privada de presupuesto.</string>
+    <string name="chapter_money_intro">Salir tiene costos. Estos programas de Alberta pueden ayudar con la mudanza, el alquiler y los gastos básicos. Ve paso a paso.</string>
+    <string name="chapter_money_eab_title">Beneficio para Escapar del Abuso (Alberta)</string>
+    <string name="chapter_money_eab_body">Fondos de emergencia para personas que salen de violencia familiar. Cubre costos únicos de mudanza en Alberta o Canadá, un apoyo único para instalar un nuevo hogar y depósito de garantía. Solicita en línea mediante Income Support o llama a Alberta Supports (días hábiles 7:30am–8pm) o fuera de horario. Puede procesarse en unos 2 días.</string>
+    <string name="chapter_money_eab_call_day">Llamar a Alberta Supports (1-877-644-9992)</string>
+    <string name="chapter_money_eab_call_after">Llamar fuera de horario (1-866-644-5135)</string>
+    <string name="chapter_money_eab_open">Abrir página de Escaping Abuse Benefit</string>
+    <string name="chapter_money_hb_title">Beneficio de Vivienda para Sobrevivientes</string>
+    <string name="chapter_money_hb_body">Subsidio mensual para alquiler, servicios públicos o hipoteca. No hay límite de ingresos ni de activos. Pide una referencia en un refugio o servicio de apoyo.</string>
+    <string name="chapter_money_hb_open">Abrir página del Beneficio de Vivienda</string>
+    <string name="chapter_money_other_title">Income Support y Beneficios para Víctimas del Crimen</string>
+    <string name="chapter_money_other_body">Alberta Income Support puede ayudar con gastos básicos continuos. Si reportaste un incidente a la policía, Victims of Crime Financial Benefits puede ayudar con consejería, reubicación o recuperación.</string>
+    <string name="chapter_money_checklist_title">Lista de documentos y banca</string>
+    <string name="chapter_money_check_id">Identificación tuya y de tus hijos</string>
+    <string name="chapter_money_check_sin">Número de Seguro Social (SIN)</string>
+    <string name="chapter_money_check_health">Tarjeta de salud de Alberta</string>
+    <string name="chapter_money_check_bank_cards">Tarjetas bancarias</string>
+    <string name="chapter_money_check_lease">Contrato de alquiler</string>
+    <string name="chapter_money_check_immigration">Documentos de inmigración</string>
+    <string name="chapter_money_check_prescriptions">Recetas y registros médicos</string>
+    <string name="chapter_money_check_income">Comprobante de ingresos o recibos de pago</string>
+    <string name="chapter_money_check_own_bank">Abrir tu propia cuenta bancaria en otra sucursal</string>
+    <string name="chapter_money_check_credit_alert">Pedir una alerta de crédito en Equifax Canada y TransUnion Canada</string>
+    <string name="chapter_money_savings_title">Meta de presupuesto</string>
+    <string name="chapter_money_savings_subtitle">Lleva una nota privada de lo que has guardado. Se guarda cifrada solo en este teléfono.</string>
+    <string name="chapter_money_savings_saved_label">Guardado ($)</string>
+    <string name="chapter_money_savings_goal_label">Meta ($)</string>
+    <string name="chapter_money_savings_save">Guardar meta</string>
+    <string name="chapter_money_savings_saved_notice">Meta actualizada.</string>
+    <string name="chapter_money_savings_progress">%1$s de %2$s guardado</string>
+
+    <string name="chapter_housing_title">Vivienda y mudanza</string>
+    <string name="chapter_housing_summary">Aviso de 28 días Safer Spaces, lista de mudanza segura y vivienda de segunda etapa en Edmonton.</string>
+    <string name="chapter_legal_title">Legal y corte</string>
+    <string name="chapter_legal_summary">Órdenes de protección, Ley de Clare, fechas de corte y exportación para verificación de línea de tiempo.</string>
+    <string name="chapter_fresh_title">Nuevo comienzo y sanación</string>
+    <string name="chapter_fresh_summary">Reinicio digital, registro de bienestar, apoyo entre pares y metas personales.</string>
+    <!-- END W2 -->
 </resources>

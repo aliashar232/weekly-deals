@@ -117,6 +117,7 @@ private enum class DashboardDestination(
     Medical(R.string.preparation_medical_title, DashboardTab.Records),
     SafetyPlan(R.string.preparation_plan_title),
     CheckIn(R.string.checkin_title),
+    NextChapter(R.string.chapter_title),
 }
 
 private data class DashboardFeature(
@@ -130,6 +131,7 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.preparation_medical_title, DashboardIcon.Notes, DashboardDestination.Medical),
     DashboardFeature(R.string.preparation_plan_title, DashboardIcon.Notes, DashboardDestination.SafetyPlan),
     DashboardFeature(R.string.checkin_title, DashboardIcon.Notes, DashboardDestination.CheckIn),
+    DashboardFeature(R.string.chapter_title, DashboardIcon.Resources, DashboardDestination.NextChapter),
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
     DashboardFeature(R.string.hidden_root_share_location_4c2bf5, DashboardIcon.Location, DashboardDestination.ShareLocation),
@@ -162,6 +164,12 @@ fun DashboardScreen(
     startInDocuments: Boolean = false,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
+    nextChapterContent: (@Composable (
+        initialModule: ca.weeklydeals.app.data.chapter.ChapterModule?,
+        onConsumedInitialModule: () -> Unit,
+        onBack: () -> Unit,
+        Modifier,
+    ) -> Unit)? = null,
     startInSafetyPlan: Boolean = false,
     safetyPlanLinks: ca.weeklydeals.app.ui.preparation.SafetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(),
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
@@ -324,6 +332,7 @@ fun DashboardScreen(
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
                         DashboardDestination.FakeCall -> stringResource(R.string.fake_call_subtitle)
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
+                        DashboardDestination.NextChapter -> stringResource(R.string.chapter_hub_heading)
                         DashboardDestination.Medical -> stringResource(R.string.preparation_medical_subtitle)
                         DashboardDestination.SafetyPlan -> stringResource(R.string.preparation_plan_subtitle)
                         DashboardDestination.Notes -> stringResource(R.string.hidden_root_a_private_journal_and_incident_log_c1d194)
@@ -518,6 +527,13 @@ fun DashboardScreen(
                 if (checkInContent != null) checkInContent({ destination = DashboardDestination.ShareLocation }, Modifier.weight(1f))
                 else Text(stringResource(R.string.checkin_unavailable))
             }
+        } else if (destination == DashboardDestination.NextChapter && nextChapterContent != null) {
+            nextChapterContent(
+                null,
+                {},
+                { destination = dashboardRoot(destination.tab) },
+                Modifier.fillMaxSize().padding(padding),
+            )
         } else if (destination == DashboardDestination.ShareLocation && shareLocationContent != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(

@@ -1,0 +1,284 @@
+package ca.weeklydeals.app.ui.chapter
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ca.weeklydeals.app.R
+import ca.weeklydeals.app.data.chapter.ChapterModule
+import ca.weeklydeals.app.data.chapter.ChapterRepository
+import ca.weeklydeals.app.data.chapter.ChapterState
+import ca.weeklydeals.app.ui.theme.DealsBorder
+import ca.weeklydeals.app.ui.theme.DealsGreen
+import ca.weeklydeals.app.ui.theme.DealsMuted
+import ca.weeklydeals.app.ui.theme.DealsPanel
+import ca.weeklydeals.app.ui.theme.DealsSoftGreen
+import ca.weeklydeals.app.ui.theme.DealsText
+
+private data class ModuleTile(
+    val module: ChapterModule,
+    @StringRes val titleRes: Int,
+    @StringRes val summaryRes: Int,
+    val checklistIds: List<String>,
+)
+
+@Composable
+fun NextChapterRoute(
+    repository: ChapterRepository?,
+    onBackToDashboard: () -> Unit,
+    initialModule: ChapterModule? = null,
+    onConsumedInitialModule: () -> Unit = {},
+    evidenceExportContent: (@Composable (Modifier) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    if (repository == null) {
+        Column(
+            modifier = modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(onClick = onBackToDashboard) {
+                Text(stringResource(R.string.hidden_root_your_space_63050c))
+            }
+            Text(
+                text = stringResource(R.string.chapter_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = DealsMuted,
+            )
+        }
+        return
+    }
+
+    val state by repository.state.collectAsState()
+    var activeModule by remember { mutableStateOf<ChapterModule?>(initialModule) }
+    var showEvidenceExport by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialModule) {
+        if (initialModule != null) {
+            activeModule = initialModule
+            showEvidenceExport = false
+            onConsumedInitialModule()
+        }
+    }
+
+    if (showEvidenceExport && evidenceExportContent != null) {
+        Column(modifier = modifier.fillMaxSize()) {
+            TextButton(
+                onClick = { showEvidenceExport = false },
+                modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.chapter_back_legal))
+            }
+            evidenceExportContent(Modifier.weight(1f).fillMaxWidth())
+        }
+        return
+    }
+
+    when (activeModule) {
+        null -> NextChapterHubScreen(
+            state = state,
+            onOpenModule = { activeModule = it },
+            onBack = onBackToDashboard,
+            modifier = modifier,
+        )
+        ChapterModule.MoneyBenefits -> MoneyBenefitsScreen(
+            state = state,
+            onToggleChecklist = repository::toggleChecklist,
+            onSaveSavingsGoal = repository::updateSavingsGoal,
+            onBack = { activeModule = null },
+            modifier = modifier,
+        )
+        ChapterModule.HousingMoving -> PlaceholderChapterModule(
+            titleRes = R.string.chapter_housing_title,
+            introRes = R.string.chapter_housing_summary,
+            onBack = { activeModule = null },
+            modifier = modifier,
+        )
+        ChapterModule.LegalCourt -> PlaceholderChapterModule(
+            titleRes = R.string.chapter_legal_title,
+            introRes = R.string.chapter_legal_summary,
+            onBack = { activeModule = null },
+            modifier = modifier,
+        )
+        ChapterModule.FreshStart -> PlaceholderChapterModule(
+            titleRes = R.string.chapter_fresh_title,
+            introRes = R.string.chapter_fresh_summary,
+            onBack = { activeModule = null },
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun PlaceholderChapterModule(
+    @StringRes titleRes: Int,
+    @StringRes introRes: Int,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ChapterModuleScaffold(
+        titleRes = titleRes,
+        introRes = introRes,
+        onBack = onBack,
+        modifier = modifier,
+    ) {}
+}
+
+@Composable
+private fun NextChapterHubScreen(
+    state: ChapterState,
+    onOpenModule: (ChapterModule) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val modules = remember {
+        listOf(
+            ModuleTile(
+                module = ChapterModule.MoneyBenefits,
+                titleRes = R.string.chapter_money_title,
+                summaryRes = R.string.chapter_money_summary,
+                checklistIds = moneyChecklistItems.map { it.id },
+            ),
+            ModuleTile(
+                module = ChapterModule.HousingMoving,
+                titleRes = R.string.chapter_housing_title,
+                summaryRes = R.string.chapter_housing_summary,
+                checklistIds = emptyList(),
+            ),
+            ModuleTile(
+                module = ChapterModule.LegalCourt,
+                titleRes = R.string.chapter_legal_title,
+                summaryRes = R.string.chapter_legal_summary,
+                checklistIds = emptyList(),
+            ),
+            ModuleTile(
+                module = ChapterModule.FreshStart,
+                titleRes = R.string.chapter_fresh_title,
+                summaryRes = R.string.chapter_fresh_summary,
+                checklistIds = emptyList(),
+            ),
+        )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .heightIn(min = 48.dp)
+                .testTag("chapterBackHome"),
+        ) {
+            Text(stringResource(R.string.hidden_root_your_space_63050c))
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "hub_intro") {
+                Surface(
+                    color = DealsSoftGreen,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chapter_hub_heading),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = DealsGreen,
+                        )
+                        Text(
+                            text = stringResource(R.string.chapter_hub_intro),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DealsText,
+                        )
+                    }
+                }
+            }
+            items(modules, key = { it.module.name }) { tile ->
+                val done = tile.checklistIds.count { it in state.checkedIds }
+                Surface(
+                    color = DealsPanel,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, DealsBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 76.dp)
+                        .clickable { onOpenModule(tile.module) }
+                        .testTag("chapterModule_${tile.module.name}"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(tile.titleRes),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = DealsGreen,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (tile.checklistIds.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.chapter_checklist_progress, done, tile.checklistIds.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = DealsMuted,
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(tile.summaryRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DealsText,
+                        )
+                    }
+                }
+            }
+            item(key = "hub_disclaimer") {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.chapter_disclaimer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DealsMuted,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}

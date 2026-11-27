@@ -572,6 +572,9 @@ class AppContainer(private val context: Context) {
 
     private var preparation: ca.weeklydeals.app.data.repository.PreparationRepository? = null
     val preparationRepository get() = preparation
+    private var chapter: ca.weeklydeals.app.data.chapter.ChapterRepository? = null
+    /** Unlocked-only Next Chapter store (`chapter_state.bin`); null while locked. */
+    val chapterRepository: ca.weeklydeals.app.data.chapter.ChapterRepository? get() = chapter
     private var contacts: ContactRepository? = null
     private var notes: NoteRepository? = null
     private var profiles: ProfileRepository? = null
@@ -714,6 +717,12 @@ class AppContainer(private val context: Context) {
         val db = DealsDatabase.open(context, key)
         database = db
         databaseKey = key
+        chapter = ca.weeklydeals.app.data.chapter.ChapterRepository(
+            ca.weeklydeals.app.data.chapter.ChapterStore(
+                File(context.filesDir, ca.weeklydeals.app.data.chapter.ChapterStore.FILE_NAME),
+                key,
+            ),
+        )
         preparation = ca.weeklydeals.app.data.repository.PreparationRepository(db.preparationDao)
         expireMessages(db)
         contacts = ContactRepository(db.contactDao)
@@ -821,6 +830,8 @@ class AppContainer(private val context: Context) {
         unlockHistory = null
         database?.close()
         preparation = null
+        chapter?.close()
+        chapter = null
         database = null
         databaseKey?.let { Arrays.fill(it, 0) }
         databaseKey = null

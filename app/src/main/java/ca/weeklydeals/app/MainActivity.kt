@@ -209,6 +209,16 @@ class MainActivity : ComponentActivity() {
                         checkInContent = { openLocation, modifier ->
                             ca.weeklydeals.app.ui.checkin.CheckInRoute(container.checkIns, openLocation, modifier, showTitle = false)
                         },
+                        nextChapterContent = { initialModule, onConsumed, onBack, evidenceContent, modifier ->
+                            ca.weeklydeals.app.ui.chapter.NextChapterRoute(
+                                repository = container.chapterRepository,
+                                onBackToDashboard = onBack,
+                                initialModule = initialModule,
+                                onConsumedInitialModule = onConsumed,
+                                evidenceExportContent = evidenceContent,
+                                modifier = modifier,
+                            )
+                        },
                         preparationContent = { medical, links, modifier ->
                             if (medical) ca.weeklydeals.app.ui.preparation.PreparationRoute(container.preparationRepository, modifier)
                             else ca.weeklydeals.app.ui.preparation.SafetyPlanRoute(
@@ -360,6 +370,13 @@ fun WeeklyDealsApp(
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
+    nextChapterContent: (@Composable (
+        initialModule: ca.weeklydeals.app.data.chapter.ChapterModule?,
+        onConsumedInitialModule: () -> Unit,
+        onBack: () -> Unit,
+        evidenceExportContent: (@Composable (Modifier) -> Unit)?,
+        Modifier,
+    ) -> Unit)? = null,
     getMessageRepository: () -> MessageRepository? = { null },
     getContactRepository: () -> ContactRepository? = { null },
     getDealRepository: () -> DealRepository? = { null },
@@ -1304,6 +1321,19 @@ fun WeeklyDealsApp(
                     preparationContent = preparationContent,
                     alertReceiptsContent = alertReceiptsContent,
                     checkInContent = checkInContent,
+                    nextChapterContent = if (nextChapterContent != null) ({ initialModule, onConsumed, onBack, modifier ->
+                        nextChapterContent(
+                            initialModule,
+                            onConsumed,
+                            onBack,
+                            { exportModifier ->
+                                val notes = getNoteRepository()
+                                if (notes != null) ca.weeklydeals.app.ui.export.EvidenceExportRoute(notes, verifyPrivacyPin, exportModifier)
+                                else Text(stringResource(R.string.evidence_unavailable))
+                            },
+                            modifier,
+                        )
+                    }) else null,
                     documentsState = documentsState,
                     pendingDocumentUri = pendingDocumentUri,
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },

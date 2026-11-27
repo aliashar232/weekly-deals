@@ -171,6 +171,8 @@ private fun DashboardDestination.isSectionRoot() = this == DashboardDestination.
 @Composable
 fun DashboardScreen(
     onQuickExit: () -> Unit,
+    /** Pretend (duress) space: only neutral tiles show, never safety features (story 92). */
+    decoyMode: Boolean = false,
     startInDocuments: Boolean = false,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
@@ -436,8 +438,12 @@ fun DashboardScreen(
         if (destination.isSectionRoot()) {
             Crossfade(targetState = destination, animationSpec = androidx.compose.animation.core.tween(150), label = "privateSection", modifier = Modifier.fillMaxSize().padding(padding)) { section ->
                 val simple = section == DashboardDestination.Home && shortcuts.isNotEmpty()
-                val features = if (simple) shortcuts.mapNotNull { id -> dashboardFeatures.find { it.destination.name == id } }
-                    else dashboardFeatures.filter { it.destination.tab == section.tab }
+                val features = if (decoyMode && section == DashboardDestination.Home) {
+                    // The pretend space's Home lists the everyday tiles, so it never looks empty.
+                    dashboardFeatures.filter { DecoyDashboard.shows(it.destination.name, decoyMode = true) }
+                } else (if (simple) shortcuts.mapNotNull { id -> dashboardFeatures.find { it.destination.name == id } }
+                    else dashboardFeatures.filter { it.destination.tab == section.tab })
+                    .filter { DecoyDashboard.shows(it.destination.name, decoyMode) }
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
                 val columns = if (simple || configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) 1 else 2
                 LazyColumn(

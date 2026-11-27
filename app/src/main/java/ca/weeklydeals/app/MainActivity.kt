@@ -247,6 +247,7 @@ class MainActivity : ComponentActivity() {
                         getCheckoutSession = { container.checkoutSession },
                         getAssistantGateway = { container.assistantGateway },
                         getNoteRepository = { container.noteRepository },
+                        isDecoySpace = { container.inDecoySpace },
                         getDemoSeeder = {
                             if (BuildConfig.DEBUG) ca.weeklydeals.app.core.DemoSeeder(
                                 notes = { container.noteRepository },
@@ -409,6 +410,7 @@ fun WeeklyDealsApp(
     getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getDemoSeeder: () -> ca.weeklydeals.app.core.DemoSeeder? = { null },
+    isDecoySpace: () -> Boolean = { false },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
     shakeVoiceNote: ca.weeklydeals.app.ui.voice.ShakeVoiceNoteSession? = null,
@@ -1409,6 +1411,7 @@ fun WeeklyDealsApp(
                     val onboardingRepository = remember { getOnboardingRepository() }
                     ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = { exitToCover(quick = true) }) { setupCard ->
                     DashboardScreen(
+                        decoyMode = isDecoySpace(),
                     homeCard = setupCard,
                     startInDocuments = pendingDocumentUri != null,
                     startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,

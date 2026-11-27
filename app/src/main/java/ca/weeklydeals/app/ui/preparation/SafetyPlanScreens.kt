@@ -421,9 +421,18 @@ private fun MyPlanScreen(
     modifier: Modifier,
 ) {
     var confirmingExport by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    var inlineBrowserUrl by remember { mutableStateOf<String?>(null) }
+    val localPrivateBrowser = ca.weeklydeals.app.ui.resources.LocalPrivateBrowser.current
     val people = stringResource(R.string.safety_plan_people_title)
     val services = stringResource(R.string.safety_plan_services_title)
+    inlineBrowserUrl?.let { url ->
+        ca.weeklydeals.app.ui.resources.PrivateBrowserScreen(
+            url = url,
+            onClose = { inlineBrowserUrl = null },
+            modifier = modifier,
+        )
+        return
+    }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -461,9 +470,12 @@ private fun MyPlanScreen(
         }
         Text(stringResource(R.string.safety_plan_sources))
         planSources.forEach { (label, url) ->
-            TextButton(onClick = {
-                try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) } catch (_: ActivityNotFoundException) { }
-            }) { Text(label) }
+            ResourceLinks.privateWebsiteUrl(url)?.let { safeUrl ->
+                TextButton(onClick = {
+                    if (localPrivateBrowser != null) localPrivateBrowser(safeUrl)
+                    else inlineBrowserUrl = safeUrl
+                }) { Text(label) }
+            }
         }
     }
     if (confirmingExport) {

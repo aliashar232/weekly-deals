@@ -35,6 +35,7 @@ fun ResourcesScreen(
     modifier: Modifier = Modifier,
     openIntent: ((Intent) -> Unit)? = null,
     onSaveCard: (suspend (String, String) -> Unit)? = null,
+    onOpenWebsite: ((String) -> Unit)? = null,
 ) {
     var openOnly by remember { mutableStateOf(false) }
     var campusOnly by remember { mutableStateOf(false) }
@@ -50,12 +51,23 @@ fun ResourcesScreen(
             (!campusOnly || it.category == ResourceCategory.CAMPUS)
     }
     val context = LocalContext.current
+    val localPrivateBrowser = LocalPrivateBrowser.current
+    var inlineBrowserUrl by remember { mutableStateOf<String?>(null) }
     val linkGate = remember(context) { ExternalLinkNoticeGate.forContext(context) }
     var pendingLink by remember { mutableStateOf<PendingExternalLink?>(null) }
     var linkError by remember { mutableStateOf<UiText?>(null) }
     var saving by remember { mutableStateOf<ResourceEntity?>(null) }
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    inlineBrowserUrl?.let { url ->
+        PrivateBrowserScreen(
+            url = url,
+            onClose = { inlineBrowserUrl = null },
+            modifier = modifier,
+        )
+        return
+    }
     saving?.let { resource ->
         var reminder by remember(resource.id) { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
@@ -87,6 +99,15 @@ fun ResourcesScreen(
     }
     fun requestExternalLink(kind: ExternalLinkKind, intent: Intent, copyableValue: String) {
         pendingLink = linkGate.request(kind, intent, copyableValue, ::open)
+    }
+    fun openResourceWebsite(url: String) {
+        val safeUrl = ResourceLinks.privateWebsiteUrl(url) ?: return
+        when {
+            onOpenWebsite != null -> onOpenWebsite(safeUrl)
+            localPrivateBrowser != null -> localPrivateBrowser(safeUrl)
+            openIntent != null -> ResourceLinks.website(safeUrl)?.let { openIntent(it) }
+            else -> inlineBrowserUrl = safeUrl
+        }
     }
     val copiedMessage = stringResource(R.string.resources_link_copied)
     pendingLink?.let { pending ->
@@ -149,7 +170,7 @@ fun ResourcesScreen(
                 }
             } else {
                 items(state.personal.sortedBy { it.name.lowercase() }, key = { "personal-" + it.id }) { resource ->
-                    ResourceCard(resource, ::requestExternalLink, label = stringResource(R.string.resources_added_by_you))
+                    ResourceCard(resource, ::requestExternalLink, ::openResourceWebsite, label = stringResource(R.string.resources_added_by_you))
                 }
             }
             // ── Default directory (DEFAULT rows) ─────────────────────────────────────────────
@@ -179,7 +200,7 @@ fun ResourcesScreen(
                                 modifier = Modifier.testTag("resourceCategory-" + category.name))
                         }
                         items(group, key = { it.id }) { resource ->
-                            ResourceCard(resource, ::requestExternalLink)
+                            ResourceCard(resource, ::requestExternalLink, ::openResourceWebsite)
                             if (onSaveCard != null) TextButton(onClick = { saving = resource }) { Text("Save offline card") }
                         }
                     }
@@ -203,6 +224,7 @@ private fun ResourceCategory.label(): String = when (this) {
 private fun ResourceCard(
     resource: ResourceEntity,
     onRequestLink: (ExternalLinkKind, Intent, String) -> Unit,
+    onOpenWebsite: (String) -> Unit,
     label: String? = null,
 ) {
     Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, DealsBorder),
@@ -231,12 +253,12 @@ private fun ResourceCard(
                     OutlinedButton(onClick = { onRequestLink(ExternalLinkKind.CALL, intent, resource.phone.orEmpty()) },
                         modifier = Modifier.testTag("callResource-" + resource.id)) { Text(stringResource(R.string.hidden_call_291a)) }
                 }
-                ResourceLinks.website(resource.website)?.let { intent ->
-                    OutlinedButton(onClick = { onRequestLink(ExternalLinkKind.WEBSITE, intent, resource.website.orEmpty()) },
+                ResourceLinks.privateWebsiteUrl(resource.website)?.let { url ->
+                    OutlinedButton(onClick = { onOpenWebsite(url) },
                         modifier = Modifier.testTag("websiteResource-" + resource.id)) { Text(stringResource(R.string.hidden_website_2e8a)) }
                 }
             }
-            if (ResourceLinks.dial(resource.phone) == null && ResourceLinks.website(resource.website) == null) {
+            if (ResourceLinks.dial(resource.phone) == null && ResourceLinks.privateWebsiteUrl(resource.website) == null) {
                 Text(stringResource(R.string.hidden_contact_details_unavailable_f578), color = DealsMuted)
             }
         }

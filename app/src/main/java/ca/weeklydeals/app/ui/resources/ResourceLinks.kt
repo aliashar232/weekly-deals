@@ -77,12 +77,12 @@ object ResourceLinks {
         return Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
     }
 
+    /** Returns a normalized `https://` URL for the private in-app browser, or null if unsafe. */
+    fun privateWebsiteUrl(website: String?): String? = PrivateBrowserPolicy.normalizeUrl(website)
+
     fun website(website: String?): Intent? {
-        val raw = website?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val uri = Uri.parse(raw)
-        if (uri.scheme !in listOf("https", "http") || uri.host.isNullOrBlank() ||
-            uri.userInfo != null || raw.any(Char::isWhitespace)) return null
-        return Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        val safeUrl = PrivateBrowserPolicy.normalizeUrl(website) ?: return null
+        return Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).addCategory(Intent.CATEGORY_BROWSABLE)
     }
 
     /** Copies a phone number or link to the system clipboard (cleared when the app locks). */

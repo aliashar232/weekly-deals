@@ -2,7 +2,7 @@
 
 What leaves the phone, where it goes, and what is never collected. The diagram is
 [`firebase-data-flow.png`](firebase-data-flow.png). Everything here was checked against the code on
-`overnight/nov26`. The one item still marked **to confirm** needs a Firebase console check.
+`overnight/nov26`. The Firestore location was checked in the Firebase console.
 
 ## Where data is stored
 
@@ -10,7 +10,7 @@ What leaves the phone, where it goes, and what is never collected. The diagram i
 |---|---|---|
 | Cloud Functions (all callables and triggers) | `northamerica-northeast1` (Montreal) | `functions/src/index.ts` `setGlobalOptions`; the app calls the same region in `FirebaseSetup.kt` |
 | Cloud Storage (encrypted shared documents, voice notes) | `northamerica-northeast1` (Montreal) | bucket `com-example-myfirstapp-fb6da.firebasestorage.app`, recorded in `README.md` and `functions/README.md` |
-| Cloud Firestore `(default)` database | **To confirm:** expected `northamerica-northeast1` | The location is fixed when the database is created and is not stored in the repo. Check it in the Firebase console (Firestore → Database → Location) or with `firebase firestore:databases:get "(default)" --project com-example-myfirstapp-fb6da` |
+| Cloud Firestore `(default)` database (Standard edition, Native mode) | `northamerica-northeast1` (Montreal) | Fixed when the database was created and not stored in the repo; confirmed in the Firebase console on 2026-11-28 |
 | Firebase Authentication | Google-managed global service | Email/password accounts. Test accounts use fictional `example.test` addresses |
 
 ## What is not collected

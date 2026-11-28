@@ -15,9 +15,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ca.weeklydeals.app.BuildConfig
 import ca.weeklydeals.app.R
-import ca.weeklydeals.app.data.supportchat.GroqChatClient
+import ca.weeklydeals.app.data.supportchat.SupportChatClient
 import ca.weeklydeals.app.data.chapter.ChapterModule
 import ca.weeklydeals.app.ui.theme.*
 import kotlinx.coroutines.CancellationException
@@ -42,6 +41,7 @@ fun AssistantScreen(
     mode: AssistantMode, gateway: AssistantGateway?, signedIn: Boolean = true,
     modifier: Modifier = Modifier, onClose: (() -> Unit)? = null,
     onOpenChapterModule: ((ChapterModule) -> Unit)? = null,
+    talkClient: SupportChatClient? = null,
 ) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -53,11 +53,10 @@ fun AssistantScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val guide = mode == AssistantMode.Guide
     var talking by remember { mutableStateOf(false) }
-    val talkAvailable = guide && BuildConfig.GROQ_API_KEY.isNotBlank() &&
-        BuildConfig.SUPPORT_CHAT_URL.isNotBlank() && BuildConfig.SUPPORT_CHAT_MODEL.isNotBlank()
+    // The chat goes through the talkItThrough Cloud Function (#135); no AI key is built into the app.
+    val talkAvailable = guide && signedIn && talkClient != null
     if (talking && talkAvailable) {
-        val client = remember { GroqChatClient(BuildConfig.GROQ_API_KEY, BuildConfig.SUPPORT_CHAT_URL, BuildConfig.SUPPORT_CHAT_MODEL) }
-        TalkItThroughScreen(client, onUseOfflineGuide = { talking = false }, modifier = modifier)
+        TalkItThroughScreen(checkNotNull(talkClient), onUseOfflineGuide = { talking = false }, modifier = modifier)
         return
     }
 

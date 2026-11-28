@@ -76,24 +76,8 @@ android {
                     ?: "",
             ),
         )
-        // Optional opt-in "Talk it through" chat. The key, service URL and model name come from the
-        // ignored local.properties (`GROQ_API_KEY`, `SUPPORT_CHAT_URL`, `SUPPORT_CHAT_MODEL`).
-        // Any of them empty (the default) hides the feature.
-        buildConfigField(
-            "String",
-            "SUPPORT_CHAT_URL",
-            quoted(localProperties.getProperty("SUPPORT_CHAT_URL") ?: providers.environmentVariable("SUPPORT_CHAT_URL").orNull ?: ""),
-        )
-        buildConfigField(
-            "String",
-            "SUPPORT_CHAT_MODEL",
-            quoted(localProperties.getProperty("SUPPORT_CHAT_MODEL") ?: providers.environmentVariable("SUPPORT_CHAT_MODEL").orNull ?: ""),
-        )
-        buildConfigField(
-            "String",
-            "GROQ_API_KEY",
-            quoted(localProperties.getProperty("GROQ_API_KEY") ?: providers.environmentVariable("GROQ_API_KEY").orNull ?: ""),
-        )
+        // "Talk it through" goes through the talkItThrough Cloud Function (#135); the Groq key is a
+        // Functions secret (`firebase functions:secrets:set GROQ_API_KEY`) and never ships in the APK.
         buildConfigField(
             "String",
             "PLACES_API_KEY",

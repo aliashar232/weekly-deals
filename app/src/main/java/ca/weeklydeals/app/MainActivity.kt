@@ -246,6 +246,7 @@ class MainActivity : ComponentActivity() {
                         getCartRepository = { container.cartRepository },
                         getCheckoutSession = { container.checkoutSession },
                         getAssistantGateway = { container.assistantGateway },
+                        getSupportChatClient = { container.supportChatClient },
                         getNoteRepository = { container.noteRepository },
                         isDecoySpace = { container.inDecoySpace },
                         getDemoSeeder = {
@@ -408,6 +409,7 @@ fun WeeklyDealsApp(
     getCartRepository: () -> CartRepository? = { null },
     getCheckoutSession: () -> CheckoutSession? = { null },
     getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
+    getSupportChatClient: () -> ca.weeklydeals.app.data.supportchat.SupportChatClient? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getDemoSeeder: () -> ca.weeklydeals.app.core.DemoSeeder? = { null },
     isDecoySpace: () -> Boolean = { false },
@@ -1506,13 +1508,14 @@ fun WeeklyDealsApp(
                     onSelectChatThread = ::selectChatThread,
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
-                    helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
+                    helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier, talkClient = getSupportChatClient()) },
                     helpWithChapterContent = { onOpenChapter, modifier ->
                         ca.weeklydeals.app.ui.help.AssistantScreen(
                             ca.weeklydeals.app.ui.help.AssistantMode.Guide,
                             getAssistantGateway(),
                             modifier = modifier,
                             onOpenChapterModule = onOpenChapter,
+                            talkClient = getSupportChatClient(),
                         )
                     },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,

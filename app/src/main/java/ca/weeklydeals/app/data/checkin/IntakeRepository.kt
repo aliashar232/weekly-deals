@@ -49,7 +49,7 @@ class FakeIntakeRepository : IntakeRepository {
         intakes[intakeId]?.copy(safeContact = safeContact)?.also { intakes[intakeId] = it }
 
     override fun observeQueue(): List<Intake> = intakes.values.sortedWith(
-        compareBy<Intake> { it.ruleResult.tier.ordinal }.thenBy { it.id }
+        compareByDescending<Intake> { it.ruleResult.tier.ordinal }.thenBy { it.id }
     )
 
     override fun claim(intakeId: String, staffId: String): Intake? = intakes[intakeId]

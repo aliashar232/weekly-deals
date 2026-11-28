@@ -1,4 +1,4 @@
-﻿package ca.weeklydeals.app.data.checkin
+package ca.weeklydeals.app.data.checkin
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -8,6 +8,7 @@ import org.junit.Test
 
 class FakeIntakeRepositoryTest {
     @Test fun startsWithThreeFictionalSamples() { val repo = FakeIntakeRepository(); assertEquals(3, repo.observeQueue().size); assertTrue(repo.observeQueue().all { it.id.startsWith("demo-intake-") }) }
+    @Test fun queueShowsHighestTierFirst() = assertEquals(Tier.URGENT, FakeIntakeRepository().observeQueue().first().ruleResult.tier)
     @Test fun submitAddsAnIntake() { val repo = FakeIntakeRepository(); val saved = repo.submit(mapOf(1 to Answer.NO), RuleResult(Tier.STANDARD, emptyList(), emptyList()), SafeContact(SafeContact.Mode.NONE)); assertEquals(saved, repo.observeQueue().first { it.id == saved.id }) }
     @Test fun updateSafeContactChangesOnlyContact() { val repo = FakeIntakeRepository(); val updated = repo.updateSafeContact("demo-intake-standard", SafeContact(SafeContact.Mode.CODE_WORD, codeWord = "green")); assertEquals("green", updated?.safeContact?.codeWord) }
     @Test fun updateMissingContactReturnsNull() = assertNull(FakeIntakeRepository().updateSafeContact("missing", SafeContact(SafeContact.Mode.NONE)))

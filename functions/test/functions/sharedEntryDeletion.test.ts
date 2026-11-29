@@ -2,7 +2,7 @@ import { deleteApp } from "firebase/app";
 import { signOut } from "firebase/auth";
 import { connectFirestoreEmulator, doc, getFirestore, serverTimestamp, setDoc } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
-import { deleteEntryCopies } from "../../src/sharedEntryDeletion";
+import { deleteEntryCopies } from "../../src/sharedEntryDeletionCore";
 import { adminDb, clearEmulators, client, expectCallableError, signInAs } from "../support/emulator";
 
 const owner = client();

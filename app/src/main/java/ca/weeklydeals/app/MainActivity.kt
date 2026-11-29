@@ -325,6 +325,10 @@ class MainActivity : ComponentActivity() {
                                     ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
                                         container.medicalAlertViewerUid, true, back)
                                 },
+                                // #128: Saad's Firestore intake store (#127) is not in AppContainer yet, so the
+                                // Check-ins tab shows the fictional fake and says so. Swap in the real one here.
+                                intakeRepository = remember { ca.weeklydeals.app.data.checkin.FakeIntakeRepository() },
+                                intakeIsSample = true,
                             )
                         },
                     )

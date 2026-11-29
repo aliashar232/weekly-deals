@@ -37,7 +37,8 @@ import kotlinx.coroutines.launch
 /** Which admin screen is showing (backlog 35.5 gate, 35.1 enrollment). */
 enum class AdminGate { Blocked, Checking, Enrollment, Dashboard }
 
-enum class AdminTab { Users, Alerts }
+/** CheckIns (#128) is shown only when an intake repository is connected. */
+enum class AdminTab { Users, Alerts, CheckIns }
 
 data class EnrollmentUiState(
     val secretKey: String? = null,

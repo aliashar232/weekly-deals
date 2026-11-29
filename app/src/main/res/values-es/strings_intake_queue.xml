@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #128 TODO-ES: English copy until a Spanish translation is provided. Question topics follow the Dec 1 task PDF table (final wording: docs/copy/checkin.md). -->
+<resources>
+    <string name="intake_tab">Check-ins (%1$d)</string>
+    <string name="intake_sample_banner">Sample check-ins, not real people. The live check-in store is not connected yet.</string>
+    <string name="intake_empty">No check-ins yet.</string>
+    <string name="intake_load_failed">Check-ins could not be loaded.</string>
+    <string name="intake_tier_urgent">URGENT</string>
+    <string name="intake_tier_priority">PRIORITY</string>
+    <string name="intake_tier_standard">STANDARD</string>
+    <string name="intake_status_new">New</string>
+    <string name="intake_status_claimed">Claimed</string>
+    <string name="intake_status_contacted">Contacted</string>
+    <string name="intake_status_closed">Closed</string>
+    <string name="intake_claimed_by">Claimed by %1$s</string>
+    <string name="intake_claimed_by_you">Claimed by you</string>
+    <string name="intake_overdue">Overdue: URGENT and unclaimed for over 2 hours</string>
+    <string name="intake_rule_r1">strangulation</string>
+    <string name="intake_rule_r2">firearm</string>
+    <string name="intake_rule_r3">threats to kill</string>
+    <string name="intake_rule_r4">recent separation + danger signs</string>
+    <string name="intake_rule_r5">3+ danger signs</string>
+    <string name="intake_rule_r6">not sure on a top question</string>
+    <string name="intake_no_rules">No rules triggered</string>
+    <string name="intake_contact_none">Do NOT contact. They will reach out.</string>
+    <string name="intake_contact_call">Call or text %1$s</string>
+    <string name="intake_contact_call_times">Call or text %1$s · %2$s</string>
+    <string name="intake_contact_call_unknown">Call or text (no number given). Do not guess a number.</string>
+    <string name="intake_contact_code">Use code word: %1$s</string>
+    <string name="intake_back">← All check-ins</string>
+    <string name="intake_safe_contact_heading">How to contact safely</string>
+    <string name="intake_received">Received %1$s</string>
+    <string name="intake_claim">Claim</string>
+    <string name="intake_mark_contacted">Mark contacted</string>
+    <string name="intake_close">Close</string>
+    <string name="intake_raise_to">Raise to %1$s</string>
+    <string name="intake_answers_heading">Answers</string>
+    <string name="intake_answer_yes">Yes</string>
+    <string name="intake_answer_no">No</string>
+    <string name="intake_answer_unsure">Not sure</string>
+    <string name="intake_answer_skip">Skipped</string>
+    <string name="intake_answer_missing">No answer</string>
+    <string name="intake_q1">Strangulation</string>
+    <string name="intake_q2">Gun / weapon</string>
+    <string name="intake_q3">Threats to kill</string>
+    <string name="intake_q4">Separation</string>
+    <string name="intake_q5">Getting worse</string>
+    <string name="intake_q6">Control</string>
+    <string name="intake_q7">Children</string>
+    <string name="intake_q8">Pets</string>
+    <string name="intake_q9">Substance use</string>
+    <string name="intake_q10">Stalking / tracking</string>
+    <string name="intake_tier_only_up">A tier can only be raised, never lowered.</string>
+    <string name="intake_missing">This check-in no longer exists.</string>
+    <string name="intake_action_failed">That did not save. Check the connection and try again.</string>
+</resources>

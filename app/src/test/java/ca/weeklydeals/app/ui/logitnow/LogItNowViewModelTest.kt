@@ -68,7 +68,7 @@ class LogItNowViewModelTest {
     }
 
     private fun viewModel(saver: LogEntrySaver) =
-        LogItNowViewModel(saver) { ZoneOffset.UTC }.also { store.put("vm${stored++}", it) }
+        LogItNowViewModel(saver, zone = { ZoneOffset.UTC }).also { store.put("vm${stored++}", it) }
 
     @Test
     fun `saved message appears only after the write returns`() = runTest(dispatcher) {

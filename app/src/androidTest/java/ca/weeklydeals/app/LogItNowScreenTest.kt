@@ -43,6 +43,7 @@ class LogItNowScreenTest {
     private lateinit var repository: NoteRepository
     private val store = ViewModelStore()
     private var exits = 0
+    private val photoRequests = mutableListOf<String>()
 
     @Before fun setUp() {
         System.loadLibrary("sqlcipher")
@@ -61,14 +62,20 @@ class LogItNowScreenTest {
     private fun showDashboard() {
         lateinit var viewModel: LogItNowViewModel
         ui.runOnIdle {
-            viewModel = LogItNowViewModel(LogItNowViewModel.saverFor(repository))
+            viewModel = LogItNowViewModel(
+                LogItNowViewModel.saverFor(repository),
+                voiceSaver = { name, bytes -> bytes.fill(0); name },
+                photoAttacher = LogItNowViewModel.photoAttacherFor(repository),
+            )
             store.put("logItNow", viewModel)
         }
         ui.setContent {
             WeeklyDealsTheme {
                 DashboardScreen(
                     onQuickExit = { exits++ },
-                    logItNowContent = { exit, modifier -> LogItNowRoute(viewModel, exit, modifier) },
+                    logItNowContent = { exit, modifier ->
+                        LogItNowRoute(viewModel, exit, modifier, onTakePhoto = { photoRequests += it })
+                    },
                 )
             }
         }
@@ -107,6 +114,35 @@ class LogItNowScreenTest {
         assertEquals(NoteType.SECURITY_EVENT, entry.type)
         assertTrue(entry.body.endsWith(context.getString(R.string.log_now_breach_condition) + " Stay 100 m away"))
         assertTrue(runBlocking { repository.verifyChain() } is ChainVerification.Intact)
+    }
+
+    @Test
+    fun photoIsOfferedOnlyAfterSavingAndTargetsTheSavedEntry() {
+        showDashboard()
+        ui.onNodeWithText(context.getString(R.string.log_now_tile)).performClick()
+        ui.onNodeWithTag("logNowTakePhoto").assertDoesNotExist()
+
+        ui.onNodeWithTag("logNowText").performTextInput("Bruise on my arm")
+        ui.onNodeWithTag("logNowSave").performScrollTo().performClick()
+        ui.waitUntil(10_000) { runCatching { ui.onNodeWithTag("logNowTakePhoto").assertExists() }.isSuccess }
+        ui.onNodeWithTag("logNowTakePhoto").performScrollTo().performClick()
+
+        val saved = runBlocking { repository.observeAll().first() }.single()
+        ui.runOnIdle { assertEquals(listOf(saved.id), photoRequests) }
+    }
+
+    @Test
+    fun recordingNoticeComesFirstAndTypeInsteadRecordsNothing() {
+        showDashboard()
+        ui.onNodeWithText(context.getString(R.string.log_now_tile)).performClick()
+
+        ui.onNodeWithTag("logNowRecord").performScrollTo().performClick()
+        ui.onNodeWithText(context.getString(R.string.log_now_record_notice_title)).assertIsDisplayed()
+        ui.onNodeWithTag("logNowTypeInstead").performClick()
+
+        ui.onNodeWithText(context.getString(R.string.log_now_record_notice_title)).assertDoesNotExist()
+        ui.onNodeWithTag("logNowStopRecording").assertDoesNotExist()
+        ui.onNodeWithTag("logNowRecord").assertExists()
     }
 
     @Test

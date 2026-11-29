@@ -1,5 +1,10 @@
 package ca.weeklydeals.app.ui.logitnow
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -28,15 +33,19 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +53,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.weeklydeals.app.R
+import ca.weeklydeals.app.data.repository.NoteRepository
+import ca.weeklydeals.app.ui.voice.VoiceRecorder
 import ca.weeklydeals.app.ui.theme.DealsDanger
 import ca.weeklydeals.app.ui.theme.DealsGreen
 import ca.weeklydeals.app.ui.theme.DealsMuted
@@ -57,6 +72,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Date
+import kotlinx.coroutines.delay
 
 /** Connects [LogItNowViewModel] to the screen. Ashar's #124 "Log what happened" button opens this. */
 @Composable
@@ -64,15 +80,25 @@ fun LogItNowRoute(
     viewModel: LogItNowViewModel,
     onQuickExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens the camera for a saved entry; the photo is attached after the next unlock. */
+    onTakePhoto: ((noteId: String) -> Unit)? = null,
+    /** Opens the system photo picker for a saved entry. */
+    onPickPhoto: ((noteId: String) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val labels = rememberLogLabels()
+    val entryId = state.savedEntryId
     LogItNowScreen(
         state = state,
         onDraftChange = viewModel::updateDraft,
         onSave = { viewModel.save(labels) },
         onQuickExit = onQuickExit,
         modifier = modifier,
+        onAcceptRecordingNotice = viewModel::acceptRecordingNotice,
+        onVoiceClip = viewModel::setVoiceClip,
+        onRemoveVoice = viewModel::removeVoiceClip,
+        onTakePhoto = if (onTakePhoto != null && entryId != null) ({ onTakePhoto(entryId) }) else null,
+        onPickPhoto = if (onPickPhoto != null && entryId != null) ({ onPickPhoto(entryId) }) else null,
     )
 }
 
@@ -88,7 +114,8 @@ private fun rememberLogLabels(): LogLabels {
     val guess = stringResource(R.string.log_now_guess)
     val where = stringResource(R.string.log_now_where)
     val who = stringResource(R.string.log_now_who)
-    return remember(prompts, followed, breach, whenLabel, now, earlier, notSure, guess, where, who) {
+    val voice = stringResource(R.string.log_now_voice_label)
+    return remember(prompts, followed, breach, whenLabel, now, earlier, notSure, guess, where, who, voice) {
         LogLabels(
             prompts = prompts,
             chipTitles = mapOf(LogChip.FOLLOWED to followed, LogChip.ORDER_BREACH to breach),
@@ -99,6 +126,7 @@ private fun rememberLogLabels(): LogLabels {
             guess = guess,
             where = where,
             who = who,
+            voice = voice,
         )
     }
 }
@@ -129,6 +157,11 @@ fun LogItNowScreen(
     onSave: () -> Unit,
     onQuickExit: () -> Unit,
     modifier: Modifier = Modifier,
+    onAcceptRecordingNotice: () -> Unit = {},
+    onVoiceClip: (ByteArray, Long) -> Unit = { bytes, _ -> bytes.fill(0) },
+    onRemoveVoice: () -> Unit = {},
+    onTakePhoto: (() -> Unit)? = null,
+    onPickPhoto: (() -> Unit)? = null,
 ) {
     val draft = state.draft
     val enabled = !state.isSaving
@@ -230,6 +263,16 @@ fun LogItNowScreen(
                 modifier = Modifier.fillMaxWidth().testTag("logNowWho"),
             )
         }
+        if (state.voiceAvailable) {
+            VoiceNoteSection(
+                state = state,
+                enabled = enabled,
+                onAcceptNotice = onAcceptRecordingNotice,
+                onClip = onVoiceClip,
+                onRemove = onRemoveVoice,
+                onTypeInstead = { runCatching { focus.requestFocus() } },
+            )
+        }
         state.error?.let { Text(it.asString(), color = DealsDanger, modifier = Modifier.testTag("logNowError")) }
         state.savedAt?.let {
             Text(
@@ -238,6 +281,9 @@ fun LogItNowScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.testTag("logNowSaved"),
             )
+        }
+        if (state.savedEntryId != null && state.photosAvailable && (onTakePhoto != null || onPickPhoto != null)) {
+            PhotoSection(state, onTakePhoto, onPickPhoto)
         }
         Button(
             onClick = onSave,
@@ -312,6 +358,168 @@ private fun EarlierTimePicker(initial: Long?, onDismiss: () -> Unit, onPicked: (
         )
     }
 }
+
+/** Records in memory only (VoiceRecorder uses anonymous RAM). Leaving the app discards a running recording. */
+@Composable
+private fun VoiceNoteSection(
+    state: LogItNowUiState,
+    enabled: Boolean,
+    onAcceptNotice: () -> Unit,
+    onClip: (ByteArray, Long) -> Unit,
+    onRemove: () -> Unit,
+    onTypeInstead: () -> Unit,
+) {
+    val context = LocalContext.current
+    val recorder = remember { VoiceRecorder(context.applicationContext) }
+    var recording by remember { mutableStateOf(false) }
+    var started by remember { mutableLongStateOf(0L) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var errorRes by remember { mutableStateOf<Int?>(null) }
+    var showNotice by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    fun stop() {
+        if (!recording) return
+        recording = false
+        try {
+            val (bytes, duration) = recorder.stop()
+            onClip(bytes, duration)
+        } catch (_: Exception) {
+            errorRes = R.string.log_now_record_failed
+        }
+    }
+    fun start() {
+        try {
+            errorRes = null
+            recorder.start { stop() }
+            started = SystemClock.elapsedRealtime()
+            elapsed = 0
+            recording = true
+        } catch (_: Exception) {
+            errorRes = R.string.log_now_mic_unavailable
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) start() else errorRes = R.string.log_now_mic_denied
+    }
+    fun requestStart() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            start()
+        } else {
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    DisposableEffect(recorder, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                recorder.close()
+                recording = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            recorder.close()
+        }
+    }
+    LaunchedEffect(recording) {
+        while (recording) {
+            elapsed = SystemClock.elapsedRealtime() - started
+            delay(250)
+        }
+    }
+
+    val duration = state.voiceDurationMs
+    when {
+        recording -> Button(
+            onClick = { stop() },
+            colors = ButtonDefaults.buttonColors(containerColor = DealsDanger),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("logNowStopRecording"),
+        ) { Text(stringResource(R.string.log_now_stop, formatDuration(elapsed))) }
+        duration != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.log_now_voice_ready, formatDuration(duration)),
+                modifier = Modifier.weight(1f).testTag("logNowVoiceReady"),
+                color = DealsMuted,
+            )
+            TextButton(onClick = onRemove, enabled = enabled) { Text(stringResource(R.string.log_now_voice_remove)) }
+        }
+        else -> OutlinedButton(
+            onClick = { if (state.recordingNoticeAccepted) requestStart() else showNotice = true },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("logNowRecord"),
+        ) { Text(stringResource(R.string.log_now_record)) }
+    }
+    errorRes?.let { Text(stringResource(it), color = DealsDanger, fontSize = 12.sp) }
+
+    if (showNotice) {
+        AlertDialog(
+            onDismissRequest = { showNotice = false },
+            title = { Text(stringResource(R.string.log_now_record_notice_title)) },
+            text = { Text(stringResource(R.string.log_now_record_notice_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNotice = false
+                        onAcceptNotice()
+                        requestStart()
+                    },
+                    modifier = Modifier.testTag("logNowNoticeRecord"),
+                ) { Text(stringResource(R.string.log_now_record_notice_record)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showNotice = false }) { Text(stringResource(R.string.log_now_cancel)) }
+                    TextButton(
+                        onClick = {
+                            showNotice = false
+                            onTypeInstead()
+                        },
+                        modifier = Modifier.testTag("logNowTypeInstead"),
+                    ) { Text(stringResource(R.string.log_now_type_instead)) }
+                }
+            },
+        )
+    }
+}
+
+/** Shown only after the entry is saved, because the camera closes the private space (#125). */
+@Composable
+private fun PhotoSection(state: LogItNowUiState, onTakePhoto: (() -> Unit)?, onPickPhoto: (() -> Unit)?) {
+    val full = state.savedEntryPhotos >= NoteRepository.MAX_PHOTOS_PER_NOTE
+    val canAdd = !full && !state.isAttachingPhoto
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("logNowPhotoSection")) {
+        state.photoAddedAt?.let {
+            Text(
+                stringResource(R.string.log_now_photo_added, formatLocal(it)),
+                color = DealsGreen,
+                modifier = Modifier.testTag("logNowPhotoAdded"),
+            )
+        }
+        state.photoError?.let { Text(it.asString(), color = DealsDanger, modifier = Modifier.testTag("logNowPhotoError")) }
+        when {
+            state.isAttachingPhoto -> Text(stringResource(R.string.log_now_attaching), color = DealsMuted)
+            full -> Text(stringResource(R.string.log_now_photo_limit), color = DealsMuted, fontSize = 12.sp)
+        }
+        onTakePhoto?.let { take ->
+            OutlinedButton(
+                onClick = take,
+                enabled = canAdd,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("logNowTakePhoto"),
+            ) { Text(stringResource(R.string.log_now_take_photo)) }
+            Text(stringResource(R.string.log_now_photo_lock_notice), color = DealsMuted, fontSize = 12.sp)
+        }
+        onPickPhoto?.let { pick ->
+            OutlinedButton(
+                onClick = pick,
+                enabled = canAdd,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("logNowPickPhoto"),
+            ) { Text(stringResource(R.string.log_now_pick_photo)) }
+        }
+    }
+}
+
+private fun formatDuration(ms: Long): String = "%d:%02d".format(ms / 60_000, (ms / 1_000) % 60)
 
 private fun formatLocal(time: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(time))

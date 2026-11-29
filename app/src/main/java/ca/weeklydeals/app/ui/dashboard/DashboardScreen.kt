@@ -176,6 +176,8 @@ fun DashboardScreen(
     /** Pretend (duress) space: only neutral tiles show, never safety features (story 92). */
     decoyMode: Boolean = false,
     startInDocuments: Boolean = false,
+    /** Opens "Log it now" first, e.g. to show a photo being added after unlock (#125). */
+    startInLogItNow: Boolean = false,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     nextChapterContent: (@Composable (
@@ -327,6 +329,7 @@ fun DashboardScreen(
         mutableStateOf(
             when {
                 startInDocuments -> DashboardDestination.Documents
+                startInLogItNow -> DashboardDestination.LogItNow
                 startInSafetyPlan -> DashboardDestination.SafetyPlan
                 else -> DashboardDestination.Home
             },

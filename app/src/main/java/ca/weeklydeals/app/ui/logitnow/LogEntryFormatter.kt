@@ -49,6 +49,8 @@ data class LogLabels(
     val guess: String,
     val where: String,
     val who: String,
+    /** Label for the line naming a voice note saved in Documents, e.g. "Voice note (in Documents)". */
+    val voice: String = "",
 )
 
 /** The note that will be written: type, title and body (the hash chain covers all three). */
@@ -62,7 +64,8 @@ data class LogEntry(val type: NoteType, val title: String, val body: String)
 object LogEntryFormatter {
     private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
-    fun format(draft: LogItNowDraft, labels: LogLabels, zone: ZoneId): LogEntry {
+    /** [voiceFile] names a voice note already saved in Documents; it is listed so the chain covers the link. */
+    fun format(draft: LogItNowDraft, labels: LogLabels, zone: ZoneId, voiceFile: String? = null): LogEntry {
         val type = if (draft.chips.isEmpty()) NoteType.NOTE else NoteType.SECURITY_EVENT
         val title = LogChip.entries.filter { it in draft.chips }
             .mapNotNull { labels.chipTitles[it] }
@@ -78,6 +81,7 @@ object LogEntryFormatter {
         whenLine(draft, labels, zone)?.let { lines += "${labels.whenLabel}: $it" }
         draft.where.trim().takeIf { it.isNotEmpty() }?.let { lines += "${labels.where}: $it" }
         draft.who.trim().takeIf { it.isNotEmpty() }?.let { lines += "${labels.who}: $it" }
+        voiceFile?.let { lines += "${labels.voice}: $it" }
 
         val text = draft.text.trim()
         val body = if (lines.isEmpty()) text else text + "\n\n" + lines.joinToString("\n")

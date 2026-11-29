@@ -41,4 +41,25 @@
     <string name="log_now_who_hint">Who was there (optional)</string>
     <string name="log_now_ok">OK</string>
     <string name="log_now_cancel">Cancel</string>
+    <string name="log_now_voice_label">Voice note (in Documents)</string>
+    <string name="log_now_record">Record voice</string>
+    <string name="log_now_stop">Stop recording · %1$s</string>
+    <string name="log_now_voice_ready">Voice note ready · %1$s. It is saved with this entry.</string>
+    <string name="log_now_voice_remove">Remove</string>
+    <string name="log_now_mic_denied">Microphone permission was denied. No recording was made.</string>
+    <string name="log_now_mic_unavailable">Microphone is unavailable. Check permission and stop any other recording.</string>
+    <string name="log_now_record_failed">Recording could not be kept. Try again.</string>
+    <!-- From docs/copy/warnings.md; the storage sentence fills its [VERIFY] placeholder and needs Gurshmeer's check. -->
+    <string name="log_now_record_notice_title">Before you record</string>
+    <string name="log_now_record_notice_body">Your voice recording may be noticed by someone who can access this phone. Ask permission before recording anyone else. You can type instead. The recording is stored encrypted in Documents on this phone.</string>
+    <string name="log_now_record_notice_record">Record</string>
+    <string name="log_now_type_instead">Type instead</string>
+    <string name="log_now_take_photo">Take a photo for this entry</string>
+    <string name="log_now_pick_photo">Add a photo or screenshot</string>
+    <string name="log_now_photo_lock_notice">Opening the camera closes this space. After you unlock again, the photo is added to this entry.</string>
+    <string name="log_now_attaching">Adding photo…</string>
+    <string name="log_now_photo_added">Photo added to this entry · %1$s</string>
+    <string name="log_now_photo_failed">The photo was not added. Your entry is still saved.</string>
+    <string name="log_now_camera_denied">Camera permission was denied. No photo was taken. You can add a photo or screenshot instead.</string>
+    <string name="log_now_photo_limit">This entry has 4 photos, the most it can hold.</string>
 </resources>

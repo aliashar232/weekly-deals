@@ -41,6 +41,7 @@
     <string name="hidden_delete_permanently_e63b">Eliminar permanentemente</string>
     <string name="hidden_directory_updated_services_are_saved_for_offline_7d21">Directorio actualizado. Los servicios se guardan para usarlos sin conexión.</string>
     <string name="hidden_docs_0b076e44">Creando la invitación al caso de apoyo…</string>
+    <string name="docs_camera_denied">Se denegó el permiso de la cámara. No se tomó ninguna foto. Puedes elegir un archivo en su lugar.</string>
     <string name="hidden_docs_13f7a625">Revocando el acceso remoto a los documentos…</string>
     <string name="hidden_docs_1b62cb5f">No se pudo completar la operación. Comprueba el archivo (máximo 8 MiB), la cuenta con la que iniciaste sesión, la conexión y el administrador vinculado, y luego vuelve a intentarlo. Actualiza antes de dar por confirmados los cambios de acceso remoto.</string>
     <string name="hidden_docs_422260cf">Se revocó el acceso remoto futuro. Las copias descargadas anteriormente no se pueden retirar.</string>

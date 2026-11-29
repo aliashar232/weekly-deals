@@ -329,6 +329,9 @@ class AppContainer(private val context: Context) {
 
     val assistantGateway by lazy { firebaseClients?.let { ca.weeklydeals.app.data.remote.FirebaseAssistantGateway(it.functions) } }
 
+    /** "Talk it through" via the talkItThrough function (#135); null without Firebase, which hides the chat. */
+    val supportChatClient by lazy { firebaseClients?.let { ca.weeklydeals.app.data.supportchat.CloudSupportChatClient(it.functions) } }
+
     private val callableInvoker by lazy { firebaseClients?.let { FirebaseCallableInvoker(it.functions) } }
 
     private val liveLocationSource by lazy { callableInvoker?.let(::FirebaseLiveLocationDataSource) }

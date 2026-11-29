@@ -210,6 +210,9 @@ class MainActivity : ComponentActivity() {
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
+                        supportCardContent = { card, modifier ->
+                            ca.weeklydeals.app.ui.supportcards.SupportCardRoute(card, container.chapterRepository, modifier)
+                        },
                         alertReceiptsContent = { modifier ->
                             ca.weeklydeals.app.ui.alerts.AlertReceiptsScreen(container.medicalAlertFirestore, container.medicalAlertViewerUid, container.contactRepository, modifier)
                         },
@@ -392,6 +395,8 @@ fun WeeklyDealsApp(
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Pets and substance-use support cards (#130/#131); null keeps their tiles as placeholders. */
+    supportCardContent: (@Composable (ca.weeklydeals.app.ui.supportcards.SupportCard, Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     nextChapterContent: (@Composable (
         initialModule: ca.weeklydeals.app.data.chapter.ChapterModule?,
@@ -1430,6 +1435,7 @@ fun WeeklyDealsApp(
                     ),
                     preparationContent = preparationContent,
                     alertReceiptsContent = alertReceiptsContent,
+                    supportCardContent = supportCardContent,
                     checkInContent = checkInContent,
                     nextChapterContent = if (nextChapterContent != null) ({ initialModule, onConsumed, onBack, modifier ->
                         nextChapterContent(

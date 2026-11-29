@@ -124,6 +124,7 @@ private enum class DashboardDestination(
     CheckIn(R.string.checkin_title),
     CodeWord(R.string.codeword_title),
     NextChapter(R.string.chapter_title),
+    LogItNow(R.string.log_now_title),
 }
 
 private data class DashboardFeature(
@@ -133,6 +134,7 @@ private data class DashboardFeature(
 )
 
 private val dashboardFeatures = listOf(
+    DashboardFeature(R.string.log_now_tile, DashboardIcon.Notes, DashboardDestination.LogItNow),
     DashboardFeature(R.string.alert_receipts_title, DashboardIcon.Messages, DashboardDestination.AlertReceipts),
     DashboardFeature(R.string.preparation_medical_title, DashboardIcon.Notes, DashboardDestination.Medical),
     DashboardFeature(R.string.preparation_plan_title, DashboardIcon.Notes, DashboardDestination.SafetyPlan),
@@ -262,6 +264,8 @@ fun DashboardScreen(
     helpContent: (@Composable (Modifier) -> Unit)? = null,
     helpWithChapterContent: (@Composable (onOpenChapter: (ca.weeklydeals.app.data.chapter.ChapterModule) -> Unit, Modifier) -> Unit)? = null,
     walletContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
+    /** "Log it now" one-line private save (#125); null keeps the prototype placeholder on its tile. */
+    logItNowContent: (@Composable (onQuickExit: () -> Unit, Modifier) -> Unit)? = null,
     /** Fake incoming call scheduling (63.1); null keeps the prototype placeholder on its tile. */
     fakeCallContent: (@Composable (onBack: () -> Unit, Modifier) -> Unit)? = null,
     /** A card above the home tiles, such as "Finish setting up" (#56); null shows none. */
@@ -390,6 +394,7 @@ fun DashboardScreen(
                         DashboardDestination.Messages -> stringResource(R.string.hidden_root_a_private_conversation_337a64)
                         DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
+                        DashboardDestination.LogItNow -> stringResource(R.string.log_now_subtitle)
                         DashboardDestination.FakeCall -> stringResource(R.string.fake_call_subtitle)
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
                         DashboardDestination.NextChapter -> stringResource(R.string.chapter_hub_heading)
@@ -734,6 +739,8 @@ fun DashboardScreen(
             } else {
                 helpContent?.invoke(Modifier.fillMaxSize().padding(padding))
             }
+        } else if (destination == DashboardDestination.LogItNow && logItNowContent != null) {
+            logItNowContent(onQuickExit, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Wallet && walletContent != null) {
             walletContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {

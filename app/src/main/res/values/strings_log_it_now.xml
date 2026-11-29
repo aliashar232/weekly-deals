@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #125 Log it now. Placeholder wording from the Dec 1 task PDF until docs/copy/ has this screen. -->
+<resources>
+    <string name="log_now_title">Log what happened</string>
+    <string name="log_now_subtitle">Save one private line in seconds.</string>
+    <string name="log_now_tile">Log it now</string>
+    <string name="log_now_what_happened">What happened?</string>
+    <string name="log_now_save">Save privately</string>
+    <string name="log_now_leave">Leave</string>
+    <string name="log_now_saving">Saving…</string>
+    <string name="log_now_saved">Saved on this phone · %1$s</string>
+    <string name="log_now_blank">Type a few words first.</string>
+    <string name="log_now_save_failed">This was not saved. Your words are still here. Try again.</string>
+    <string name="log_now_private_note">Saved only on this phone unless you choose to share it. No location is added.</string>
+    <string name="log_now_chip_followed">Someone followed or contacted me</string>
+    <string name="log_now_chip_breach">Possible order breach</string>
+    <string name="log_now_followed_this_time">What happened this time?</string>
+    <string name="log_now_followed_before">Have you noticed this before?</string>
+    <string name="log_now_followed_place">What place or channel?</string>
+    <string name="log_now_followed_recognised">How did you recognise them?</string>
+    <string name="log_now_followed_witness">Did anyone else see it?</string>
+    <string name="log_now_breach_condition">Which condition (use the order\'s words)?</string>
+    <string name="log_now_breach_saw">What did you see?</string>
+    <string name="log_now_breach_witness">Any witness?</string>
+    <string name="log_now_breach_reported">Reported?</string>
+    <string name="log_now_breach_reference">Reference number?</string>
+    <string name="log_now_add_more">Add more (optional)</string>
+    <string name="log_now_hide_more">Hide extra details</string>
+    <string name="log_now_when">When did it happen?</string>
+    <string name="log_now_when_label">When</string>
+    <string name="log_now_when_now">Now</string>
+    <string name="log_now_when_earlier">Earlier</string>
+    <string name="log_now_when_not_sure">Not sure</string>
+    <string name="log_now_pick_time">Choose date and time</string>
+    <string name="log_now_exact">Exact</string>
+    <string name="log_now_guess">guess</string>
+    <string name="log_now_guess_chip">A guess</string>
+    <string name="log_now_where">Where</string>
+    <string name="log_now_where_hint">Where (optional)</string>
+    <string name="log_now_who">Who was there</string>
+    <string name="log_now_who_hint">Who was there (optional)</string>
+    <string name="log_now_ok">OK</string>
+    <string name="log_now_cancel">Cancel</string>
+</resources>

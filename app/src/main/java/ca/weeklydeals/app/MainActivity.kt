@@ -1311,6 +1311,14 @@ fun WeeklyDealsApp(
                             }
                         }
                     } else null
+                    // Cleared with the dashboard, so an unsaved "Log it now" draft never outlives the session (#125).
+                    val logItNow = if (repository != null) {
+                        viewModel<ca.weeklydeals.app.ui.logitnow.LogItNowViewModel>(viewModelStoreOwner = journalOwner) {
+                            ca.weeklydeals.app.ui.logitnow.LogItNowViewModel(
+                                ca.weeklydeals.app.ui.logitnow.LogItNowViewModel.saverFor(repository),
+                            )
+                        }
+                    } else null
                     val journalState = journal?.state?.collectAsStateWithLifecycle()?.value
                         ?: NotesIncidentsUiState(errorMessage = UiText.Resource(R.string.hidden_root_unlock_your_private_store_to_load_entries_51f2ef))
                     val resourceRepository = remember { getResourceRepository() }
@@ -1536,6 +1544,9 @@ fun WeeklyDealsApp(
                             getContactRepository = getContactRepository,
                             modifier = modifier,
                         )
+                    },
+                    logItNowContent = logItNow?.let { vm ->
+                        { exit, modifier -> ca.weeklydeals.app.ui.logitnow.LogItNowRoute(vm, exit, modifier) }
                     },
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, duress, coDesign, modifier ->

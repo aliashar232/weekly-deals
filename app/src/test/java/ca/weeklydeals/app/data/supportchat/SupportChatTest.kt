@@ -1,9 +1,7 @@
 package ca.weeklydeals.app.data.supportchat
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,40 +24,19 @@ class SupportChatTest {
         assertEquals(turns(3), SupportChat.trimHistory(turns(3)))
     }
 
-    @Test fun request_has_system_prompt_then_trimmed_turns() {
-        val json = JSONObject(SupportChat.buildRequest(turns(9), "test-model"))
-        assertEquals("test-model", json.getString("model"))
-        val messages = json.getJSONArray("messages")
-        assertEquals(7, messages.length())
-        assertEquals("system", messages.getJSONObject(0).getString("role"))
-        assertEquals("m4", messages.getJSONObject(1).getString("content"))
-        assertEquals("user", messages.getJSONObject(6).getString("role"))
+    @Test fun payload_sends_only_the_last_six_turns_and_no_prompt_or_model() {
+        val payload = SupportChat.callablePayload(turns(9))
+        assertEquals(setOf("turns"), payload.keys)
+        @Suppress("UNCHECKED_CAST")
+        val sent = payload["turns"] as List<Map<String, Any>>
+        assertEquals(6, sent.size)
+        assertEquals(mapOf("fromUser" to false, "text" to "m4"), sent.first())
+        assertEquals(mapOf("fromUser" to true, "text" to "m9"), sent.last())
     }
 
-    @Test fun system_prompt_covers_safety_rules_and_verified_numbers() {
-        val prompt = SupportChat.SYSTEM_PROMPT
-        assertTrue(prompt.contains("911"))
-        assertTrue(prompt.contains("310-1818"))
-        assertTrue(prompt.contains("legal advice"))
-        assertTrue(prompt.contains("1-866-845-3425"))
-        assertTrue(prompt.contains("SHORT-term"))
-        assertTrue(prompt.contains("LONGER-term"))
-    }
-
-    @Test fun parses_a_normal_reply() {
-        val body = """{"choices":[{"message":{"role":"assistant","content":"  I hear you.  "}}]}"""
-        assertEquals("I hear you.", SupportChat.parseResponse(body))
-    }
-
-    @Test fun strips_thinking_blocks() {
-        val body = """{"choices":[{"message":{"content":"<think>plan</think>Hello"}}]}"""
-        assertEquals("Hello", SupportChat.parseResponse(body))
-    }
-
-    @Test fun bad_or_empty_responses_give_null() {
-        assertNull(SupportChat.parseResponse("not json"))
-        assertNull(SupportChat.parseResponse("""{"choices":[]}"""))
-        assertNull(SupportChat.parseResponse("""{"choices":[{"message":{"content":"   "}}]}"""))
+    @Test fun payload_caps_long_turns() {
+        val sent = SupportChat.callablePayload(listOf(ChatTurn(false, "r".repeat(5000)), ChatTurn(true, "ok")))["turns"] as List<*>
+        assertEquals(SupportChat.MAX_INPUT_LENGTH * 3, ((sent.first() as Map<*, *>)["text"] as String).length)
     }
 
     @Test fun filter_catches_identifying_details() {

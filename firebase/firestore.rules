@@ -561,6 +561,75 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Check-in intakes (#127). The survivor creates one and may later change only how staff can
+    // safely reach them; they never read it back, so an abuser holding the unlocked phone cannot
+    // review past answers. Support staff (a staffProfiles doc) read all intakes and triage them.
+    // The tier may only go up. Nobody deletes.
+    match /intakes/{intakeId} {
+      function isStaff() {
+        return signedIn() && exists(/databases/$(database)/documents/staffProfiles/$(request.auth.uid));
+      }
+      function tierRank(tier) {
+        return tier == 'urgent' ? 2 : (tier == 'priority' ? 1 : 0);
+      }
+      function validTier(tier) {
+        return tier in ['standard', 'priority', 'urgent'];
+      }
+      function validAnswers(answers) {
+        return answers is map && answers.size() <= 10
+          && answers.keys().hasOnly(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'])
+          && answers.values().toSet().difference(['yes', 'no', 'unsure', 'skip'].toSet()).size() == 0;
+      }
+      function optionalString(contact, key, max) {
+        return !(key in contact) || (contact[key] is string && contact[key].size() >= 1 && contact[key].size() <= max);
+      }
+      function validSafeContact(contact) {
+        return contact is map
+          && contact.keys().hasOnly(['mode', 'phone', 'safeTimes', 'codeWord'])
+          && contact.mode in ['call_text', 'code_word', 'none']
+          && optionalString(contact, 'phone', 32)
+          && optionalString(contact, 'safeTimes', 120)
+          && optionalString(contact, 'codeWord', 40)
+          && (contact.mode != 'call_text' || 'phone' in contact)
+          && (contact.mode != 'code_word' || 'codeWord' in contact);
+      }
+      function validNew(data) {
+        return data.keys().hasOnly(['ownerUid', 'answers', 'tier', 'triggeredRules', 'safeContact', 'status', 'createdAt', 'updatedAt', 'version'])
+          && data.keys().hasAll(['ownerUid', 'answers', 'tier', 'triggeredRules', 'safeContact', 'status', 'createdAt', 'updatedAt', 'version'])
+          && data.ownerUid == request.auth.uid
+          && validAnswers(data.answers)
+          && validTier(data.tier)
+          && data.triggeredRules is list && data.triggeredRules.size() <= 20
+          && validSafeContact(data.safeContact)
+          && data.status == 'new'
+          && data.createdAt == request.time && data.updatedAt == request.time
+          && data.version == 1;
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function ownerUpdate() {
+        return isUser(resource.data.ownerUid)
+          && changed().hasOnly(['safeContact', 'updatedAt'])
+          && validSafeContact(request.resource.data.safeContact)
+          && request.resource.data.updatedAt == request.time;
+      }
+      function staffUpdate() {
+        let next = request.resource.data;
+        return isStaff()
+          && changed().hasOnly(['status', 'claimedBy', 'tier', 'updatedAt'])
+          && next.updatedAt == request.time
+          && next.status in ['new', 'claimed', 'contacted', 'closed']
+          && validTier(next.tier) && tierRank(next.tier) >= tierRank(resource.data.tier)
+          && (!('claimedBy' in changed()) || next.get('claimedBy', null) == request.auth.uid || next.get('claimedBy', null) == null);
+      }
+
+      allow read: if isStaff();
+      allow create: if signedIn() && validNew(request.resource.data);
+      allow update: if ownerUpdate() || staffUpdate();
+      allow delete: if false;
+    }
+
     // Default support resources are server-owned; any signed-in user reads (design doc 3.3.3.d).
     match /resources/{resourceId} {
       allow read: if signedIn();

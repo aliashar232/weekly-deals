@@ -320,7 +320,17 @@ class AppContainer(private val context: Context) {
     /** Admin dashboard data (backlog 35.2-35.5); Security Rules allow it to admins only. */
     val adminRepository: AdminRepository by lazy { AdminModule.createRepository(firebaseClients) }
 
+    /** Check-in intakes and the staff queue (#127): Firestore when Firebase is configured, else the fictional fake. */
+    val intakeRepository: ca.weeklydeals.app.data.checkin.IntakeRepository by lazy {
+        firebaseClients?.let { clients ->
+            ca.weeklydeals.app.data.checkin.FirestoreIntakeRepository(clients.firestore, { clients.auth.currentUser?.uid })
+        } ?: ca.weeklydeals.app.data.checkin.FakeIntakeRepository()
+    }
+
     val assistantGateway by lazy { firebaseClients?.let { ca.weeklydeals.app.data.remote.FirebaseAssistantGateway(it.functions) } }
+
+    /** "Talk it through" via the talkItThrough function (#135); null without Firebase, which hides the chat. */
+    val supportChatClient by lazy { firebaseClients?.let { ca.weeklydeals.app.data.supportchat.CloudSupportChatClient(it.functions) } }
 
     private val callableInvoker by lazy { firebaseClients?.let { FirebaseCallableInvoker(it.functions) } }
 

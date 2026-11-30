@@ -1,0 +1,116 @@
+﻿{
+  "pets": [
+    {
+      "name": "Edmonton Humane Society Emergency Boarding",
+      "what": "Off-site emergency pet boarding in Edmonton and nearby areas. A shelter or agency referral is preferred; ask about direct outreach if you do not have one.",
+      "phone": "780-229-2945",
+      "url": "https://www.edmontonhumanesociety.com/surrender/need-temporary-housing-for-pet/",
+      "area": "Edmonton and surrounding area",
+      "note": "Call to confirm intake, species, space, timing, transport, and current requirements.",
+      "source": "A-neon.txt, Alberta Specifics: Confirmed Alberta & Edmonton Pet-Safekeeping Programs",
+      "verified": false
+    },
+    {
+      "name": "GEARS Guardian Angel Program",
+      "what": "Temporary foster-home care for pets in Edmonton and the region.",
+      "phone": "VERIFY: phone number not listed in research report",
+      "url": "https://edmontonanimalrescue.org/guardian-angel-program/",
+      "area": "Edmonton and region",
+      "note": "Call to confirm eligibility, duration, species, space, and transport.",
+      "source": "A-neon.txt, Alberta Specifics: Confirmed Alberta & Edmonton Pet-Safekeeping Programs",
+      "verified": false
+    },
+    {
+      "name": "Parachutes for Pets / Calgary Humane Society Pet Safekeeping",
+      "what": "Off-site boarding and pet crisis support; agency referral may be required.",
+      "phone": "403-205-4455 (Calgary Humane Society; confirm routing)",
+      "url": "https://www.edmontonhumanesociety.com/surrender/need-temporary-housing-for-pet/",
+      "area": "Calgary and Alberta; confirm current coverage",
+      "note": "Research report links the shared contact page; confirm which organization handles the request, intake, species, capacity, and transport.",
+      "source": "A-neon.txt, Alberta Specifics: Confirmed Alberta & Edmonton Pet-Safekeeping Programs",
+      "verified": false
+    },
+    {
+      "name": "Alberta SPCA Pet Safekeeping Program",
+      "what": "Confidential temporary boarding and veterinary care, with rural Albertans entering urban shelters directed to local partners.",
+      "phone": "780-447-3600 ext. 3750",
+      "url": "https://albertaspca.org/what-we-do/pet-safekeeping-program/",
+      "area": "Alberta outside Edmonton and Calgary; local partner routes in Edmonton and Calgary",
+      "note": "Call to confirm location routing, species, referral, duration, capacity, and transport. Do not promise a placement.",
+      "source": "A-neon.txt, Alberta Specifics: Confirmed Alberta & Edmonton Pet-Safekeeping Programs",
+      "verified": false
+    }
+  ],
+  "substance_use": [
+    {
+      "name": "Alberta Addiction Helpline",
+      "what": "24-hour counselling, support, and referrals for alcohol, drugs, tobacco, and gambling.",
+      "phone": "1-866-332-2322",
+      "url": "https://www.albertahealthservices.ca/findhealth/Service.aspx?id=1008399",
+      "area": "Alberta",
+      "note": "Ask about the kind of help you want. Verify current service details.",
+      "source": "D-astra.txt, A6 Substance use and coercion; reference [149]",
+      "verified": false
+    },
+    {
+      "name": "Virtual Opioid Dependency Program and VRAAM",
+      "what": "Virtual medical support for opioid dependence and other substance-related needs; report describes daily access from 8 a.m. to 8 p.m.",
+      "phone": "1-844-383-7688",
+      "url": "https://www.alberta.ca/get-help-with-drug-addiction-know-your-options",
+      "area": "Alberta",
+      "note": "Call to confirm hours, eligibility, medications, and current access. Do not interrupt prescribed medication without clinical advice.",
+      "source": "A-neon.txt, A6 Alberta Specifics: Virtual Opioid Dependency Program (VODP) & VRAAM",
+      "verified": false
+    },
+    {
+      "name": "National Overdose Response Service (NORS)",
+      "what": "Peer-led phone support for someone using substances alone.",
+      "phone": "1-888-688-6677",
+      "url": "VERIFY: URL not listed in research report",
+      "area": "Canada",
+      "note": "Research describes a 24/7 line. Confirm current service, privacy, and response details before use.",
+      "source": "A-neon.txt, A6 Alberta Specifics: National Overdose Response Service",
+      "verified": false
+    },
+    {
+      "name": "211 Alberta",
+      "what": "24-hour navigation to local health, housing, and community supports.",
+      "phone": "211",
+      "url": "https://ab.211.ca/",
+      "area": "Alberta",
+      "note": "Ask for current housing and sober-living options. Availability, eligibility, and substance-use policies vary; confirm directly.",
+      "source": "A-neon.txt, A6 Alberta Specifics: Access 24/7 Adult Intake & 211 Alberta",
+      "verified": false
+    },
+    {
+      "name": "WEAC emergency shelter",
+      "what": "Low-barrier emergency shelter option named in the research; ask 211 or the provider about current admission and on-site policies.",
+      "phone": "VERIFY: phone number not listed in research report",
+      "url": "VERIFY: exact current service URL not listed in research report",
+      "area": "Edmonton",
+      "note": "A low-barrier description does not establish current admission, on-site use, or suitability for every person.",
+      "source": "A-neon.txt, A6 feature implications; D-astra.txt, A6 Substance use and coercion",
+      "verified": false
+    },
+    {
+      "name": "Adeara Recovery Centre",
+      "what": "Long-term recovery program for women, including women with children.",
+      "phone": "VERIFY: phone number not listed in research report",
+      "url": "https://adeara.ca/",
+      "area": "Edmonton",
+      "note": "Research describes a faith-based program. Ask about fit, eligibility, timing, and current availability.",
+      "source": "D-astra.txt, A6 Substance use and coercion; reference [129]",
+      "verified": false
+    },
+    {
+      "name": "Shirley’s Place (Elizabeth Fry Society of Northern Alberta)",
+      "what": "Transitional housing described in the research as sober housing for up to 18 months.",
+      "phone": "VERIFY: phone number not listed in research report",
+      "url": "VERIFY: exact current service URL not listed in research report",
+      "area": "Edmonton",
+      "note": "Ask about current eligibility, availability, and supports. Housing availability is not confirmed.",
+      "source": "D-astra.txt, A6 Substance use and coercion",
+      "verified": false
+    }
+  ]
+}

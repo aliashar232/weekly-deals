@@ -34,6 +34,10 @@ fun AdminRoute(
     /** Opens the support inbox (#34); null hides the button. */
     onOpenSupportInbox: (() -> Unit)? = null,
     medicalAlertsContent: (@Composable (() -> Unit) -> Unit)? = null,
+    /** WWF check-in intakes (#128); null hides the Check-ins tab. */
+    intakeRepository: ca.weeklydeals.app.data.checkin.IntakeRepository? = null,
+    /** True while [intakeRepository] is the fictional fake, so the tab says so. */
+    intakeIsSample: Boolean = false,
 ) {
     val viewModel: AdminViewModel = viewModel(key = ADMIN_VIEW_MODEL_KEY) { AdminViewModel(repository, mfa) }
     LaunchedEffect(authState) { viewModel.onAuthState(authState) }
@@ -57,6 +61,16 @@ fun AdminRoute(
             modifier = modifier,
         )
         AdminGate.Dashboard -> {
+            val staffId = (authState as? AuthState.SignedIn)?.uid.orEmpty()
+            val intakeQueue: IntakeQueueViewModel? = intakeRepository?.let { intakes ->
+                viewModel(key = "$INTAKE_VIEW_MODEL_KEY:$staffId") { IntakeQueueViewModel(intakes, staffId, intakeIsSample) }
+            }
+            // Same lifetime as the admin listeners: stop and forget intakes when the dashboard closes.
+            DisposableEffect(intakeQueue) {
+                intakeQueue?.start()
+                onDispose { intakeQueue?.stop() }
+            }
+            val intakeState = intakeQueue?.state?.collectAsStateWithLifecycle()?.value
             val now by produceState(System.currentTimeMillis()) {
                 while (true) {
                     delay(CLOCK_TICK_MS)
@@ -64,6 +78,7 @@ fun AdminRoute(
                 }
             }
             BackHandler(enabled = state.dashboard.selectedUid != null) { viewModel.selectUser(null) }
+            BackHandler(enabled = intakeState?.selectedId != null && state.dashboard.tab == AdminTab.CheckIns) { intakeQueue?.select(null) }
             var showMedical by remember { mutableStateOf(false) }
             if (showMedical && medicalAlertsContent != null) {
                 BackHandler { showMedical = false }
@@ -86,6 +101,24 @@ fun AdminRoute(
                     onDismissMessage = viewModel::dismissMessage,
                 ),
                 modifier = modifier,
+                checkInsContent = if (intakeQueue != null && intakeState != null) ({
+                    IntakeQueueTab(
+                        state = intakeState,
+                        now = now,
+                        staffId = staffId,
+                        staffNames = state.dashboard.staff.mapValues { it.value.displayName },
+                        actions = IntakeQueueActions(
+                            onSelect = intakeQueue::select,
+                            onClaim = intakeQueue::claim,
+                            onMarkContacted = intakeQueue::markContacted,
+                            onClose = intakeQueue::close,
+                            onRaiseTier = intakeQueue::raiseTier,
+                            onRetry = intakeQueue::retry,
+                            onDismissMessage = intakeQueue::dismissMessage,
+                        ),
+                    )
+                }) else null,
+                checkInsCount = intakeState?.intakes?.count { it.status != ca.weeklydeals.app.data.checkin.IntakeStatus.CLOSED } ?: 0,
             )
             }
         }
@@ -93,4 +126,5 @@ fun AdminRoute(
 }
 
 private const val ADMIN_VIEW_MODEL_KEY = "admin"
+private const val INTAKE_VIEW_MODEL_KEY = "intakeQueue"
 private const val CLOCK_TICK_MS = 15_000L

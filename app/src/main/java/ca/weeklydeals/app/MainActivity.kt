@@ -210,6 +210,9 @@ class MainActivity : ComponentActivity() {
                         onSecretAlert = container::triggerSecretAlert,
                         onUnlock = container::unlock,
                         onLock = container::lock,
+                        supportCardContent = { card, modifier ->
+                            ca.weeklydeals.app.ui.supportcards.SupportCardRoute(card, container.chapterRepository, modifier)
+                        },
                         alertReceiptsContent = { modifier ->
                             ca.weeklydeals.app.ui.alerts.AlertReceiptsScreen(container.medicalAlertFirestore, container.medicalAlertViewerUid, container.contactRepository, modifier)
                         },
@@ -246,6 +249,7 @@ class MainActivity : ComponentActivity() {
                         getCartRepository = { container.cartRepository },
                         getCheckoutSession = { container.checkoutSession },
                         getAssistantGateway = { container.assistantGateway },
+                        getSupportChatClient = { container.supportChatClient },
                         getNoteRepository = { container.noteRepository },
                         isDecoySpace = { container.inDecoySpace },
                         getDemoSeeder = {
@@ -325,6 +329,10 @@ class MainActivity : ComponentActivity() {
                                     ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
                                         container.medicalAlertViewerUid, true, back)
                                 },
+                                // #128: Saad's Firestore intake store (#127) is not in AppContainer yet, so the
+                                // Check-ins tab shows the fictional fake and says so. Swap in the real one here.
+                                intakeRepository = remember { ca.weeklydeals.app.data.checkin.FakeIntakeRepository() },
+                                intakeIsSample = true,
                             )
                         },
                     )
@@ -392,6 +400,8 @@ fun WeeklyDealsApp(
     preparationContent: (@Composable (Boolean, ca.weeklydeals.app.ui.preparation.SafetyPlanLinks, Modifier) -> Unit)? = null,
     medicalAlertsContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Pets and substance-use support cards (#130/#131); null keeps their tiles as placeholders. */
+    supportCardContent: (@Composable (ca.weeklydeals.app.ui.supportcards.SupportCard, Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     nextChapterContent: (@Composable (
         initialModule: ca.weeklydeals.app.data.chapter.ChapterModule?,
@@ -408,6 +418,7 @@ fun WeeklyDealsApp(
     getCartRepository: () -> CartRepository? = { null },
     getCheckoutSession: () -> CheckoutSession? = { null },
     getAssistantGateway: () -> ca.weeklydeals.app.ui.help.AssistantGateway? = { null },
+    getSupportChatClient: () -> ca.weeklydeals.app.data.supportchat.SupportChatClient? = { null },
     getNoteRepository: () -> NoteRepository? = { null },
     getDemoSeeder: () -> ca.weeklydeals.app.core.DemoSeeder? = { null },
     isDecoySpace: () -> Boolean = { false },
@@ -499,9 +510,15 @@ fun WeeklyDealsApp(
     // "Take a photo": the camera app writes to a private cache file that is deleted after import (#117).
     val captureContext = androidx.compose.ui.platform.LocalContext.current
     var captureFile by remember { mutableStateOf<java.io.File?>(null) }
+    // Opening the camera leaves the app, and leaving runs exitToCover(), which clears captureFile.
+    // The file handed to the camera is kept here instead, so the photo still waits for the next
+    // unlock rather than being dropped when the camera returns.
+    var cameraTarget by remember { mutableStateOf<java.io.File?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val file = captureFile
+        val file = cameraTarget
+        cameraTarget = null
         if (taken && file != null) {
+            captureFile = file
             pendingDocumentUri = ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)
         } else {
             ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
@@ -511,6 +528,26 @@ fun WeeklyDealsApp(
     fun clearCapture() {
         ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
         captureFile = null
+    }
+    fun launchDocumentCamera() {
+        val file = cameraTarget ?: return
+        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
+            .onFailure {
+                cameraTarget = null
+                clearCapture()
+            }
+    }
+    // A library in the build (zxing) declares CAMERA, so Android opens the camera app only once
+    // that permission is granted (#117).
+    var documentCameraDenied by remember { mutableStateOf(false) }
+    val documentCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            launchDocumentCamera()
+        } else {
+            cameraTarget = null
+            clearCapture()
+            documentCameraDenied = true
+        }
     }
     // "Log it now" photos (#125). The camera leaves the app, which locks it, so the result waits
     // here (entry id + private cache file only) and is attached after the next unlock.
@@ -1440,6 +1477,12 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val documentsState = documentModel?.state?.collectAsStateWithLifecycle()?.value ?: DocumentsUiState()
+                    LaunchedEffect(documentCameraDenied, documentModel) {
+                        if (documentCameraDenied && documentModel != null) {
+                            documentModel.showError(UiText.Resource(R.string.docs_camera_denied))
+                            documentCameraDenied = false
+                        }
+                    }
                     val archiveRepository = remember { getMessageRepository() }
                     val archiveModel = if (archiveRepository != null) {
                         viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
@@ -1491,6 +1534,7 @@ fun WeeklyDealsApp(
                     ),
                     preparationContent = preparationContent,
                     alertReceiptsContent = alertReceiptsContent,
+                    supportCardContent = supportCardContent,
                     checkInContent = checkInContent,
                     nextChapterContent = if (nextChapterContent != null) ({ initialModule, onConsumed, onBack, modifier ->
                         nextChapterContent(
@@ -1510,10 +1554,11 @@ fun WeeklyDealsApp(
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
                     onTakeDocumentPhoto = {
                         clearCapture()
-                        val file = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
-                        captureFile = file
-                        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
-                            .onFailure { clearCapture() }
+                        cameraTarget = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                            captureContext, android.Manifest.permission.CAMERA,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (granted) launchDocumentCamera() else documentCameraPermission.launch(android.Manifest.permission.CAMERA)
                     },
                     onImportDocument = { uri, category, sensitive -> documentModel?.import(uri, category, sensitive) { pendingDocumentUri = null; clearCapture() } },
                     onCreateDocumentInvite = { documentModel?.createInvite() },
@@ -1567,13 +1612,14 @@ fun WeeklyDealsApp(
                     onSelectChatThread = ::selectChatThread,
                     onSendChatMessage = ::sendChatMessage,
                     onSelectChatExpiry = { chatState = chatState.copy(selectedExpiry = it) },
-                    helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier) },
+                    helpContent = { modifier -> ca.weeklydeals.app.ui.help.AssistantScreen(ca.weeklydeals.app.ui.help.AssistantMode.Guide, getAssistantGateway(), modifier = modifier, talkClient = getSupportChatClient()) },
                     helpWithChapterContent = { onOpenChapter, modifier ->
                         ca.weeklydeals.app.ui.help.AssistantScreen(
                             ca.weeklydeals.app.ui.help.AssistantMode.Guide,
                             getAssistantGateway(),
                             modifier = modifier,
                             onOpenChapterModule = onOpenChapter,
+                            talkClient = getSupportChatClient(),
                         )
                     },
                     fakeCallContent = if (fakeCall != null) ({ back, modifier -> FakeCallRoute(fakeCall, back, modifier) }) else null,

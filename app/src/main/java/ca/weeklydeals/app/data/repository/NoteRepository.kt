@@ -97,7 +97,6 @@ public class NoteRepository(
         val copiedBytes = mutableListOf<ByteArray>()
         try {
             require(photos.size <= MAX_PHOTOS_PER_NOTE) { "A note can have at most four photos." }
-            require(photos.isEmpty() || type == NoteType.NOTE) { "Photos can only be attached to notes." }
             require(photos.map(NotePhotoInput::id).distinct().size == photos.size) { "Duplicate photo selection." }
             photos.forEach { photo ->
                 require(photo.id.isNotBlank()) { "Invalid photo id." }

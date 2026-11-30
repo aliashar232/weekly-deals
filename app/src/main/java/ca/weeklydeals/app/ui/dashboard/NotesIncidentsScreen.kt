@@ -534,7 +534,7 @@ private fun JournalEntryFormDialog(
                         FilterChip(
                             selected = type == NoteType.SECURITY_EVENT,
                             enabled = !busy,
-                            onClick = { type = NoteType.SECURITY_EVENT; selectedPhotos = emptyList() },
+                            onClick = { type = NoteType.SECURITY_EVENT },
                             label = { Text(stringResource(R.string.hjc_security_event)) },
                         )
                     }
@@ -558,7 +558,8 @@ private fun JournalEntryFormDialog(
                     minLines = 5,
                     modifier = Modifier.fillMaxWidth().testTag("journalBody"),
                 )
-                if (type == NoteType.NOTE) {
+                // Photos can back up notes and Security Events alike (#125).
+                run {
                     val existingCount = editing?.photos?.size ?: 0
                     if (existingCount > 0) {
                         Text(

@@ -124,6 +124,8 @@ private enum class DashboardDestination(
     CheckIn(R.string.checkin_title),
     CodeWord(R.string.codeword_title),
     NextChapter(R.string.chapter_title),
+    PetsCard(R.string.support_pets_title),
+    SubstanceCard(R.string.support_substance_title),
 }
 
 private data class DashboardFeature(
@@ -139,6 +141,8 @@ private val dashboardFeatures = listOf(
     DashboardFeature(R.string.tech_safety_title, DashboardIcon.Settings, DashboardDestination.TechSafetyCheck),
     DashboardFeature(R.string.checkin_title, DashboardIcon.Notes, DashboardDestination.CheckIn),
     DashboardFeature(R.string.chapter_title, DashboardIcon.Resources, DashboardDestination.NextChapter),
+    DashboardFeature(R.string.support_pets_tile, DashboardIcon.Resources, DashboardDestination.PetsCard),
+    DashboardFeature(R.string.support_substance_tile, DashboardIcon.Resources, DashboardDestination.SubstanceCard),
     DashboardFeature(R.string.hidden_root_your_information_dda1e0, DashboardIcon.Contacts, DashboardDestination.Profile),
     DashboardFeature(R.string.hidden_root_trusted_contacts_515bbf, DashboardIcon.Contacts, DashboardDestination.TrustedContacts),
     DashboardFeature(R.string.hidden_root_share_location_4c2bf5, DashboardIcon.Location, DashboardDestination.ShareLocation),
@@ -175,6 +179,8 @@ fun DashboardScreen(
     decoyMode: Boolean = false,
     startInDocuments: Boolean = false,
     alertReceiptsContent: (@Composable (Modifier) -> Unit)? = null,
+    /** Pets (#130) and substance-use (#131) support cards; null keeps the prototype placeholder. */
+    supportCardContent: (@Composable (ca.weeklydeals.app.ui.supportcards.SupportCard, Modifier) -> Unit)? = null,
     checkInContent: (@Composable (onOpenLocation: () -> Unit, Modifier) -> Unit)? = null,
     nextChapterContent: (@Composable (
         initialModule: ca.weeklydeals.app.data.chapter.ChapterModule?,
@@ -390,6 +396,8 @@ fun DashboardScreen(
                         DashboardDestination.Messages -> stringResource(R.string.hidden_root_a_private_conversation_337a64)
                         DashboardDestination.Assistant -> stringResource(R.string.private_help_subtitle)
                         DashboardDestination.Wallet -> stringResource(R.string.private_wallet_subtitle)
+                        DashboardDestination.PetsCard -> stringResource(R.string.support_pets_subtitle)
+                        DashboardDestination.SubstanceCard -> stringResource(R.string.support_substance_subtitle)
                         DashboardDestination.FakeCall -> stringResource(R.string.fake_call_subtitle)
                         DashboardDestination.CheckIn -> stringResource(R.string.checkin_subtitle)
                         DashboardDestination.NextChapter -> stringResource(R.string.chapter_hub_heading)
@@ -734,6 +742,10 @@ fun DashboardScreen(
             } else {
                 helpContent?.invoke(Modifier.fillMaxSize().padding(padding))
             }
+        } else if (destination == DashboardDestination.PetsCard && supportCardContent != null) {
+            supportCardContent(ca.weeklydeals.app.ui.supportcards.SupportCard.PETS, Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.SubstanceCard && supportCardContent != null) {
+            supportCardContent(ca.weeklydeals.app.ui.supportcards.SupportCard.SUBSTANCE, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Wallet && walletContent != null) {
             walletContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #130/#131 support cards. Provider names, numbers and links come only from docs/copy/resources.json. -->
+<!-- TODO-ES: English copy until a Spanish translation is provided. -->
+<resources>
+    <string name="support_pets_tile">My pet needs somewhere today</string>
+    <string name="support_pets_title">My pet needs somewhere today</string>
+    <string name="support_pets_subtitle">Places that may board or foster your pet.</string>
+    <string name="support_pets_intro">Edmonton has no confirmed shelter that takes pets in the room. These services may board or foster your pet somewhere else. A listed service is not a promised placement.</string>
+    <string name="support_pets_note_order">Ask a worker about naming your pet in a protection order.</string>
+    <string name="support_pets_note_microchip">Don\'t change a shared microchip account without talking to a worker first.</string>
+    <string name="support_pets_checklist_title">For your pet</string>
+    <string name="support_pets_check_vet_records">Vet records</string>
+    <string name="support_pets_check_licence">Licence</string>
+    <string name="support_pets_check_microchip">Microchip registration</string>
+    <string name="support_pets_check_adoption">Adoption papers</string>
+    <string name="support_pets_check_medicines">Medicines</string>
+    <string name="support_pets_check_photo">A photo of your pet</string>
+    <string name="support_substance_tile">Help with medicines, alcohol or drugs</string>
+    <string name="support_substance_title">Help with medicines, alcohol or drugs</string>
+    <string name="support_substance_subtitle">Treatment, harm reduction or housing.</string>
+    <string name="support_substance_intro">Choose the kind of help you want. Each choice is separate.</string>
+    <string name="support_substance_coercion">If your partner pushes you to use or stops your treatment, that is abuse. You can tell a worker.</string>
+    <string name="support_substance_treatment">Treatment &amp; detox</string>
+    <string name="support_substance_harm_reduction">Harm reduction (no need to stop using)</string>
+    <string name="support_substance_housing">Housing &amp; sober living</string>
+    <string name="support_call_to_confirm">Call to confirm</string>
+    <string name="support_call">Call %1$s</string>
+    <string name="support_website">Website</string>
+    <string name="support_area">Area: %1$s</string>
+    <string name="support_offline_note">This list works without internet. Websites need a connection.</string>
+    <string name="support_load_failed">These contacts could not be shown on this phone. Ask a worker for current options.</string>
+</resources>

@@ -506,9 +506,15 @@ fun WeeklyDealsApp(
     // "Take a photo": the camera app writes to a private cache file that is deleted after import (#117).
     val captureContext = androidx.compose.ui.platform.LocalContext.current
     var captureFile by remember { mutableStateOf<java.io.File?>(null) }
+    // Opening the camera leaves the app, and leaving runs exitToCover(), which clears captureFile.
+    // The file handed to the camera is kept here instead, so the photo still waits for the next
+    // unlock rather than being dropped when the camera returns.
+    var cameraTarget by remember { mutableStateOf<java.io.File?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val file = captureFile
+        val file = cameraTarget
+        cameraTarget = null
         if (taken && file != null) {
+            captureFile = file
             pendingDocumentUri = ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)
         } else {
             ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
@@ -518,6 +524,26 @@ fun WeeklyDealsApp(
     fun clearCapture() {
         ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
         captureFile = null
+    }
+    fun launchDocumentCamera() {
+        val file = cameraTarget ?: return
+        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
+            .onFailure {
+                cameraTarget = null
+                clearCapture()
+            }
+    }
+    // A library in the build (zxing) declares CAMERA, so Android opens the camera app only once
+    // that permission is granted (#117).
+    var documentCameraDenied by remember { mutableStateOf(false) }
+    val documentCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            launchDocumentCamera()
+        } else {
+            cameraTarget = null
+            clearCapture()
+            documentCameraDenied = true
+        }
     }
     // Both pickers leave the app, so their results wait here for the next unlock (#52).
     var pendingPlanContact by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -1386,6 +1412,12 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val documentsState = documentModel?.state?.collectAsStateWithLifecycle()?.value ?: DocumentsUiState()
+                    LaunchedEffect(documentCameraDenied, documentModel) {
+                        if (documentCameraDenied && documentModel != null) {
+                            documentModel.showError(UiText.Resource(R.string.docs_camera_denied))
+                            documentCameraDenied = false
+                        }
+                    }
                     val archiveRepository = remember { getMessageRepository() }
                     val archiveModel = if (archiveRepository != null) {
                         viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
@@ -1457,10 +1489,11 @@ fun WeeklyDealsApp(
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
                     onTakeDocumentPhoto = {
                         clearCapture()
-                        val file = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
-                        captureFile = file
-                        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
-                            .onFailure { clearCapture() }
+                        cameraTarget = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                            captureContext, android.Manifest.permission.CAMERA,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (granted) launchDocumentCamera() else documentCameraPermission.launch(android.Manifest.permission.CAMERA)
                     },
                     onImportDocument = { uri, category, sensitive -> documentModel?.import(uri, category, sensitive) { pendingDocumentUri = null; clearCapture() } },
                     onCreateDocumentInvite = { documentModel?.createInvite() },

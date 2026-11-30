@@ -158,6 +158,8 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         closePreview()
         mutable.update { it.copy(preview = DocumentPreview(document.fileName, document.mimeType, bytes), status = UiText.Resource(R.string.hidden_docs_a132aa76)) }
     }
+    /** Shows a problem that happened outside the vault, such as a refused camera permission (#117). */
+    fun showError(message: UiText) = mutable.update { it.copy(error = message, status = null) }
     fun closePreview() { state.value.preview?.bytes?.fill(0); mutable.update { it.copy(preview = null) } }
     override fun onCleared() { state.value.preview?.bytes?.fill(0) }
     private fun operation(status: UiText,

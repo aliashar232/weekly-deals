@@ -233,6 +233,9 @@ fun AdminDashboardScreen(
     actions: DashboardActions,
     modifier: Modifier = Modifier,
     mapContent: AdminMapContent = { pins, mapModifier -> AdminMap(pins, mapModifier) },
+    /** The Check-ins tab (#128); null hides the tab. */
+    checkInsContent: (@Composable () -> Unit)? = null,
+    checkInsCount: Int = 0,
 ) {
     Column(
         modifier
@@ -290,12 +293,13 @@ fun AdminDashboardScreen(
             state.selectedUid != null -> UserDetail(state, now, actions, mapContent)
             else -> {
                 if (!state.loading) CaseCountsRow(state.counts)
-                val tabs = AdminTab.entries
+                val tabs = AdminTab.entries.filter { it != AdminTab.CheckIns || checkInsContent != null }
                 PrimaryTabRow(selectedTabIndex = tabs.indexOf(state.tab), containerColor = MaterialTheme.colorScheme.surface, contentColor = DealsGreen) {
                     tabs.forEach { tab ->
                         val label = when (tab) {
                             AdminTab.Users -> stringResource(R.string.admin_users_count, state.users.size)
                             AdminTab.Alerts -> stringResource(R.string.admin_alerts_count, state.alerts.size)
+                            AdminTab.CheckIns -> stringResource(R.string.intake_tab, checkInsCount)
                         }
                         Tab(
                             selected = state.tab == tab,
@@ -313,6 +317,7 @@ fun AdminDashboardScreen(
                 } else when (state.tab) {
                     AdminTab.Users -> UsersList(state, now, actions)
                     AdminTab.Alerts -> AlertsTab(state, now, actions, mapContent)
+                    AdminTab.CheckIns -> checkInsContent?.invoke()
                 }
             }
         }

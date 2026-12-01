@@ -229,4 +229,11 @@
     <string name="hidden_cancel_alert_keep">Keep it</string>
     <string name="hidden_alert_cancelled_false_alarm">Alert cancelled. Your contacts were told it was a false alarm.</string>
     <string name="hidden_alert_cancel_failed">Couldn\'t cancel the alert. Check your connection and try again.</string>
+    <!-- Deleting a document (#117, design doc 3.3.3.e) -->
+    <string name="documents_delete">Delete</string>
+    <string name="documents_delete_title">Delete this document?</string>
+    <string name="documents_delete_body">This permanently removes it from this phone. Any shared copies will be removed online first.</string>
+    <string name="documents_deleting">Deleting document…</string>
+    <string name="documents_deleted">Deleted from this phone.</string>
+    <string name="documents_delete_failed">Couldn\'t delete the document. If it was shared, check your connection and try again.</string>
 </resources>

@@ -25,9 +25,11 @@ class EvidenceSelectionTest {
         assertNull(EvidenceSelection.parse("", "2026-11-02", true, true, utc))
     }
     @Test fun `date range uses local calendar midnight across daylight saving`() {
+        // Past transitions only: Alberta stays on UTC-6 from Nov 2026 (tzdata 2026c), so future
+        // dates change with the JDK's time zone data. 2025 is the same in every tzdata release.
         val zone = ZoneId.of("America/Edmonton")
-        val spring = EvidenceSelection.parse("2026-03-08", "2026-03-08", true, true, zone)!!
-        val fall = EvidenceSelection.parse("2026-11-01", "2026-11-01", true, true, zone)!!
+        val spring = EvidenceSelection.parse("2025-03-09", "2025-03-09", true, true, zone)!!
+        val fall = EvidenceSelection.parse("2025-11-02", "2025-11-02", true, true, zone)!!
         assertEquals(23 * 60 * 60_000L, spring.end - spring.start)
         assertEquals(25 * 60 * 60_000L, fall.end - fall.start)
     }

@@ -549,6 +549,38 @@ fun WeeklyDealsApp(
             documentCameraDenied = true
         }
     }
+    // "Log it now" photos (#125). The camera leaves the app, which locks it, so the result waits
+    // here (entry id + private cache file only) and is attached after the next unlock.
+    var logPhotoTarget by remember { mutableStateOf<ca.weeklydeals.app.ui.logitnow.PendingEntryPhoto?>(null) }
+    var pendingLogPhoto by remember { mutableStateOf<ca.weeklydeals.app.ui.logitnow.PendingEntryPhoto?>(null) }
+    val logCameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val target = logPhotoTarget
+        logPhotoTarget = null
+        if (taken && target != null) pendingLogPhoto = target else target?.file?.delete()
+    }
+    // A library in the build declares CAMERA, so Android only opens the camera app once it is granted.
+    var logCameraDenied by remember { mutableStateOf(false) }
+    fun launchLogCamera() {
+        val target = logPhotoTarget ?: return
+        runCatching { logCameraLauncher.launch(target.uri) }.onFailure {
+            target.file?.delete()
+            logPhotoTarget = null
+        }
+    }
+    val logCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            launchLogCamera()
+        } else {
+            logPhotoTarget?.file?.delete()
+            logPhotoTarget = null
+            logCameraDenied = true
+        }
+    }
+    val logPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val target = logPhotoTarget
+        logPhotoTarget = null
+        if (uri != null && target != null) pendingLogPhoto = target.copy(uri = uri)
+    }
     // Both pickers leave the app, so their results wait here for the next unlock (#52).
     var pendingPlanContact by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingPlanExport by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -1348,6 +1380,35 @@ fun WeeklyDealsApp(
                             }
                         }
                     } else null
+                    // Cleared with the dashboard, so an unsaved "Log it now" draft never outlives the session (#125).
+                    val logItNow = if (repository != null) {
+                        viewModel<ca.weeklydeals.app.ui.logitnow.LogItNowViewModel>(viewModelStoreOwner = journalOwner) {
+                            ca.weeklydeals.app.ui.logitnow.LogItNowViewModel(
+                                ca.weeklydeals.app.ui.logitnow.LogItNowViewModel.saverFor(repository),
+                                getDocumentRepository()?.let(ca.weeklydeals.app.ui.logitnow.LogItNowViewModel::voiceSaverFor),
+                                ca.weeklydeals.app.ui.logitnow.LogItNowViewModel.photoAttacherFor(repository),
+                            )
+                        }
+                    } else null
+                    LaunchedEffect(logCameraDenied, logItNow) {
+                        if (logCameraDenied && logItNow != null) {
+                            logItNow.reportPhotoProblem(R.string.log_now_camera_denied)
+                            logCameraDenied = false
+                        }
+                    }
+                    // A photo taken or picked for a saved entry is added once the space is unlocked.
+                    LaunchedEffect(pendingLogPhoto, logItNow) {
+                        val pending = pendingLogPhoto ?: return@LaunchedEffect
+                        if (logItNow == null) return@LaunchedEffect
+                        logItNow.attachPhoto(
+                            pending.noteId,
+                            load = { NotePhotoImporter.read(context.contentResolver, java.util.UUID.randomUUID().toString(), pending.uri) },
+                            onDone = {
+                                pending.file?.delete()
+                                pendingLogPhoto = null
+                            },
+                        )
+                    }
                     val journalState = journal?.state?.collectAsStateWithLifecycle()?.value
                         ?: NotesIncidentsUiState(errorMessage = UiText.Resource(R.string.hidden_root_unlock_your_private_store_to_load_entries_51f2ef))
                     val resourceRepository = remember { getResourceRepository() }
@@ -1582,6 +1643,30 @@ fun WeeklyDealsApp(
                             getContactRepository = getContactRepository,
                             modifier = modifier,
                         )
+                    },
+                    startInLogItNow = pendingLogPhoto != null,
+                    logItNowContent = logItNow?.let { vm ->
+                        { exit, modifier ->
+                            ca.weeklydeals.app.ui.logitnow.LogItNowRoute(
+                                vm, exit, modifier,
+                                onTakePhoto = { noteId ->
+                                    logPhotoTarget?.file?.delete()
+                                    val file = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
+                                    val uri = ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)
+                                    logPhotoTarget = ca.weeklydeals.app.ui.logitnow.PendingEntryPhoto(noteId, uri, file)
+                                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                        captureContext, android.Manifest.permission.CAMERA,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    if (granted) launchLogCamera() else logCameraPermission.launch(android.Manifest.permission.CAMERA)
+                                },
+                                onPickPhoto = { noteId ->
+                                    logPhotoTarget = ca.weeklydeals.app.ui.logitnow.PendingEntryPhoto(noteId, android.net.Uri.EMPTY, null)
+                                    runCatching {
+                                        logPhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    }.onFailure { logPhotoTarget = null }
+                                },
+                            )
+                        }
                     },
                     walletContent = { back, modifier -> WalletScreen(walletState, wallet::setAmount, wallet::addTestFunds, wallet::refresh, back, modifier) },
                     settingsContent = if (privateSettings != null) ({ change, alert, duress, coDesign, modifier ->

@@ -138,6 +138,18 @@ class NoteRepositoryTest {
     }
 
     @Test
+    fun `saveWithPhotos also attaches photos to a security event`() = runTest {
+        val expectedBytes = byteArrayOf(6, 7, 8)
+        val input = NotePhotoInput("photo-event", NoteRepository.JPEG_MIME_TYPE, expectedBytes.copyOf())
+
+        val event = repository.saveWithPhotos(null, NoteType.SECURITY_EVENT, "", "Possible order breach", listOf(input))
+
+        assertEquals(NoteType.SECURITY_EVENT, event.type)
+        assertEquals(event.id, repository.observePhotoMetadata().first().single().noteId)
+        assertArrayEquals(expectedBytes, repository.getPhoto("photo-event")!!.bytes)
+    }
+
+    @Test
     fun `editing keeps the original date and appends a photo`() = runTest {
         val created = repository.create(title = "Old", body = "Old body")
         now = 5_000L

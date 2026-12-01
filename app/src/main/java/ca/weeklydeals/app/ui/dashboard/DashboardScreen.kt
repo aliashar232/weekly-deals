@@ -537,8 +537,7 @@ fun DashboardScreen(
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     ca.weeklydeals.app.ui.resources.SignalForHelpScreen(onClose = { showSignalCard = false })
                 }
-            } else
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            } else Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.preparation_back)) }
                 if (destination == DashboardDestination.SafetyPlan) {
                     TextButton(onClick = { showSignalCard = true }, modifier = Modifier.testTag("safetyPlanSignal")) {

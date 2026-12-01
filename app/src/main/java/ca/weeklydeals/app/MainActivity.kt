@@ -469,6 +469,8 @@ fun WeeklyDealsApp(
     adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // Read in composition: the Instacart error Toast is shown later from a coroutine.
+    val instacartError = stringResource(R.string.instacart_error)
     val privateSettings = remember { getPrivateSettingsStore() }
     val privateSettingsState = privateSettings?.state?.collectAsStateWithLifecycle()?.value ?: PrivateSettingsState()
     val configuration = LocalConfiguration.current
@@ -1312,7 +1314,7 @@ fun WeeklyDealsApp(
                             val link = instacartLinks.shoppingListUrl(items)
                             if (screen == Screen.Cover) {
                                 if (link != null) checkoutUrl = link
-                                else android.widget.Toast.makeText(context, context.getString(R.string.instacart_error), android.widget.Toast.LENGTH_SHORT).show()
+                                else android.widget.Toast.makeText(context, instacartError, android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
                         Unit

@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,7 +40,6 @@ import ca.weeklydeals.app.ui.theme.DealsMuted
 import ca.weeklydeals.app.ui.theme.DealsSoftGreen
 import ca.weeklydeals.app.ui.theme.DealsText
 import java.time.LocalDate
-import java.util.Locale
 
 internal val housingChecklistItems = listOf(
     ChapterChecklistItem("housing_locks", R.string.chapter_housing_check_locks),
@@ -70,7 +70,8 @@ internal fun HousingMovingScreen(
     val shareTitle = stringResource(R.string.chapter_housing_letter_share_title)
     val clipboardLabel = stringResource(R.string.chapter_housing_letter_clip_label)
 
-    val locale = Locale.getDefault()
+    // Observed, so the letter's date follows a language change without leaving the screen.
+    val locale = LocalConfiguration.current.locales[0]
     val terminationDateText = remember(today, locale) {
         SaferSpacesLetter.formatDate(SaferSpacesLetter.terminationDate(today), locale)
     }

@@ -1566,6 +1566,7 @@ fun WeeklyDealsApp(
                     onRefreshDocuments = { documentModel?.refresh() },
                     onShareDocument = { id, case, trusted -> documentModel?.share(id, case, trusted) },
                     onRevokeDocument = { documentModel?.revoke(it) },
+                    onDeleteDocument = { documentModel?.delete(it) },
                     journalTools = repository,
                     shortcutSettings = privateSettings,
                     onSaveRedacted = { bitmap -> documentModel?.saveRedacted(bitmap) },

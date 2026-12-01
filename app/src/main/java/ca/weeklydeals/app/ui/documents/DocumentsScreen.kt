@@ -28,12 +28,15 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
     onRefresh: () -> Unit, onShare: (String, DocumentCase?, List<DocumentTrustedContact>) -> Unit, onRevoke: (String) -> Unit,
     onPreview: (String) -> Unit, onPreviewShared: (SharedDocument) -> Unit, onClosePreview: () -> Unit,
     modifier: Modifier = Modifier, onSaveRedacted: ((android.graphics.Bitmap) -> Unit)? = null,
-    onTakePhoto: (() -> Unit)? = null) {
+    onTakePhoto: (() -> Unit)? = null,
+    /** Deletes a document after the survivor confirms (#117); null hides the Delete button. */
+    onDelete: ((String) -> Unit)? = null) {
     var category by remember { mutableStateOf(DocCategory.OTHER) }
     var sensitive by remember { mutableStateOf(true) }
     var caseId by remember { mutableStateOf<String?>(null) }
     var code by remember { mutableStateOf("") }
     var pendingShare by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
     var adminOff by remember { mutableStateOf(false) }
     var trustedIds by remember { mutableStateOf(emptySet<String>()) }
     val selectedCase = if (adminOff) null else state.cases.firstOrNull { it.id == caseId } ?: state.cases.singleOrNull()
@@ -136,6 +139,12 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
                     Text(if (document.id !in state.verifiedIds) stringResource(R.string.hidden_remote_access_not_verified_refresh_to_check_a555)
                         else if (document.id in state.confirmedShared) stringResource(R.string.documents_shared_with_selected)
                         else stringResource(R.string.hidden_confirmed_private_no_remote_access_nothing_uploaded_a616))
+                    if (onDelete != null && state.role == Role.SURVIVOR) {
+                        OutlinedButton(onClick = { pendingDelete = document.id }, enabled = !state.busy,
+                            modifier = Modifier.testTag("deleteDocument-${document.id}")) {
+                            Text(stringResource(R.string.documents_delete), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             } }
         }
@@ -146,6 +155,13 @@ fun DocumentsScreen(state: DocumentsUiState, pendingUri: Uri?, onPick: (Boolean)
             else stringResource(R.string.documents_confirm_trusted_share, (listOfNotNull(selectedCase?.partnerUid) + selectedTrusted.map { it.uid }).joinToString { it.takeLast(4) })) },
         confirmButton = { TextButton(onClick = { onShare(id, selectedCase, selectedTrusted); pendingShare = null }, modifier = Modifier.testTag("confirmShareDocument")) { Text(stringResource(R.string.hidden_share_encrypted_copy_21aa)) } },
         dismissButton = { TextButton(onClick = { pendingShare = null }) { Text(stringResource(R.string.hidden_cancel_77df)) } })
+    }
+    pendingDelete?.takeIf { onDelete != null }?.let { id -> AlertDialog(onDismissRequest = { pendingDelete = null },
+        title = { Text(stringResource(R.string.documents_delete_title)) },
+        text = { Text(stringResource(R.string.documents_delete_body)) },
+        confirmButton = { TextButton(onClick = { onDelete?.invoke(id); pendingDelete = null }, modifier = Modifier.testTag("confirmDeleteDocument")) {
+            Text(stringResource(R.string.documents_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { pendingDelete = null }, modifier = Modifier.testTag("cancelDeleteDocument")) { Text(stringResource(R.string.hidden_cancel_77df)) } })
     }
 }
 

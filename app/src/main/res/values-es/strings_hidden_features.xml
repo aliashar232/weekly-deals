@@ -41,6 +41,7 @@
     <string name="hidden_delete_permanently_e63b">Eliminar permanentemente</string>
     <string name="hidden_directory_updated_services_are_saved_for_offline_7d21">Directorio actualizado. Los servicios se guardan para usarlos sin conexión.</string>
     <string name="hidden_docs_0b076e44">Creando la invitación al caso de apoyo…</string>
+    <string name="docs_camera_denied">Se denegó el permiso de la cámara. No se tomó ninguna foto. Puedes elegir un archivo en su lugar.</string>
     <string name="hidden_docs_13f7a625">Revocando el acceso remoto a los documentos…</string>
     <string name="hidden_docs_1b62cb5f">No se pudo completar la operación. Comprueba el archivo (máximo 8 MiB), la cuenta con la que iniciaste sesión, la conexión y el administrador vinculado, y luego vuelve a intentarlo. Actualiza antes de dar por confirmados los cambios de acceso remoto.</string>
     <string name="hidden_docs_422260cf">Se revocó el acceso remoto futuro. Las copias descargadas anteriormente no se pueden retirar.</string>
@@ -228,4 +229,11 @@
     <string name="hidden_cancel_alert_keep">Mantenerla</string>
     <string name="hidden_alert_cancelled_false_alarm">Alerta cancelada. Se informó a tus contactos de que fue una falsa alarma.</string>
     <string name="hidden_alert_cancel_failed">No se pudo cancelar la alerta. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <!-- Deleting a document (#117, design doc 3.3.3.e) -->
+    <string name="documents_delete">Eliminar</string>
+    <string name="documents_delete_title">¿Eliminar este documento?</string>
+    <string name="documents_delete_body">Se eliminará de forma permanente de este teléfono. Primero se eliminarán en línea las copias compartidas.</string>
+    <string name="documents_deleting">Eliminando el documento…</string>
+    <string name="documents_deleted">Eliminado de este teléfono.</string>
+    <string name="documents_delete_failed">No se pudo eliminar el documento. Si estaba compartido, comprueba tu conexión e inténtalo de nuevo.</string>
 </resources>

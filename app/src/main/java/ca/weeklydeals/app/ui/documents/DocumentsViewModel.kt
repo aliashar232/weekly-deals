@@ -128,6 +128,20 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         vault.setShared(id, false)
         mutable.update { it.copy(verifiedIds = it.verifiedIds + id, confirmedShared = it.confirmedShared - id, status = UiText.Resource(R.string.hidden_docs_422260cf)) }
     }
+    /**
+     * Deletes a document (#117, design doc 3.3.3.e): a shared copy is revoked online first, so a
+     * failed revoke keeps the phone copy and nothing is left behind in the cloud; then the
+     * encrypted file and the row are removed.
+     */
+    fun delete(id: String) = operation(UiText.Resource(R.string.documents_deleting),
+        UiText.Resource(R.string.documents_delete_failed)) {
+        val vault = vault()
+        val document = vault.get(id) ?: return@operation
+        if (document.shared || id in state.value.confirmedShared) documentService().revoke(id)
+        vault.delete(id)
+        mutable.update { it.copy(verifiedIds = it.verifiedIds - id, confirmedShared = it.confirmedShared - id,
+            status = UiText.Resource(R.string.documents_deleted)) }
+    }
     fun saveRedacted(bitmap: android.graphics.Bitmap) = operation(UiText.Resource(R.string.hidden_docs_87cc0962)) {
         check(currentRole() == Role.SURVIVOR)
         val document = withContext(Dispatchers.IO) {
@@ -158,6 +172,8 @@ class DocumentsViewModel(context: Context, private val repository: DocumentRepos
         closePreview()
         mutable.update { it.copy(preview = DocumentPreview(document.fileName, document.mimeType, bytes), status = UiText.Resource(R.string.hidden_docs_a132aa76)) }
     }
+    /** Shows a problem that happened outside the vault, such as a refused camera permission (#117). */
+    fun showError(message: UiText) = mutable.update { it.copy(error = message, status = null) }
     fun closePreview() { state.value.preview?.bytes?.fill(0); mutable.update { it.copy(preview = null) } }
     override fun onCleared() { state.value.preview?.bytes?.fill(0) }
     private fun operation(status: UiText,

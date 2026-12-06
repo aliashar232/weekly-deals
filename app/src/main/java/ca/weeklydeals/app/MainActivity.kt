@@ -331,6 +331,10 @@ class MainActivity : ComponentActivity() {
                                     ca.weeklydeals.app.ui.preparation.MedicalAlertsScreen(container.medicalAlertFirestore,
                                         container.medicalAlertViewerUid, true, back)
                                 },
+                                // #128: Saad's Firestore intake store (#127) is not in AppContainer yet, so the
+                                // Check-ins tab shows the fictional fake and says so. Swap in the real one here.
+                                intakeRepository = remember { ca.weeklydeals.app.data.checkin.FakeIntakeRepository() },
+                                intakeIsSample = true,
                             )
                         },
                     )
@@ -469,6 +473,8 @@ fun WeeklyDealsApp(
     adminContent: (@Composable (authState: AuthState, onExit: () -> Unit, onOpenSupportInbox: () -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // Read in composition: the Instacart error Toast is shown later from a coroutine.
+    val instacartError = stringResource(R.string.instacart_error)
     val privateSettings = remember { getPrivateSettingsStore() }
     val privateSettingsState = privateSettings?.state?.collectAsStateWithLifecycle()?.value ?: PrivateSettingsState()
     val configuration = LocalConfiguration.current
@@ -510,9 +516,15 @@ fun WeeklyDealsApp(
     // "Take a photo": the camera app writes to a private cache file that is deleted after import (#117).
     val captureContext = androidx.compose.ui.platform.LocalContext.current
     var captureFile by remember { mutableStateOf<java.io.File?>(null) }
+    // Opening the camera leaves the app, and leaving runs exitToCover(), which clears captureFile.
+    // The file handed to the camera is kept here instead, so the photo still waits for the next
+    // unlock rather than being dropped when the camera returns.
+    var cameraTarget by remember { mutableStateOf<java.io.File?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val file = captureFile
+        val file = cameraTarget
+        cameraTarget = null
         if (taken && file != null) {
+            captureFile = file
             pendingDocumentUri = ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)
         } else {
             ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
@@ -522,6 +534,26 @@ fun WeeklyDealsApp(
     fun clearCapture() {
         ca.weeklydeals.app.data.documents.SecureCapture.purge(captureContext.cacheDir)
         captureFile = null
+    }
+    fun launchDocumentCamera() {
+        val file = cameraTarget ?: return
+        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
+            .onFailure {
+                cameraTarget = null
+                clearCapture()
+            }
+    }
+    // A library in the build (zxing) declares CAMERA, so Android opens the camera app only once
+    // that permission is granted (#117).
+    var documentCameraDenied by remember { mutableStateOf(false) }
+    val documentCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            launchDocumentCamera()
+        } else {
+            cameraTarget = null
+            clearCapture()
+            documentCameraDenied = true
+        }
     }
     // "Log it now" photos (#125). The camera leaves the app, which locks it, so the result waits
     // here (entry id + private cache file only) and is attached after the next unlock.
@@ -1286,7 +1318,7 @@ fun WeeklyDealsApp(
                             val link = instacartLinks.shoppingListUrl(items)
                             if (screen == Screen.Cover) {
                                 if (link != null) checkoutUrl = link
-                                else android.widget.Toast.makeText(context, context.getString(R.string.instacart_error), android.widget.Toast.LENGTH_SHORT).show()
+                                else android.widget.Toast.makeText(context, instacartError, android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
                         Unit
@@ -1451,6 +1483,12 @@ fun WeeklyDealsApp(
                         }
                     } else null
                     val documentsState = documentModel?.state?.collectAsStateWithLifecycle()?.value ?: DocumentsUiState()
+                    LaunchedEffect(documentCameraDenied, documentModel) {
+                        if (documentCameraDenied && documentModel != null) {
+                            documentModel.showError(UiText.Resource(R.string.docs_camera_denied))
+                            documentCameraDenied = false
+                        }
+                    }
                     val archiveRepository = remember { getMessageRepository() }
                     val archiveModel = if (archiveRepository != null) {
                         viewModel<ArchiveViewModel>(viewModelStoreOwner = journalOwner) { ArchiveViewModel(archiveRepository) }
@@ -1525,10 +1563,11 @@ fun WeeklyDealsApp(
                     onPickDocument = { photo -> documentPicker.launch(if (photo) arrayOf("image/*") else arrayOf("*/*")) },
                     onTakeDocumentPhoto = {
                         clearCapture()
-                        val file = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
-                        captureFile = file
-                        runCatching { cameraLauncher.launch(ca.weeklydeals.app.data.documents.SecureCapture.uriFor(captureContext, file)) }
-                            .onFailure { clearCapture() }
+                        cameraTarget = ca.weeklydeals.app.data.documents.SecureCapture.newCaptureFile(captureContext.cacheDir)
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                            captureContext, android.Manifest.permission.CAMERA,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (granted) launchDocumentCamera() else documentCameraPermission.launch(android.Manifest.permission.CAMERA)
                     },
                     onImportDocument = { uri, category, sensitive -> documentModel?.import(uri, category, sensitive) { pendingDocumentUri = null; clearCapture() } },
                     onCreateDocumentInvite = { documentModel?.createInvite() },
@@ -1536,6 +1575,7 @@ fun WeeklyDealsApp(
                     onRefreshDocuments = { documentModel?.refresh() },
                     onShareDocument = { id, case, trusted -> documentModel?.share(id, case, trusted) },
                     onRevokeDocument = { documentModel?.revoke(it) },
+                    onDeleteDocument = { documentModel?.delete(it) },
                     journalTools = repository,
                     shortcutSettings = privateSettings,
                     onSaveRedacted = { bitmap -> documentModel?.saveRedacted(bitmap) },

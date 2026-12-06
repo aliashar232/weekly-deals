@@ -211,6 +211,8 @@ fun DashboardScreen(
     onRefreshDocuments: () -> Unit = {},
     onShareDocument: (String, ca.weeklydeals.app.data.remote.DocumentCase?, List<ca.weeklydeals.app.data.remote.DocumentTrustedContact>) -> Unit = { _, _, _ -> },
     onRevokeDocument: (String) -> Unit = {},
+    /** Deletes a document after confirmation (#117); null hides the Delete button. */
+    onDeleteDocument: ((String) -> Unit)? = null,
     journalTools: ca.weeklydeals.app.data.repository.NoteRepository? = null,
     wwfIntake: ca.weeklydeals.app.data.checkin.IntakeRepository? = null,
     wwfUid: String = "",
@@ -601,7 +603,7 @@ fun DashboardScreen(
                 ca.weeklydeals.app.ui.documents.DocumentsScreen(documentsState, pendingDocumentUri, onPickDocument,
                     onImportDocument, onCreateDocumentInvite, onAcceptDocumentInvite, onRefreshDocuments, onShareDocument,
                     onRevokeDocument, onPreviewDocument, onPreviewSharedDocument, onCloseDocumentPreview, Modifier.weight(1f), onSaveRedacted,
-                    onTakePhoto = onTakeDocumentPhoto)
+                    onTakePhoto = onTakeDocumentPhoto, onDelete = onDeleteDocument)
             }
         } else if (destination == DashboardDestination.Medical || destination == DashboardDestination.SafetyPlan) {
             var showSignalCard by remember { mutableStateOf(false) }
@@ -609,8 +611,7 @@ fun DashboardScreen(
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     ca.weeklydeals.app.ui.resources.SignalForHelpScreen(onClose = { showSignalCard = false })
                 }
-            } else
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            } else Column(Modifier.fillMaxSize().padding(padding)) {
                 TextButton(onClick = { destination = dashboardRoot(destination.tab) }) { Text(stringResource(R.string.preparation_back)) }
                 if (destination == DashboardDestination.SafetyPlan) {
                     TextButton(onClick = { showSignalCard = true }, modifier = Modifier.testTag("safetyPlanSignal")) {

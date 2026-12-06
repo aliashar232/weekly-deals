@@ -33,6 +33,24 @@ class PrivateSettingsStoreTest {
         assertFalse(file().readBytes().toString(Charsets.ISO_8859_1).contains("purple umbrella"))
     }
 
+    @Test fun wwfChoicesSurviveReopeningWithPrivateDefaults() = runTest {
+        val first = store()
+        assertFalse(first.state.value.fullHome)
+        assertFalse(first.state.value.warningDismissed)
+        first.dismissWarning()
+        first.setFullHome(true)
+        first.acceptBeta()
+        first.setGuideProgress("DS")
+        first.setLastIntake("fictional:example")
+        val reopened = store()
+        reopened.load()
+        assertTrue(reopened.state.value.fullHome)
+        assertTrue(reopened.state.value.warningDismissed)
+        assertTrue(reopened.state.value.betaAccepted)
+        assertEquals("DS",reopened.state.value.guideProgress)
+        assertFalse(file().readBytes().toString(Charsets.ISO_8859_1).contains("fictional:example"))
+    }
+
     @Test fun threeActionsSurviveRestartAndReset() = runTest {
         val actions = listOf("Messages", "Notes", "SafetyPlan")
         store().setDashboardShortcuts(actions)

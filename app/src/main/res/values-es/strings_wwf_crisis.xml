@@ -1,0 +1,10 @@
+<resources>
+    <!-- TODO-ES: translate approved WWF wording. -->
+    <string name="wwf_crisis_title">Need help right now?</string>
+    <string name="wwf_crisis_intro">Call 911. You can also call 211 for local support or 811 for health advice. Calling from this screen opens your phone app; it does not call anyone automatically.</string>
+    <string name="wwf_neck_advice">Pressure on the neck can cause serious injury inside, even when there are no marks. Get urgent medical care, especially if you have trouble breathing or swallowing, a changed voice, pain, confusion, weakness, or feel faint. Call 911 for severe or sudden symptoms. A health professional can check you.</string>
+    <string name="wwf_911">Call 911</string>
+    <string name="wwf_211">Call 211 for local support</string>
+    <string name="wwf_811">Call 811 for health advice</string>
+    <string name="wwf_no_dialer">This device could not open the phone app.</string>
+</resources>

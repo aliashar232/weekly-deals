@@ -262,6 +262,8 @@ class MainActivity : ComponentActivity() {
                         },
                         getUnlockHistoryRepository = { container.unlockHistoryRepository },
                         getPrivateSettingsStore = { container.privateSettingsStore },
+                        getWwfIntake = { container.intakeRepository.takeUnless { it is ca.weeklydeals.app.data.checkin.FakeIntakeRepository } },
+                        startWwfSos = { container.onEmergencySoundDetected() },
                         shakeVoiceNote = container.shakeVoiceNote,
                         verifyPrivacyPin = container::verifyPrivacyPin,
                         eraseLocalData = container::eraseLocalData,
@@ -419,6 +421,8 @@ fun WeeklyDealsApp(
     getDemoSeeder: () -> ca.weeklydeals.app.core.DemoSeeder? = { null },
     isDecoySpace: () -> Boolean = { false },
     getUnlockHistoryRepository: () -> UnlockHistoryRepository? = { null },
+    getWwfIntake: () -> ca.weeklydeals.app.data.checkin.IntakeRepository? = { null },
+    startWwfSos: () -> Boolean = { false },
     getPrivateSettingsStore: () -> PrivateSettingsStore? = { null },
     shakeVoiceNote: ca.weeklydeals.app.ui.voice.ShakeVoiceNoteSession? = null,
     verifyPrivacyPin: suspend (String) -> Boolean = { false },
@@ -1477,10 +1481,13 @@ fun WeeklyDealsApp(
                     } else null
                     // Guided setup (#56) shows first until it is finished or saved for later.
                     val onboardingRepository = remember { getOnboardingRepository() }
-                    ca.weeklydeals.app.ui.onboarding.OnboardingHost(onboardingRepository, onQuickExit = { exitToCover(quick = true) }) { setupCard ->
+                    ca.weeklydeals.app.ui.onboarding.OnboardingHost(if (getWwfIntake() == null) onboardingRepository else null, onQuickExit = { exitToCover(quick = true) }) { setupCard ->
                     DashboardScreen(
                         decoyMode = isDecoySpace(),
                     homeCard = setupCard,
+                    wwfIntake = if (isDecoySpace()) null else getWwfIntake(),
+                    wwfUid = (authState as? AuthState.SignedIn)?.uid.orEmpty(),
+                    startWwfSos = startWwfSos,
                     startInDocuments = pendingDocumentUri != null,
                     startInSafetyPlan = pendingPlanContact != null || pendingPlanExport != null,
                     safetyPlanLinks = ca.weeklydeals.app.ui.preparation.SafetyPlanLinks(

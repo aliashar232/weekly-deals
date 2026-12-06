@@ -124,6 +124,12 @@ private enum class DashboardDestination(
     CheckIn(R.string.checkin_title),
     CodeWord(R.string.codeword_title),
     NextChapter(R.string.chapter_title),
+    WwfCheckIn(R.string.wwf_intake),
+    WwfContact(R.string.wwf_update_contact),
+    SimpleHome(R.string.hidden_root_your_space_4c5305),
+    GetHelp(R.string.wwf_get_help),
+    MyPlan(R.string.wwf_plan),
+    GoingDark(R.string.wwf_dark),
     LogItNow(R.string.log_now_title),
     PetsCard(R.string.support_pets_title),
     SubstanceCard(R.string.support_substance_title),
@@ -206,6 +212,9 @@ fun DashboardScreen(
     onShareDocument: (String, ca.weeklydeals.app.data.remote.DocumentCase?, List<ca.weeklydeals.app.data.remote.DocumentTrustedContact>) -> Unit = { _, _, _ -> },
     onRevokeDocument: (String) -> Unit = {},
     journalTools: ca.weeklydeals.app.data.repository.NoteRepository? = null,
+    wwfIntake: ca.weeklydeals.app.data.checkin.IntakeRepository? = null,
+    wwfUid: String = "",
+    startWwfSos: () -> Boolean = { false },
     shortcutSettings: ca.weeklydeals.app.data.settings.PrivateSettingsStore? = null,
     onSaveRedacted: ((android.graphics.Bitmap) -> Unit)? = null,
     onPreviewDocument: (String) -> Unit = {},
@@ -304,6 +313,12 @@ fun DashboardScreen(
             }
         },
     ) {
+    val homePreferences = shortcutSettings?.state?.collectAsState()?.value
+    val useSimpleHome = homePreferences?.fullHome == false && !decoyMode
+    val intakeId = homePreferences?.lastIntakeId?.takeIf { wwfUid.isNotEmpty() && it.startsWith(wwfUid + ":") }?.substringAfter(":")
+    var planCards by remember { mutableStateOf(emptyList<ca.weeklydeals.app.data.checkin.PlanCard>()) }
+    var sosUnavailable by remember { mutableStateOf(false) }
+    val homeScope = rememberCoroutineScope()
     val shortcuts = shortcutSettings?.state?.collectAsState()?.value?.dashboardShortcuts.orEmpty()
     var editShortcuts by remember { mutableStateOf(false) }
     var pendingChapterModule by remember { mutableStateOf<ca.weeklydeals.app.data.chapter.ChapterModule?>(null) }
@@ -337,6 +352,7 @@ fun DashboardScreen(
                 startInDocuments -> DashboardDestination.Documents
                 startInLogItNow -> DashboardDestination.LogItNow
                 startInSafetyPlan -> DashboardDestination.SafetyPlan
+                useSimpleHome -> DashboardDestination.SimpleHome
                 else -> DashboardDestination.Home
             },
         )
@@ -356,12 +372,18 @@ fun DashboardScreen(
     }
     // Lets the caller mark a chat's updates read while it is actually on screen.
     LaunchedEffect(destination) { onViewingMessagesChanged(destination == DashboardDestination.Messages) }
-    BackHandler(enabled = destination != DashboardDestination.Home) {
-        if (returnToCoDesign) {
+    BackHandler(enabled = destination != DashboardDestination.SimpleHome && (destination != DashboardDestination.Home || useSimpleHome)) {
+        if (useSimpleHome && destination == DashboardDestination.GetHelp) {
+            destination = DashboardDestination.SimpleHome
+        } else if (returnToCoDesign) {
             returnToCoDesign = false
             destination = DashboardDestination.CoDesign
         } else {
             destination = when (destination) {
+                DashboardDestination.WwfCheckIn, DashboardDestination.WwfContact -> if(intakeId == null) DashboardDestination.GetHelp else DashboardDestination.Settings
+                DashboardDestination.GetHelp -> if (wwfIntake != null && intakeId == null) DashboardDestination.WwfCheckIn else if(useSimpleHome) DashboardDestination.SimpleHome else DashboardDestination.Home
+                DashboardDestination.Home, DashboardDestination.MyPlan -> if (useSimpleHome) DashboardDestination.SimpleHome else DashboardDestination.Home
+                DashboardDestination.GoingDark -> DashboardDestination.MyPlan
                 DashboardDestination.PeopleRoot, DashboardDestination.RecordsRoot, DashboardDestination.Settings -> DashboardDestination.Home
                 DashboardDestination.ChangePin, DashboardDestination.AlertCode, DashboardDestination.Duress, DashboardDestination.CoDesign -> DashboardDestination.Settings
                 DashboardDestination.NearbyServices -> nearbyServicesBack
@@ -433,6 +455,8 @@ fun DashboardScreen(
                         DashboardDestination.WalkingAlone -> stringResource(R.string.walk_subtitle)
                         DashboardDestination.CallMeOut -> stringResource(R.string.callout_subtitle)
                         DashboardDestination.CodeWord -> stringResource(R.string.codeword_subtitle)
+                        DashboardDestination.SimpleHome, DashboardDestination.GetHelp, DashboardDestination.MyPlan,
+                        DashboardDestination.WwfCheckIn, DashboardDestination.WwfContact, DashboardDestination.GoingDark -> ""
                         // No else: a new screen must name its own subtitle instead of falling back to a placeholder.
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -441,7 +465,7 @@ fun DashboardScreen(
             }
         },
         bottomBar = {
-            DashboardNavigation(
+            if (destination !in listOf(DashboardDestination.SimpleHome, DashboardDestination.GetHelp, DashboardDestination.MyPlan, DashboardDestination.GoingDark, DashboardDestination.WwfCheckIn, DashboardDestination.WwfContact)) DashboardNavigation(
                 selectedTab = destination.tab,
                 unreadUpdates = updatesState.unreadCount,
                 onDestinationSelected = {
@@ -451,7 +475,57 @@ fun DashboardScreen(
             )
         },
     ) { padding ->
-        if (destination.isSectionRoot()) {
+        if (destination in listOf(DashboardDestination.WwfContact, DashboardDestination.WwfCheckIn) && wwfIntake != null) {
+            ca.weeklydeals.app.ui.checkin.WwfCheckIn(wwfIntake, if(destination == DashboardDestination.WwfContact) intakeId else null,
+                onAccepted = { id, cards ->
+                    if (destination == DashboardDestination.WwfCheckIn) planCards = cards
+                    shortcutSettings?.setLastIntake(wwfUid + ":" + id)
+                },
+                onFinish = { destination = if(useSimpleHome) DashboardDestination.SimpleHome else DashboardDestination.Home },
+                onHelp = { destination = DashboardDestination.GetHelp }, modifier = Modifier.fillMaxSize().padding(padding))
+        } else if (destination == DashboardDestination.SimpleHome) {
+            SimpleHomeScreen(
+                showWarning = homePreferences?.warningDismissed == false,
+                dismissWarning = { homeScope.launch { shortcutSettings?.dismissWarning() } },
+                onHelp = { destination = DashboardDestination.GetHelp },
+                onLog = { destination = DashboardDestination.LogItNow },
+                onPlan = { destination = DashboardDestination.MyPlan },
+                onMore = { destination = DashboardDestination.Home },
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
+        } else if (destination == DashboardDestination.GetHelp || destination == DashboardDestination.MyPlan) {
+            LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(20.dp)) {
+                if (destination == DashboardDestination.GetHelp) {
+                    item { Button(onClick = { sosUnavailable = !startWwfSos() }) { Text(stringResource(R.string.wwf_sos)) } }
+                    if(sosUnavailable) item { Text(stringResource(R.string.wwf_countdown_unavailable)) }
+                    item { ca.weeklydeals.app.ui.checkin.CrisisCard(offerText = true) }
+                    if(wwfIntake != null) item { TextButton(onClick={destination=DashboardDestination.WwfCheckIn}) { Text(stringResource(R.string.wwf_intake)) } }
+                } else {
+                    if (wwfIntake != null && intakeId == null) item {
+                        Text(stringResource(R.string.wwf_setup_status))
+                        Button(onClick = { destination = DashboardDestination.WwfCheckIn }) {
+                            Text(stringResource(R.string.wwf_begin_checkin))
+                        }
+                    }
+                    items(planCards) { card ->
+                        val target = when(card) {
+                            ca.weeklydeals.app.data.checkin.PlanCard.PETS -> DashboardDestination.PetsCard
+                            ca.weeklydeals.app.data.checkin.PlanCard.SUBSTANCE_SUPPORT -> DashboardDestination.SubstanceCard
+                            ca.weeklydeals.app.data.checkin.PlanCard.STALKING_LOG -> DashboardDestination.LogItNow
+                            ca.weeklydeals.app.data.checkin.PlanCard.CRISIS_MEDICAL -> DashboardDestination.GetHelp
+                            else -> DashboardDestination.SafetyPlan
+                        }
+                        TextButton(onClick={destination=target}) { Text(androidx.compose.ui.res.stringArrayResource(R.array.wwf_cards)[card.ordinal]) }
+                    }
+                    items(listOf(DashboardDestination.SafetyPlan, DashboardDestination.NextChapter, DashboardDestination.GoingDark,
+                        DashboardDestination.PetsCard, DashboardDestination.SubstanceCard)) { target ->
+                        Button(onClick = { destination = target }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(target.titleRes)) }
+                    }
+                }
+            }
+        } else if (destination == DashboardDestination.GoingDark) {
+            GoingDarkScreen(shortcutSettings, Modifier.fillMaxSize().padding(padding))
+        } else if (destination.isSectionRoot()) {
             Crossfade(targetState = destination, animationSpec = androidx.compose.animation.core.tween(150), label = "privateSection", modifier = Modifier.fillMaxSize().padding(padding)) { section ->
                 val simple = section == DashboardDestination.Home && shortcuts.isNotEmpty()
                 val features = if (decoyMode && section == DashboardDestination.Home) {
@@ -739,6 +813,10 @@ fun DashboardScreen(
                 supportContent(Modifier.weight(1f))
             }
         } else if (destination == DashboardDestination.Assistant && (helpWithChapterContent != null || helpContent != null)) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                ca.weeklydeals.app.ui.help.LocalBetaSettings provides shortcutSettings,
+                ca.weeklydeals.app.ui.help.LocalWorkerRoute provides { destination = DashboardDestination.Support }
+            ) {
             if (helpWithChapterContent != null) {
                 helpWithChapterContent(
                     { module ->
@@ -749,6 +827,7 @@ fun DashboardScreen(
                 )
             } else {
                 helpContent?.invoke(Modifier.fillMaxSize().padding(padding))
+            }
             }
         } else if (destination == DashboardDestination.LogItNow && logItNowContent != null) {
             logItNowContent(onQuickExit, Modifier.fillMaxSize().padding(padding))
@@ -761,13 +840,24 @@ fun DashboardScreen(
         } else if (destination == DashboardDestination.FakeCall && fakeCallContent != null) {
             fakeCallContent({ destination = dashboardRoot(destination.tab) }, Modifier.fillMaxSize().padding(padding))
         } else if (destination == DashboardDestination.Settings && settingsContent != null) {
-            settingsContent(
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                if (!decoyMode && shortcutSettings != null) {
+                    androidx.compose.material3.FilterChip(selected=homePreferences?.fullHome==true,
+                        onClick={homeScope.launch { shortcutSettings.setFullHome(homePreferences?.fullHome != true) }},
+                        label={Text(stringResource(R.string.wwf_full_home))})
+                    if(wwfIntake != null) {
+                        TextButton(onClick={destination=DashboardDestination.WwfCheckIn}) { Text(stringResource(R.string.wwf_intake)) }
+                        if(intakeId != null) TextButton(onClick={destination=DashboardDestination.WwfContact}) { Text(stringResource(R.string.wwf_update_contact)) }
+                    }
+                }
+                settingsContent(
                 { destination = DashboardDestination.ChangePin },
                 { destination = DashboardDestination.AlertCode },
                 { destination = DashboardDestination.Duress },
                 { destination = DashboardDestination.CoDesign },
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.weight(1f),
             )
+            }
         } else if (destination == DashboardDestination.Settings && changePinContent != null) {
             SurvivorSettingsScreen(
                 onChangePin = { destination = DashboardDestination.ChangePin },

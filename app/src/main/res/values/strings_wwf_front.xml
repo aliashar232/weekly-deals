@@ -1,0 +1,113 @@
+<resources>
+  <string name="wwf_get_help">Get help now</string>
+  <string name="wwf_plan">My plan</string>
+  <string name="wwf_dark">Going dark</string>
+  <string name="wwf_log">Log what happened</string>
+  <string name="wwf_more">More</string>
+  <string name="wwf_sos">SOS</string>
+  <string name="wwf_full_home">Use the full dashboard as home</string>
+  <string name="wwf_device_warning">Could someone else see this phone or account? A person with access to your phone, Google account, or shared plan may notice app use or account activity. This app cannot tell whether your phone is monitored. If you are unsure, consider using a device you believe is safer and ask a trained worker to plan with you. Closing this card will not change phone settings.</string>
+  <string name="wwf_going_intro">Changes to a phone or account can be noticed. What is safest depends on your situation. You can skip any step. Consider making a plan with a trained worker using a device you believe is safer. There is no one-tap disconnect.</string>
+  <string name="wwf_open_setting">Open setting</string>
+  <string name="wwf_done">Done</string>
+  <string name="wwf_skip">Skip</string>
+  <string name="wwf_review_again">Review steps again</string>
+  <string name="wwf_save_failed">Could not save this change. Try again.</string>
+  <string name="wwf_beta">BETA · AI can be wrong</string>
+  <string name="wwf_beta_notice">BETA: This chat uses AI. It can be wrong. It is not a person or an emergency service. Do not rely on it in an emergency.</string>
+  <string name="wwf_clear_chat">Clear chat</string>
+  <string name="wwf_worker">Talk to a WWF worker</string>
+  <string name="wwf_continue">Continue</string>
+  <string-array name="wwf_going_titles">
+    <item>Make a plan with a trained worker</item>
+    <item>Check what devices and accounts are shared</item>
+    <item>Save important numbers and documents safely</item>
+    <item>Ask before changing location settings</item>
+    <item>Plan for children and pets</item>
+    <item>Use a device you believe is safer, if available</item>
+    <item>Take essentials only if safe</item>
+    <item>Keep the old phone if it is safe to do so</item>
+    <item>Choose a safe way to travel</item>
+    <item>Do not change every setting at once</item>
+    <item>Get help reviewing accounts and devices</item>
+    <item>Change passwords from a safer device</item>
+    <item>Review location and family sharing</item>
+    <item>Check phone, app, and carrier access</item>
+    <item>Keep a way to get support</item>
+  </string-array>
+  <string-array name="wwf_going_steps">
+    <item>Write down a safe way and time to contact them. This can be noticed: shared notes, calls, or account history may be visible to someone with access.</item>
+    <item>List phones, tablets, email, cloud accounts, and family plans you use. This can be noticed: signing in or changing account settings can create alerts or history.</item>
+    <item>Choose what you need and where to keep it. This can be noticed: downloads, print history, backups, or a new storage account may be visible.</item>
+    <item>A worker can help you check location sharing and connected devices. This can be noticed: stopping a shared location can send an alert or prompt questions.</item>
+    <item>Ask a worker about safe transport, school contacts, pet care, and what documents to bring. This can be noticed: calls to schools, clinics, or pet services may appear in shared records.</item>
+    <item>Make calls and searches from that device when possible. This can be noticed: a new device or SIM may appear on a shared plan or account.</item>
+    <item>Consider ID, medicines, keys, money, and documents. This can be noticed: missing items may be noticed; do not delay leaving to collect them.</item>
+    <item>A worker can help you decide what to carry or leave. This can be noticed: powering off or leaving a phone behind may trigger questions or location changes.</item>
+    <item>Plan where you will go and who knows the route. This can be noticed: vehicle, transit, or payment records may reveal parts of a trip.</item>
+    <item>Make changes only when you have a plan and support. This can be noticed: several sudden account or device changes can draw attention.</item>
+    <item>Use a trusted worker or specialist to check location sharing, connected devices, and account recovery options. This can be noticed: removing a device or changing a password may notify the account owner.</item>
+    <item>Start with email and accounts used to reset other passwords. Use unique passwords if possible. This can be noticed: sign-in alerts or password resets may be sent to old devices or email addresses.</item>
+    <item>Turn off only the sharing you have decided to change. This can be noticed: the other person may see that access changed or stopped.</item>
+    <item>Ask a worker or qualified technician to help. This can be noticed: removing an app, changing a plan, or resetting a phone may be visible and can erase information.</item>
+    <item>Save current contact options somewhere you can reach them. This can be noticed: a new contact or search may appear in account or device history.</item>
+  </string-array>
+  <string-array name="wwf_going_phases">
+    <item>1. Quiet prep (on a safe device)</item>
+    <item>1. Quiet prep (on a safe device)</item>
+    <item>1. Quiet prep (on a safe device)</item>
+    <item>1. Quiet prep (on a safe device)</item>
+    <item>1. Quiet prep (on a safe device)</item>
+    <item>2. Leaving day</item>
+    <item>2. Leaving day</item>
+    <item>2. Leaving day</item>
+    <item>2. Leaving day</item>
+    <item>2. Leaving day</item>
+    <item>3. After you are safe</item>
+    <item>3. After you are safe</item>
+    <item>3. After you are safe</item>
+    <item>3. After you are safe</item>
+    <item>3. After you are safe</item>
+  </string-array>
+  <string-array name="wwf_questions">
+    <item>Has this person ever put hands on your neck, choked you, or stopped your breathing?</item>
+    <item>Does this person own a gun, or can they easily get a gun or weapon?</item>
+    <item>Has this person ever threatened to kill you, your children, or someone you love?</item>
+    <item>Have you left this person, or tried to leave, in the past year?</item>
+    <item>Has the abuse gotten worse or happened more often in the past year?</item>
+    <item>Are they very jealous, or do they control where you go, who you see, or your money?</item>
+    <item>Do you have a child who is not theirs, or have they hurt or threatened your kids? Do not enter a child\'s name.</item>
+    <item>Has this person ever hurt, scared, or threatened to harm your pets?</item>
+    <item>Does this person drink or use drugs in a way that makes them unsafe?</item>
+    <item>Do they follow you, track your phone, or keep contacting you when you ask them to stop?</item>
+  </string-array>
+  <string name="wwf_consent">Your answers go to Warriors Way Forward (WWF) support staff. They help staff decide how to follow up. The inbox hours are not yet confirmed. This is not an emergency service. If you are in immediate danger, call 911 or 211. For health advice, call 811 (Health Link).
+
+If a worker believes a child may need protection, Alberta law may require them to report that concern to Child Intervention. They may need to share information so a child can be protected. Ask a worker what this means for you.
+
+Sign-in runs on Google servers in the United States. We use a code, not your name. You can skip any question and update your answers later.</string>
+    <string name="wwf_help_now">I need help now</string>
+    <string name="wwf_start">Start</string>
+    <string name="wwf_progress">%1$d of 10</string>
+    <string name="wwf_contact_title">How may WWF contact you?</string>
+    <string name="wwf_phone">Phone number</string>
+    <string name="wwf_times">Safe times</string>
+    <string name="wwf_word">Code word</string>
+    <string name="wwf_review">Review answers</string>
+    <string name="wwf_pending">Delivery has not been confirmed. Your answers are still on this screen. Check your connection.</string>
+    <string name="wwf_retry">Retry</string>
+    <string name="wwf_send">Send to WWF</string>
+    <string name="wwf_sent">Sent to WWF. Read status is unconfirmed. Inbox hours have not been confirmed.</string>
+    <string name="wwf_intake">Update my check-in</string>
+    <string name="wwf_update_contact">Change how WWF contacts me</string>
+    <string name="wwf_countdown_unavailable">A new countdown could not start.</string>
+    <string name="wwf_pii">Do not type names, addresses or phone numbers.</string>
+    <string name="wwf_back">Back</string>
+    <string name="wwf_text211">Text 211</string>
+    <string-array name="wwf_answers"><item>Yes</item><item>No</item><item>Not sure</item><item>Skip</item></string-array>
+    <string-array name="wwf_modes"><item>Call or text this number</item><item>Use this code word</item><item>Do not contact me. I will reach out.</item></string-array>
+    <string-array name="wwf_cards"><item>Urgent medical help</item><item>Weapon concerns</item><item>Threats to kill</item><item>After leaving</item><item>Controlling behaviour</item><item>Plan for children</item><item>Pets</item><item>Substance support</item><item>Log stalking</item></string-array>
+<string name="wwf_unconfirmed">WWF has not confirmed delivery. This submission may still arrive. Avoid sending it again. You can still open immediate help.</string>
+    <string name="wwf_setup_status">Your WWF setup is incomplete. You can use your plan and get help while you decide when to send your answers.</string>
+    <string name="wwf_begin_checkin">Start WWF check-in</string>
+</resources>

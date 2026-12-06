@@ -52,6 +52,11 @@ data class PrivateSettingsState(
     val dashboardShortcuts: List<String> = emptyList(),
     /** #123: a firm shake in the unlocked hidden app starts a private voice note. Off by default. */
     val shakeVoiceNote: Boolean = false,
+    val fullHome: Boolean = false,
+    val warningDismissed: Boolean = false,
+    val betaAccepted: Boolean = false,
+    val guideProgress: String = "",
+    val lastIntakeId: String = "",
 )
 
 /**
@@ -72,6 +77,12 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         require(items.size in listOf(0, 3) && items.distinct().size == items.size && items.all { it.matches(Regex("[A-Za-z]{1,32}")) })
         update { copy(dashboardShortcuts = items.toList()) }
     }
+
+    suspend fun setFullHome(value: Boolean) = update { copy(fullHome = value) }
+    suspend fun dismissWarning() = update { copy(warningDismissed = true) }
+    suspend fun acceptBeta() = update { copy(betaAccepted = true) }
+    suspend fun setGuideProgress(value: String) = update { copy(guideProgress = value) }
+    suspend fun setLastIntake(id: String) = update { copy(lastIntakeId = id) }
 
     suspend fun setLanguage(language: HiddenAppLanguage) = update { copy(language = language) }
 
@@ -154,7 +165,10 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                     val audience = if (version >= 4) readAudience(data) else LocationAudience()
                     val shortcuts = if (version >= 5) List(data.readUnsignedByte().also { check(it == 0 || it == 3) }) { data.readUTF() } else emptyList()
                     val shake = if (version >= SHAKE_VERSION) data.readBoolean() else false
-                    PrivateSettingsState(language, phrase, theme, sosMessage, audience, shortcuts, shake).also {
+                    PrivateSettingsState(language, phrase, theme, sosMessage, audience, shortcuts, shake,
+                        version >= 7 && data.readBoolean(), version >= 7 && data.readBoolean(),
+                        version >= 7 && data.readBoolean(), if (version >= 7) data.readUTF() else "",
+                        if (version >= 7) data.readUTF() else "").also {
                         check(data.available() == 0)
                         check(it.triggerPhrase.isEmpty() || isValidTriggerPhrase(it.triggerPhrase))
                         check(it.sosMessage.isEmpty() || CompactSos.isValidMessage(it.sosMessage))
@@ -181,6 +195,11 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
                 it.writeByte(state.dashboardShortcuts.size)
                 state.dashboardShortcuts.forEach(it::writeUTF)
                 it.writeBoolean(state.shakeVoiceNote)
+                it.writeBoolean(state.fullHome)
+                it.writeBoolean(state.warningDismissed)
+                it.writeBoolean(state.betaAccepted)
+                it.writeUTF(state.guideProgress)
+                it.writeUTF(state.lastIntakeId)
             }
         }.toByteArray()
         try {
@@ -213,7 +232,7 @@ class PrivateSettingsStore(private val file: File, private val wrapKeys: WrapKey
         private const val SOS_VERSION = 3
 
         /** Version 4 added the live location audience (#57). */
-        private const val VERSION = 6
+        private const val VERSION = 7
 
         /** Version 6 added the shake-to-record switch (#123). */
         private const val SHAKE_VERSION = 6

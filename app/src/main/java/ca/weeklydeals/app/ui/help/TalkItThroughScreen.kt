@@ -47,8 +47,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * Opt-in "Talk it through" chat. The conversation, and the person's consent, live only in this
- * composition: nothing is saved to disk, and leaving the hidden app (Quick Exit) discards it.
+ * Opt-in "Talk it through" chat. The conversation lives only in this
+ * composition. Quick Exit discards the conversation. Consent is an encrypted device preference.
  * Only the last [SupportChat.MAX_TURNS] turns are sent.
  */
 @Composable
@@ -60,7 +60,11 @@ fun TalkItThroughScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val turns = remember { mutableStateListOf<ChatTurn>() }
-    var consented by remember { mutableStateOf(false) }
+    val settings = LocalBetaSettings.current
+    val openWorker = LocalWorkerRoute.current
+    var consented by remember { mutableStateOf(settings?.state?.value?.betaAccepted == true) }
+    var generation by remember { mutableStateOf(0) }
+    var replyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -71,16 +75,16 @@ fun TalkItThroughScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(stringResource(R.string.talk_title), style = MaterialTheme.typography.titleLarge, color = DealsGreen)
-            Text(stringResource(R.string.talk_consent_body), color = DealsText, style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.talk_consent_detail), color = DealsMuted, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.wwf_beta_notice), color = DealsText, style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.wwf_pii), color = DealsMuted, style = MaterialTheme.typography.bodySmall)
             Button(
-                onClick = { consented = true },
+                onClick = { consented = true; scope.launch { settings?.acceptBeta() } },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("talkConsentAccept"),
             ) { Text(stringResource(R.string.talk_consent_accept)) }
             OutlinedButton(
                 onClick = onUseOfflineGuide,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text(stringResource(R.string.talk_use_offline)) }
+            ) { Text(stringResource(R.string.wwf_back)) }
         }
         return
     }
@@ -97,21 +101,34 @@ fun TalkItThroughScreen(
         failed = false
         turns.add(ChatTurn(fromUser = true, text = text))
         busy = true
-        scope.launch {
+        val requestGeneration = generation
+        replyJob = scope.launch {
             try {
                 val reply = client.reply(turns.toList())
-                turns.add(ChatTurn(fromUser = false, text = reply))
+                if (generation == requestGeneration) turns.add(ChatTurn(fromUser = false, text = reply))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                failed = true
+                if (generation == requestGeneration) failed = true
             } finally {
-                busy = false
+                if (generation == requestGeneration) busy = false
             }
         }
     }
 
     Column(modifier.fillMaxSize().imePadding().testTag("talkChat")) {
+        Text(stringResource(R.string.wwf_beta), style = MaterialTheme.typography.labelLarge)
+        Row {
+            TextButton(onClick = {
+                generation++
+                replyJob?.cancel()
+                turns.clear()
+                draft = ""
+                failed = false
+                busy = false
+            }) { Text(stringResource(R.string.wwf_clear_chat)) }
+            if (openWorker != null) TextButton(onClick = openWorker) { Text(stringResource(R.string.wwf_worker)) }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -128,6 +145,7 @@ fun TalkItThroughScreen(
                 }
             }
             items(turns.toList()) { turn ->
+                if (turn.fromUser && WwfDangerCues.matches(turn.text)) ca.weeklydeals.app.ui.checkin.CrisisCard()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (turn.fromUser) Arrangement.End else Arrangement.Start) {
                     Surface(
                         Modifier.fillMaxWidth(0.92f),
@@ -157,6 +175,7 @@ fun TalkItThroughScreen(
                 }
             }
         }
+        if (WwfDangerCues.matches(draft)) ca.weeklydeals.app.ui.checkin.CrisisCard()
         if (personalInfo) {
             Text(
                 stringResource(R.string.talk_pii_warning),
